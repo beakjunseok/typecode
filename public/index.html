@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="코드 문법 토큰을 하나씩 치는 개발자용 타자연습 게임. 주간 랭킹.">
+<meta name="description" content="코드 문법 토큰을 하나씩 치는 개발자용 타자연습 게임. 구글 로그인 전체 랭킹.">
 <meta name="theme-color" content="#0e1222">
 <title>TYPE//CODE — 코드 문법 타자연습</title>
 <link rel="preload" href="/fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
@@ -20,6 +20,7 @@
   <header>
     <div class="brand-row">
       <div class="logo" aria-label="TYPE//CODE"><svg class="logo-mark" viewBox="0 0 32 36" aria-hidden="true"><defs><linearGradient id="logoScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cf0ff"/><stop offset="1" stop-color="#17a3cf"/></linearGradient></defs><rect x="3" y="2" width="26" height="32" rx="7" fill="#141c33" stroke="#aae1ff" stroke-opacity=".45" stroke-width="1.5"/><rect x="6.5" y="6" width="19" height="24" rx="4" fill="url(#logoScreen)"/><path d="M7 27.5 Q16 31 25 25" stroke="#0e1630" stroke-opacity=".28" stroke-width="3" fill="none"/><rect x="9" y="8.5" width="7" height="2" rx="1" fill="#4df0a6"/><ellipse cx="12.4" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><ellipse cx="19.6" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><circle cx="13.2" cy="16" r="1" fill="#fff"/><circle cx="20.4" cy="16" r="1" fill="#fff"/><path d="M13 22.2 Q16 25 19 22.2" stroke="#05111a" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>TYPE<span>//</span>CODE<i class="logo-caret" aria-hidden="true"></i></div>
+      <div class="account" id="accountArea" aria-label="랭킹 계정"></div>
       <div class="mode-tabs" role="tablist" aria-label="연습 또는 게임">
         <button type="button" class="keycap" data-section="practice" role="tab"><span class="keycap-icon" aria-hidden="true">⌨</span>연습</button>
         <button type="button" class="keycap" data-section="game" role="tab"><span class="keycap-icon" aria-hidden="true">🎮</span>게임</button>
@@ -157,8 +158,8 @@
 
   <div class="console" id="consoleView" aria-live="polite"></div>
 
-  <section class="board" aria-label="주간 랭킹">
-    <div class="board-head"><h2 id="boardTitle">이번 주 순위</h2><span class="badge" id="boardBadge">…</span></div>
+  <section class="board" aria-label="전체 랭킹">
+    <div class="board-head"><h2 id="boardTitle">전체 순위</h2><span class="badge" id="boardBadge">…</span></div>
     <div id="boardBody"><p class="empty">랭킹 불러오는 중…</p></div>
   </section>
 
@@ -170,7 +171,7 @@
       <li><kbd>Enter</kbd>는 건너뛰기예요. 틀린 토큰으로 기록되고 콤보가 끊겨요. <kbd>Esc</kbd>는 처음부터.</li>
       <li>오타 없이 끝낸 토큰이 이어지면 콤보. 10개부터 점수 ×1.5, 30개부터 ×2.0.</li>
       <li>⏳연장은 20초로 시작해 토큰을 맞출 때마다 시간이 늘어요. 남은 시간은 최대 30초, 갈수록 덜 늘어요.</li>
-      <li>순위는 매주 월요일 0시(한국 시간)에 새로 시작해요.</li>
+      <li>구글 로그인하면 기록이 전체 순위에 자동으로 올라가요. 한 사람당 최고 기록 1개만 남고, 신기록을 세우면 예전 기록을 바꿔요.</li>
     </ul>
   </details>
   <details class="rules" id="throwHint" hidden>
@@ -254,8 +255,6 @@
       <span>이 판의 아이템·카드 사용과 결과를 익명으로 보내 밸런스 조정에 쓰기 <small>(이름·입력 내용은 안 보냄)</small></span>
     </label>
     <form id="saveForm">
-      <label for="playerName">랭킹에 남길 이름</label>
-      <input id="playerName" maxlength="16" placeholder="anonymous" autocomplete="off">
       <p class="status" id="saveStatus" role="status"></p>
       <div class="actions">
         <button type="button" id="retryButton">다시 하기</button>
@@ -264,6 +263,20 @@
     </form>
   </div>
 </div>
+<div class="modal" id="accountModal" hidden>
+  <div class="card account-card" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+    <button type="button" class="modal-close" id="accountClose" aria-label="닫기" title="닫기">✕</button>
+    <h3 id="accountTitle">구글로 로그인</h3>
+    <p class="status" id="accountMessage" role="status"></p>
+    <div class="google-slot" id="googleSlot"></div>
+    <form id="nicknameForm" hidden>
+      <label for="nicknameInput">랭킹 닉네임 (2~12자)</label>
+      <input id="nicknameInput" maxlength="12" autocomplete="nickname" required>
+      <div class="actions"><button type="submit" class="primary">저장</button></div>
+    </form>
+  </div>
+</div>
+
 <div class="modal guide-modal" id="guideModal" hidden>
   <div class="card guide-card" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
     <button type="button" class="modal-close" id="guideClose" aria-label="닫기" title="닫기 (Esc)">✕</button>

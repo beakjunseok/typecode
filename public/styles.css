@@ -1405,3 +1405,23 @@ body.mobile-play #arcadeStage { margin-top: 0; }
 #resultModal .balance-consent { display: flex; gap: 8px; align-items: flex-start; justify-content: flex-start; margin: 10px 0 14px; font-size: 12.5px; font-weight: 400; color: var(--fog); line-height: 1.45; cursor: pointer; text-align: left; }
 #resultModal .balance-consent input { flex: none; width: auto; height: auto; margin: 2px 0 0; padding: 0; accent-color: var(--amber); }
 .balance-consent small { opacity: 0.75; }
+
+/* ---------- 랭킹 계정(구글 로그인 · 닉네임) ---------- */
+.account { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 36px; }
+.account-login, .account-chip, .account-logout {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px;
+  font: 600 13px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.account-login { color: var(--paper); background: var(--raised); border: 1px solid #343d6a; box-shadow: 0 3px 0 #070a16; }
+.account-login:hover { border-color: #4a5590; }
+.account-chip { color: var(--paper); background: rgba(14, 18, 40, 0.6); border: 1px solid #343d6a; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.account-chip:hover { border-color: var(--mint); }
+.account-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 2px var(--toon-outline); }
+.account-logout { color: var(--fog); background: transparent; border: 1px solid transparent; padding: 8px 6px; }
+.account-logout:hover { color: var(--paper); }
+.account-login:focus-visible, .account-chip:focus-visible, .account-logout:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.account-error { font-size: 12px; color: var(--coral); }
+.account-card { max-width: 400px; }
+.account-card .google-slot { display: flex; justify-content: center; min-height: 44px; margin: 6px 0 4px; }
+.account-card .google-slot[hidden], .account-card form[hidden] { display: none; }
+.board tr.mine-gap td { padding: 2px; color: var(--dim); text-align: center; }

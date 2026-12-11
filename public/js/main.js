@@ -30,6 +30,7 @@ import { cardById, CARD_RARITIES as CARD_RARITY_ORDER } from './defense-cards.js
 import { DefenseRenderer } from './defense-view.js';
 import { rewardBreakdown, describeReward } from './rewards.js';
 import { requestSession, submitScore, submitBalanceReport, fetchBoard, localBoard, preferences } from './api.js';
+import { createAccount } from './account.js';
 import { buildReport } from './balance-report.js';
 import { createUi, TIER_COLORS } from './ui.js';
 import { getWeekLabel } from './week.js';
@@ -72,6 +73,26 @@ const PRACTICE_VARIANTS = Object.freeze(['timed', 'timeattack']);
 const BOARD_LABELS = Object.freeze({ practice: '연습', timeattack: '연습 · 시간 연장', throw: '휴대폰 던지기', battery: '배터리 구조 SOS', rhythm: '코딩 리듬', defense: '컴퓨터 디펜스' });
 
 const ui = createUi(document);
+// 랭킹 계정(구글 로그인 · 닉네임). 로그인 상태가 바뀌면 순위표를 다시 받고(내 기록 강조),
+// 끝난 판의 결과창이 열려 있고 아직 등록 전이면 그 기록을 바로 등록한다
+const account = createAccount({
+  area: document.getElementById('accountArea'),
+  dialog: document.getElementById('accountModal'),
+  title: document.getElementById('accountTitle'),
+  message: document.getElementById('accountMessage'),
+  googleSlot: document.getElementById('googleSlot'),
+  nicknameForm: document.getElementById('nicknameForm'),
+  nicknameInput: document.getElementById('nicknameInput'),
+  close: document.getElementById('accountClose')
+}, {
+  log: (level, message) => ui.log(level, message),
+  onChange: state => {
+    if (!state.ready) return;
+    refreshBoard();
+    const waitingResult = run.engine?.status === 'finished' && !ui.elements.resultModal.hidden && !run.submitted && !run.submitting;
+    if (state.canRank && waitingResult) handleSave(null, { auto: true });
+  }
+});
 const sound = new SoundEngine();
 const bgm = new BgmEngine(sound);
 const rhythmMusic = new RhythmMusic(sound);
@@ -101,7 +122,7 @@ const settings = {
   rhythmOptions: normalizeRhythmOptions(preferences.get('rhythmOptions', null)),
   rhythmLastDeltaMs: Number.isFinite(preferences.get('rhythmLastDelta', null)) ? preferences.get('rhythmLastDelta', null) : null
 };
-const run = { engine: null, generation: 0, sessionPromise: null, submitted: false, tickId: null, frameId: null, highlightId: null, lastTier: 0, powerActive: false, lastImeWarning: 0 };
+const run = { engine: null, generation: 0, sessionPromise: null, submitted: false, submitting: false, tickId: null, frameId: null, highlightId: null, lastTier: 0, powerActive: false, lastImeWarning: 0 };
 const now = () => performance.now();
 const modeConfig = () => MODE_CONFIG[settings.mode];
 const isArcade = () => modeConfig().arcade;
@@ -469,10 +490,13 @@ function buildSubmission(summary, token, name) {
   };
 }
 
-async function handleSave(event) {
-  event.preventDefault();
+// 랭킹 등록: 구글 로그인 + 닉네임이 있어야 한다(없으면 로그인 창을 띄우고, 끝나면 이어서 등록).
+// 서버는 사람마다 최고 기록 1개만 두므로, 신기록이면 예전 기록을 바꾸고 아니면 그대로 둔다.
+// auto: 결과창이 뜰 때 로그인돼 있으면 자동으로 부른다(로그인 창은 띄우지 않는다)
+async function handleSave(event, { auto = false } = {}) {
+  event?.preventDefault?.();
   const engine = run.engine;
-  if (!engine || engine.status !== 'finished' || run.submitted || engine.score <= 0) return;
+  if (!engine || engine.status !== 'finished' || run.submitted || run.submitting || engine.score <= 0) return;
   if (!isRankedRun()) {
     ui.setSaveStatus(UNRANKED_NOTE(boardMode()), 'warn');
     return;
@@ -480,33 +504,58 @@ async function handleSave(event) {
   const generation = run.generation;
   const mode = boardMode();
   const level = boardLevel(mode);
-  const name = ui.elements.playerName.value.trim().slice(0, 16) || 'anonymous';
-  preferences.set('name', name);
+  if (!account.state().canRank) {
+    if (auto) {
+      ui.setSaveButton({ label: '구글 로그인하고 등록', disabled: false });
+      ui.setSaveStatus('로그인하면 이번 기록을 바로 랭킹에 올려요. 신기록이면 예전 기록을 바꿔요.', 'warn');
+      return;
+    }
+    const signedIn = await account.ensureRanked('이번 기록을 랭킹에 올리려면 구글 로그인이 필요해요.');
+    // 로그인 직후 계정 변경 알림(onChange)이 이미 등록을 시작했으면 두 번 보내지 않는다
+    if (generation !== run.generation || run.submitted || run.submitting) return;
+    if (!signedIn) {
+      ui.setSaveButton({ label: '구글 로그인하고 등록', disabled: false });
+      ui.setSaveStatus('로그인하지 않아 등록하지 않았어요.', 'warn');
+      return;
+    }
+  }
+  run.submitting = true;
   ui.setSaveButton({ label: '등록 중…', disabled: true });
   ui.setSaveStatus('');
-
-  const token = await run.sessionPromise;
-  if (generation !== run.generation) return;
-  const summary = engine.summary();
-  if (!token) {
-    saveLocally(summary, name, mode, level);
-    return;
-  }
   try {
-    const result = await submitScore(buildSubmission(summary, token, name));
+    const token = await run.sessionPromise;
+    if (generation !== run.generation) return;
+    const summary = engine.summary();
+    const nickname = account.state().nickname;
+    if (!token) {
+      saveLocally(summary, nickname, mode, level);
+      return;
+    }
+    const result = await submitScore(buildSubmission(summary, token, nickname));
     if (generation !== run.generation) return;
     run.submitted = true;
-    run.highlightId = result.myEntry.id;
-    ui.renderBoard(result.entries, { week: result.week, isLive: true, highlightId: run.highlightId, modeLabel: boardLabel(mode, level) });
-    ui.setSaveButton({ label: '등록 완료', disabled: true });
-    ui.setSaveStatus(`이번 주 ${boardLabel(mode, level)} ${result.myRank}위로 등록됐습니다.`, 'ok');
-    if (result.myRank === 1) sound.play('newRecord');
-    ui.log('ok', `ranking updated: ${name} · #${result.myRank} (${result.week})`);
+    ui.renderBoard(result.entries, { isLive: true, mine: result.mine, signedIn: true, modeLabel: boardLabel(mode, level) });
+    ui.setSaveButton({ label: result.improved ? '신기록 저장됨' : '등록 완료', disabled: true });
+    const rankText = result.myRank ? ` · 전체 ${result.myRank}위` : '';
+    if (result.improved && result.previousBest) {
+      ui.setSaveStatus(`🏆 신기록! ${result.previousBest.score.toLocaleString()} → ${result.current.score.toLocaleString()}점으로 바꿨어요${rankText}`, 'ok');
+      sound.play('newRecord');
+    } else if (result.improved) {
+      ui.setSaveStatus(`첫 기록을 랭킹에 올렸어요${rankText}`, 'ok');
+    } else {
+      ui.setSaveStatus(`최고 기록 ${Number(result.mine?.score ?? result.previousBest?.score ?? 0).toLocaleString()}점이 그대로예요 (이번 ${result.current.score.toLocaleString()}점)${rankText}`, 'warn');
+    }
+    ui.log('ok', `ranking ${result.improved ? 'new best' : 'kept best'}: ${nickname} · #${result.myRank ?? '-'}`);
   } catch (error) {
     if (generation !== run.generation) return;
-    ui.setSaveStatus(`[${error.status || 'NET'}] ${error.message}`, 'err');
-    ui.setSaveButton({ label: error.isFinal ? '등록 불가' : '다시 시도', disabled: error.isFinal });
+    // 로그인이 만료됐거나 닉네임이 없으면 계정 상태를 맞추고 다시 누를 수 있게 둔다
+    if (error.code === 'login_required') account.markLoggedOut();
+    const retryable = ['login_required', 'nickname_required'].includes(error.code) || !error.isFinal;
+    ui.setSaveStatus(error.code === 'login_required' ? '로그인이 만료됐어요. 다시 로그인하면 이번 기록을 등록해요.' : `[${error.status || 'NET'}] ${error.message}`, 'err');
+    ui.setSaveButton({ label: error.code === 'login_required' ? '구글 로그인하고 등록' : retryable ? '다시 시도' : '등록 불가', disabled: !retryable });
     ui.log('err', `SubmitError ${error.status || ''} ${error.code || ''}: ${error.message}`);
+  } finally {
+    if (generation === run.generation) run.submitting = false;
   }
 }
 
@@ -533,7 +582,7 @@ async function refreshBoard() {
   try {
     const result = await fetchBoard(mode, level, language);
     if (stale()) return;
-    ui.renderBoard(result.entries, { week: result.week, isLive: true, highlightId: run.highlightId, modeLabel });
+    ui.renderBoard(result.entries, { isLive: true, mine: result.mine, signedIn: account.state().loggedIn, modeLabel });
   } catch (error) {
     if (stale()) return;
     ui.renderBoard(localBoard.load(mode, level, language), { week: getWeekLabel(), isLive: false, highlightId: run.highlightId, modeLabel });
@@ -709,13 +758,14 @@ function handleFinish(summary) {
     summary,
     options: {
       languageKey: settings.languageKey,
-      playerName: preferences.get('name', ''),
       ...heading,
       mood: resultMood(summary),
       ...(newBest ? { subtitle: `🏆 개인 최고 기록${heading.subtitle ? ` · ${heading.subtitle}` : ''}` } : {})
     }
   };
   showLastResult();
+  // 로그인돼 있으면 결과창이 뜨자마자 랭킹에 자동 등록(신기록이면 예전 기록을 바꾼다)
+  if (heading.saveable !== false && !autoPlay && summary.score > 0) handleSave(null, { auto: true });
 }
 
 // 마지막 결과창을 (다시) 띄운다. 그리기 중 오류가 나도 창 자체는 열리게 한다
@@ -1298,6 +1348,7 @@ function resetGame() {
   run.generation++;
   run.sessionPromise = null;
   run.submitted = false;
+  run.submitting = false;
   run.lastTier = 0;
   run.powerActive = false;
   run.engine = createEngine();
@@ -2495,6 +2546,7 @@ applyMode();
 ui.log('sys', 'TYPE//CODE ready. 오타는 에러 로그로 남고, Backspace로 지울 수 있습니다.');
 resetGame();
 refreshBoard();
+account.init();
 
 // 자동화 테스트·디버깅용 읽기 창구(게임 상태 조회). 게임 로직은 이 값에 의존하지 않는다.
 globalThis.__TYPECODE__ = { run, settings, renderers, pvp, collection, keyboard, bgm };

@@ -41,7 +41,7 @@ export function createUi(root = document) {
     resultModal: byId('resultModal'), resultClose: byId('resultClose'), resultTitle: byId('resultTitle'), resultSub: byId('resultSub'), resultScore: byId('resultScore'),
     resultWpm: byId('resultWpm'), resultWpmSub: byId('resultWpmSub'), resultAccuracy: byId('resultAccuracy'), resultCombo: byId('resultCombo'),
     wpmChart: byId('wpmChart'), wpmChartPeak: byId('wpmChartPeak'), weakTokens: byId('weakTokens'),
-    saveForm: byId('saveForm'), playerName: byId('playerName'), saveStatus: byId('saveStatus'),
+    saveForm: byId('saveForm'), saveStatus: byId('saveStatus'),
     saveButton: byId('saveButton'), retryButton: byId('retryButton'), pvpResultNote: byId('pvpResultNote'),
     batteryVariantGroup: byId('batteryVariantGroup'), batteryVariantButtons: root.querySelectorAll('[data-battery-variant]')
   };
@@ -159,13 +159,17 @@ export function createUi(root = document) {
     while (elements.consoleView.children.length > CONSOLE_LINES) elements.consoleView.firstChild.remove();
   }
 
-  function renderBoard(entries, { week, isLive, highlightId = null, modeLabel = '' }) {
-    elements.boardTitle.textContent = `${modeLabel ? `${modeLabel} ` : ''}이번 주 순위`;
-    elements.boardTitle.title = `${week} · 매주 월요일 0시(KST) 새로 집계`;
+  // 전체 기간 순위(사람마다 최고 기록 1개). 서버 보드면 내 기록(mine)을 강조하고, 10위 밖이면 맨 아래에 따로 한 줄
+  // 서버에 못 붙으면 이 기기 기록(이번 주)을 보여 준다
+  function renderBoard(entries, { week, isLive, highlightId = null, modeLabel = '', mine = null, signedIn = false }) {
+    elements.boardTitle.textContent = `${modeLabel ? `${modeLabel} ` : ''}${isLive ? '전체 순위' : '이번 주 순위'}`;
+    elements.boardTitle.title = isLive ? '구글 로그인 사용자마다 최고 기록 1개 · 신기록을 세우면 바뀝니다' : `${week} · 이 기기에만 저장된 기록`;
     elements.boardBadge.textContent = isLive ? '실시간' : '이 기기만';
     elements.boardBadge.className = `badge ${isLive ? 'live' : 'local'}`;
     if (!entries.length) {
-      elements.boardBody.replaceChildren(element('p', 'empty', '이번 주 기록이 아직 없어요. 한 판 끝내고 첫 기록을 남겨 보세요.'));
+      elements.boardBody.replaceChildren(element('p', 'empty', isLive
+        ? (signedIn ? '아직 기록이 없어요. 한 판 끝내면 내 최고 기록이 첫 줄에 올라가요.' : '아직 기록이 없어요. 구글 로그인하고 한 판 끝내면 랭킹에 올라가요.')
+        : '이번 주 기록이 아직 없어요. 한 판 끝내고 첫 기록을 남겨 보세요.'));
       return;
     }
     const table = element('table');
@@ -175,14 +179,26 @@ export function createUi(root = document) {
       .forEach(([label, className]) => headRow.appendChild(element('th', className, label)));
     head.appendChild(headRow);
     const body = element('tbody');
-    entries.forEach((entry, index) => {
-      const row = element('tr', [entry.id === highlightId ? 'me' : '', index === 0 ? 'rank1' : ''].join(' ').trim());
+    const addRow = (entry, rank, className) => {
+      const row = element('tr', className);
       [
-        [String(index + 1), 'rank'], [entry.name], [languageLabel(entry.language)], [entry.cpm ?? entry.wpm * 5, 'num'],
+        [String(rank), 'rank'], [entry.mine ? `${entry.name} (나)` : entry.name], [languageLabel(entry.language)], [entry.cpm ?? entry.wpm * 5, 'num'],
         [`${entry.accuracy}%`, 'num hide-mobile'], [Number(entry.score).toLocaleString(), 'num']
-      ].forEach(([value, className]) => row.appendChild(element('td', className, value)));
+      ].forEach(([value, cellClass]) => row.appendChild(element('td', cellClass, value)));
       body.appendChild(row);
+    };
+    entries.forEach((entry, index) => {
+      const isMe = entry.mine || (highlightId && entry.id === highlightId);
+      addRow(entry, entry.rank ?? index + 1, [isMe ? 'me' : '', index === 0 ? 'rank1' : ''].join(' ').trim());
     });
+    if (mine && !entries.some(entry => entry.mine)) {
+      const gap = element('tr', 'mine-gap');
+      const cell = element('td', '', '⋯');
+      cell.colSpan = 6;
+      gap.appendChild(cell);
+      body.appendChild(gap);
+      addRow(mine, mine.rank, 'me');
+    }
     table.append(head, body);
     elements.boardBody.replaceChildren(table);
   }
@@ -220,11 +236,9 @@ export function createUi(root = document) {
 
   // saveable: false면 랭킹 등록 폼을 숨긴다(PvP 결과)
   // mood: 'win'이면 축하 그림, 'lose'면 좌절 그림을 결과창 위에 깐다
-  function showResult(summary, { languageKey, playerName, title = 'BUILD FINISHED', subtitle = null, saveable = true, unsavedNote = null, mood = 'win' }) {
+  function showResult(summary, { languageKey, title = 'BUILD FINISHED', subtitle = null, saveable = true, unsavedNote = null, mood = 'win' }) {
     elements.resultModal.dataset.mood = mood === 'lose' ? 'lose' : 'win';
     elements.resultModal.dataset.game = summary?.mode ?? '';
-    elements.saveForm.querySelector('label').hidden = !saveable;
-    elements.playerName.hidden = !saveable;
     elements.saveButton.hidden = !saveable;
     elements.saveStatus.hidden = !saveable;
     elements.pvpResultNote.hidden = saveable;
@@ -240,7 +254,6 @@ export function createUi(root = document) {
     elements.resultCombo.textContent = summary.maxCombo;
     renderWpmChart(summary.wordsPerMinuteTimeline.map(value => value * 5));
     renderWeakTokens(summary.weakTokens);
-    elements.playerName.value = playerName;
     elements.saveButton.textContent = '랭킹 등록';
     elements.saveButton.disabled = summary.score <= 0;
     setSaveStatus(summary.score <= 0 ? '완성한 토큰이 없어 등록할 기록이 없습니다.' : '');
