@@ -128,6 +128,11 @@ export function qualityFor(surface) {
   return governor;
 }
 
+// 이 캔버스가 저사양 화질로 내려갔는지(화질 조절기가 없으면 false). 툰 패스처럼 비싼 효과를 끌 때 쓴다. O(1)
+export function isLowFxCanvas(canvas) {
+  return Boolean(canvas && QUALITY_BY_CANVAS.get(canvas)?.lowFx);
+}
+
 // 배경 그림을 한 번만 불러 둔다(브라우저가 아니면 null). 그릴 때는 isArtReady로 다 받았는지 확인한다
 export function loadArt(source) {
   if (typeof Image === 'undefined') return null;

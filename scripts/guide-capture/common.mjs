@@ -2,7 +2,9 @@ import { chromium } from '/home/claude/.npm-global/lib/node_modules/playwright/i
 import { writeFileSync } from 'node:fs';
 export async function openMode(mode, { width = 1280, height = 900, setup } = {}) {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
-  const page = await browser.newPage({ viewport: { width, height } });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(process.env.CAPTURE_SCALE ?? 1) });
+  // 헤드리스는 소프트웨어 렌더링이라 자동 화질이 저사양으로 내려가 툰 패스가 꺼진다: 캡처에서는 켜 둔다
+  await page.addInitScript(() => { globalThis.__TYPECODE_TOON_FORCE__ = true; });
   const errors = []; page.on('pageerror', e => errors.push(e.message + ' ' + e.stack?.split('\n')[1]));
   await page.goto('http://localhost:8770/');
   if (setup) { await page.evaluate(setup); await page.reload(); }

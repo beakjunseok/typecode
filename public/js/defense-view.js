@@ -5,6 +5,7 @@ import { ARCADE_RULES } from './target-game.js';
 import { DEFENSE_RULES, TOWER_TYPES, SHOP_ITEMS, DEFENSE_PATH, DEFENSE_COMPUTER, ATTACK_TYPES, COMPUTER_GUARD, GUARDIAN, GUARDIAN_LEVEL, ENEMY_TIERS, wordCoins, towerStats, TOWER_MAX_PERKS, pointOnPath } from './defense-engine.js';
 import { cardById, CARD_RARITY_LABELS } from './defense-cards.js';
 import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice } from './game-view.js';
+import { drawToon } from './toon.js';
 
 const HUD_HEIGHT = 34;
 const SHOP_HEIGHT = 46;
@@ -1767,17 +1768,20 @@ export class DefenseRenderer {
       context.translate(0, 15);
       context.scale(build.scaleX * (1 + recoilSquash * 0.6), build.scaleY * (1 - recoilSquash));
       context.translate(0, -15);
-      context.shadowColor = color;
-      context.shadowBlur = 8 + fired * 12;
-      this.drawTowerBase(context, color, shownLevel, false);
-      context.shadowBlur = 0;
+      // 통일 그림체: 받침 + 타워 몸을 툰 패스로 감싸 그린다(에너지 고리는 빛이라 밖에서)
+      drawToon(context, { x: -40, y: -66, width: 80, height: 90 }, ctx => {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8 + fired * 12;
+        this.drawTowerBase(ctx, color, shownLevel, false);
+        ctx.shadowBlur = 0;
+        if (tower.type === 'firewall') this.drawFirewall(ctx, view, engine, fired);
+        else if (tower.type === 'honeypot') this.drawHoneypot(ctx, view, engine, fired);
+        else if (tower.type === 'emp') this.drawEmp(ctx, view, engine, fired);
+        else if (tower.type === 'interceptor') this.drawInterceptor(ctx, view, engine, fired);
+        else if (tower.type === 'railgun') this.drawRailgun(ctx, view, engine, fired);
+        else this.drawAntivirus(ctx, view, engine, fired);
+      }, { outline: 2.2, shadeWidth: 3.5, lightWidth: 1.3 });
       this.drawEnergyRing(context, color, tower, time, engine);
-      if (tower.type === 'firewall') this.drawFirewall(context, view, engine, fired);
-      else if (tower.type === 'honeypot') this.drawHoneypot(context, view, engine, fired);
-      else if (tower.type === 'emp') this.drawEmp(context, view, engine, fired);
-      else if (tower.type === 'interceptor') this.drawInterceptor(context, view, engine, fired);
-      else if (tower.type === 'railgun') this.drawRailgun(context, view, engine, fired);
-      else this.drawAntivirus(context, view, engine, fired);
       if (shownLevel >= DEFENSE_RULES.maxTowerLevel) this.drawCrownHalo(context, color);
       // 변신 중: 아래에서 위로 지나가는 흰 스캔 줄 + 몸 전체 금빛
       if (transforming) {
@@ -2199,14 +2203,19 @@ export class DefenseRenderer {
     context.translate(0, style.size);
     context.scale(gait.scaleX, gait.scaleY);
     context.translate(0, -style.size);
-    if (hit > 0 || bug.state === 'dead') context.filter = `brightness(${1 + (bug.state === 'dead' ? 2 : hit * 1.8)}) saturate(${1 - hit * 0.6})`;
-    if (bug.type === 'packet') this.drawPacket(context, style, heading, time, bug);
-    else if (bug.type === 'spam') this.drawSpam(context, style, time, bug);
-    else if (bug.type === 'malware') this.drawMalware(context, style, time, bug);
-    else if (bug.type === 'drone') this.drawDrone(context, style, heading, time, bug);
-    else if (bug.type === 'rootkit') this.drawRootkit(context, style, time, bug, engine);
-    else this.drawRansomware(context, style, time, bug, engine);
-    context.filter = 'none';
+    // 통일 그림체: 벌레 몸을 툰 패스로 감싸 그린다(맞을 때 번쩍임 필터는 안쪽 그림에 건다)
+    const flashFilter = hit > 0 || bug.state === 'dead' ? `brightness(${1 + (bug.state === 'dead' ? 2 : hit * 1.8)}) saturate(${1 - hit * 0.6})` : 'none';
+    const reach = style.size * 2.4;
+    drawToon(context, { x: -reach, y: -reach * 1.15, width: reach * 2, height: reach * 2.1 }, ctx => {
+      ctx.filter = flashFilter;
+      if (bug.type === 'packet') this.drawPacket(ctx, style, heading, time, bug);
+      else if (bug.type === 'spam') this.drawSpam(ctx, style, time, bug);
+      else if (bug.type === 'malware') this.drawMalware(ctx, style, time, bug);
+      else if (bug.type === 'drone') this.drawDrone(ctx, style, heading, time, bug);
+      else if (bug.type === 'rootkit') this.drawRootkit(ctx, style, time, bug, engine);
+      else this.drawRansomware(ctx, style, time, bug, engine);
+      ctx.filter = 'none';
+    }, { outline: style.size >= 28 ? 2.6 : 2, shadeWidth: Math.max(2, style.size * 0.16), lightWidth: 1.2 });
     if ((bug.tier ?? 1) > 1) this.drawTierArmor(context, style, bug.tier, time, bug.id);
     // 출현 글리치: 가로 줄 몇 개가 몸을 가로지른다
     if (spawn < 1) {

@@ -7,6 +7,10 @@ import { PERSONAS, WEATHERS, ITEM_LOOKS } from './battery-modes.js';
 import { MASCOT_PALETTES, createRig, reactRig, updateRig, drawPhoneMascot, drawDrainBot, drainBotFor } from './battery-characters.js';
 import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice, recordRect, drawRarityTag } from './game-view.js';
 import { ITEM_RARITIES } from './item-rarity.js';
+import { drawToon } from './toon.js';
+
+// 마스코트가 차지하는 영역(발밑 원점 기준, 팔·안테나·표정 효과까지 넉넉하게)
+const CHARACTER_BOUNDS = Object.freeze({ x: -70, y: -100, width: 140, height: 130 });
 
 const BEAM_SECONDS = 0.35;
 const isPvp = engine => engine.mode === 'battery-pvp';
@@ -722,14 +726,17 @@ export class BatteryRenderer {
     const percent = Math.max(0, Math.min(1, engine[side].cells / BATTERY_RULES.goalCells));
     context.save();
     context.translate(x, y - 2);
-    if (side === 'me' || isPvp(engine)) {
-      drawPhoneMascot(context, rig, {
-        palette: side === 'me' ? MASCOT_PALETTES.me : MASCOT_PALETTES.opponent,
-        percent, sleeping: state.sleeping, worried: state.worried, result: state.result
-      });
-    } else {
-      drawDrainBot(context, rig, { paused: state.sleeping, worried: state.worried, result: state.result, level: engine.level, lookOverride: engine.persona ? PERSONAS[engine.persona].look : null });
-    }
+    // 통일 그림체: 마스코트를 툰 패스(외곽선·그림자 띠·하이라이트)로 감싸 그린다
+    drawToon(context, CHARACTER_BOUNDS, ctx => {
+      if (side === 'me' || isPvp(engine)) {
+        drawPhoneMascot(ctx, rig, {
+          palette: side === 'me' ? MASCOT_PALETTES.me : MASCOT_PALETTES.opponent,
+          percent, sleeping: state.sleeping, worried: state.worried, result: state.result
+        });
+      } else {
+        drawDrainBot(ctx, rig, { paused: state.sleeping, worried: state.worried, result: state.result, level: engine.level, lookOverride: engine.persona ? PERSONAS[engine.persona].look : null });
+      }
+    }, { key: `battery-${side}` });
     this.drawStatusBadges(context, side, engine);
     if (side === 'rival') this.drawTaunt(context, engine);
     if (state.sleeping) {

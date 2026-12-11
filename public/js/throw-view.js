@@ -9,6 +9,7 @@ import { qualityFor,
   setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont,
   loadArt, drawCoverArt, Juice, drawRarityTag } from './game-view.js';
 import { ITEM_RARITIES } from './item-rarity.js';
+import { drawToon } from './toon.js';
 
 // 서버실 복도 그림(AI 생성, public/art/throw-stage.webp). 소실점이 화면 가운데 위로 오게 깐다
 const STAGE_ART = loadArt('/art/throw-stage.webp');
@@ -446,7 +447,9 @@ export class ThrowRenderer {
     const pose = this.updateThrowPose(engine);
     const cracks = this.phoneCracks(engine);
     const slump = this.player.finishedAt === null ? 0 : (performance.now() - this.player.finishedAt) / 700;
-    const hand = drawDeveloper(context, {
+    // 통일 그림체: 개발자도 툰 패스로 감싼다(손 위치는 감싼 그리기에서 받아 온다)
+    let hand = { x, y };
+    drawToon(context, { x: x - 150, y: y - 210, width: 300, height: 320 }, developerContext => { hand = drawDeveloper(developerContext, {
       x, y: y + 12, scale: 1.3, time: engine.gameTime, aim: (this.player.aimX - 0.5) * 1.1, pose, trail: this.player.trail,
       hurt, lives: engine.lives, gameOver, laptopMode,
       motion: {
@@ -458,7 +461,7 @@ export class ThrowRenderer {
         if (laptop) this.drawLaptopShape(heldContext, heldX, heldY, 0.6 * scale, angle);
         else this.drawPhoneShape(heldContext, heldX, heldY, angle, cracks, PHONE_HELD_SCALE * scale, grip);
       }
-    });
+    }) ?? hand; }, { key: 'developer', outline: 2.6, shadeWidth: 5, lightWidth: 1.6 });
     this.handPosition = hand;
     // 휘두르는 동안(풀린 뒤 0.16초까지)만 손 궤적을 남긴다
     const sinceThrow = engine.gameTime - this.player.throwAt;
@@ -651,6 +654,14 @@ export class ThrowRenderer {
     context.translate(this.columnX(robot.lane) + offsetX, footY - bob * scale + offsetY);
     context.rotate(rotation + tilt);
     context.scale(scale * (1 + squash - stretch), scale * (1 - squash + stretch));
+    // 통일 그림체: 몸 전체를 툰 패스(외곽선·그림자 띠·하이라이트)로 감싸 그린다. 보스는 크기가 커서 외곽선도 굵게
+    const bigBot = style.width >= 200;
+    drawToon(context, { x: -style.width * 0.95, y: -style.height * (bigBot ? 1.25 : 1.7), width: style.width * 1.9, height: style.height * (bigBot ? 1.45 : 2) }, ctx => this.drawRobotBody(ctx, robot, style, walkPhase, engine, hitFlash, stunned, motion), { outline: bigBot ? 4 : 2.4, shadeWidth: bigBot ? 9 : 3.5, lightWidth: bigBot ? 3 : 1.4 });
+    context.restore();
+  }
+
+  // 로봇 종류별 몸 그리기(drawToon 안에서 부른다: 원점 = 발밑, 배율은 이미 적용됨)
+  drawRobotBody(context, robot, style, walkPhase, engine, hitFlash, stunned, motion) {
     if (robot.type === 'basic') this.drawBugBot(context, style, walkPhase, engine, robot, hitFlash, stunned, motion);
     else if (robot.type === 'fast') this.drawSpeedBot(context, style, walkPhase, engine, robot, hitFlash, stunned, motion);
     else if (robot.type === 'slow') this.drawSnailBot(context, style, walkPhase, engine, robot, hitFlash, stunned, motion);
@@ -674,7 +685,6 @@ export class ThrowRenderer {
       else this.drawMirrorSheen(context, style, engine, robot);
     }
     else this.drawHeavyBot(context, style, walkPhase, engine, robot, hitFlash, stunned, motion);
-    context.restore();
   }
 
   drawEyes(context, positions, radius, color, { blink, stunned, angry = false }) {

@@ -5,8 +5,8 @@
 import { roundedRect, Spring } from './game-view.js';
 
 export const MASCOT_PALETTES = Object.freeze({
-  me: Object.freeze({ screenTop: '#36e2ff', screenBottom: '#1a7fa0', body: '#1b2430', trim: '#8a98aa', limb: '#c9d4e0', limbShade: '#7d8aa0' }),
-  opponent: Object.freeze({ screenTop: '#ffb86c', screenBottom: '#c2563a', body: '#2a1c1c', trim: '#c9a08a', limb: '#e3cbbd', limbShade: '#9c7f72' })
+  me: Object.freeze({ screenTop: '#5cf0ff', screenBottom: '#17a3cf', body: '#141c33', trim: '#a9b8cc', limb: '#eef3f9', limbShade: '#8e9eb4' }),
+  opponent: Object.freeze({ screenTop: '#ffc27a', screenBottom: '#d4553a', body: '#2a1620', trim: '#d8ad94', limb: '#f4e2d6', limbShade: '#a8887a' })
 });
 // 방전봇은 난이도 레벨마다 다른 캐릭터: 색, 눈, 머리 장식, 몸놀림(motion)이 다르다
 //  1 꾸벅봇: 졸린 하늘색, 반쯤 감긴 눈, 수면 모자, 느릿느릿 흔들리고 가끔 하품
@@ -354,11 +354,13 @@ function drawMascotFace(context, rig, { sleeping, worried, result, ink }) {
       context.stroke();
     } else {
       const big = worried ? 1.2 : 1;
-      context.ellipse(eyeX, eyeY, 2.3 * big, 2.9 * big, 0, 0, Math.PI * 2);
+      context.ellipse(eyeX, eyeY, 2.8 * big, 3.4 * big, 0, 0, Math.PI * 2);
       context.fill();
-      context.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      // 시안처럼 큼직한 반짝임 두 개(큰 점 + 작은 점)
+      context.fillStyle = 'rgba(255, 255, 255, 0.95)';
       context.beginPath();
-      context.arc(eyeX + 0.8 + rig.look.x * 0.4, eyeY - 1.1, 0.8, 0, Math.PI * 2);
+      context.arc(eyeX + 0.9 + rig.look.x * 0.4, eyeY - 1.2, 1.15, 0, Math.PI * 2);
+      context.arc(eyeX - 0.9, eyeY + 1.4, 0.5, 0, Math.PI * 2);
       context.fill();
       context.fillStyle = ink;
     }

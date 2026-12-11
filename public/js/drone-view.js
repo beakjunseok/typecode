@@ -1,6 +1,7 @@
 // 공용 드론 그리기: 휴대폰 던지기(아이템 운반), 배터리 구조(충전 드론·보조배터리 드론)가 같은 디자인을 쓴다.
 // 좌표 원점 = 몸통 중심. size 1일 때 폭 약 62px, 집게 끝은 원점 아래 +14px. 프레임마다 O(1).
 import { roundedRect } from './game-view.js';
+import { drawToon } from './toon.js';
 
 const BODY_WIDTH = 28;
 const BODY_HEIGHT = 15;
@@ -16,9 +17,12 @@ export function drawDrone(context, { x = 0, y = 0, size = 1, time = 0, accent = 
   context.translate(x, y);
   context.rotate(tilt);
   context.scale(size, size);
-  for (const side of [-1, 1]) drawArm(context, side, time, seed);
-  drawBody(context, time, accent, seed);
-  if (claws) drawClaws(context);
+  // 통일 그림체: 드론 전체(팔·로터·몸·집게)를 툰 패스로 감싼다
+  drawToon(context, { x: -ARM_REACH - 14, y: -28, width: (ARM_REACH + 14) * 2, height: 56 }, droneContext => {
+    for (const side of [-1, 1]) drawArm(droneContext, side, time, seed);
+    drawBody(droneContext, time, accent, seed);
+    if (claws) drawClaws(droneContext);
+  }, { key: 'drone', outline: 1.8, shadeWidth: 3, lightWidth: 1.2 });
   context.restore();
 }
 

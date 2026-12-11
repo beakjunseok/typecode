@@ -30,6 +30,10 @@
   --coral: #ff5d73;
   --violet: #b69cff;
   --tier-color: #36e2ff;
+  /* 캐릭터 툰 패스(toon.js)와 같은 '스티커' 테: 남색 외곽선 · 바깥 밝은 테 · 오른쪽 아래 청록 테두리 빛 */
+  --toon-outline: #0e1630;
+  --toon-edge: rgba(170, 225, 255, 0.5);
+  --toon-rim: rgba(110, 240, 255, 0.55);
 
   --font-ui: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
   --font-display: 'Galmuri11', 'Pretendard Variable', ui-monospace, monospace;
@@ -73,8 +77,13 @@ header { display: flex; flex-direction: column; gap: 14px; padding-bottom: 4px; 
 .logo {
   display: inline-flex; align-items: center; font-family: var(--font-display); font-size: 24px; line-height: 1;
   color: var(--paper); letter-spacing: 0; user-select: none;
+  /* 스티커 글자: 오른쪽 아래 1px 청록 테두리 빛 + 아래로 딱 떨어지는 셀 그림자(캐릭터 툰 패스와 같은 방향) */
+  text-shadow: 1px 1px 0 var(--toon-rim), 0 4px 0 #070a16;
 }
 .logo span { color: var(--amber); margin: 0 1px; }
+.logo-mark { width: 30px; height: 34px; margin-right: 10px; filter: drop-shadow(0 3px 0 #070a16); animation: logo-bob 3.2s ease-in-out infinite; }
+@keyframes logo-bob { 50% { transform: translateY(-2px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .logo-mark, .logo-caret { animation: none; } }
 .logo-caret {
   display: inline-block; width: 12px; height: 3px; margin: 0 0 -9px 4px; background: var(--amber);
   animation: caret-blink 1.1s steps(1) infinite;
@@ -88,7 +97,7 @@ header { display: flex; flex-direction: column; gap: 14px; padding-bottom: 4px; 
   padding: 11px 16px 12px; border-radius: 9px; cursor: pointer;
   border: 1px solid #343d6a;
   background: linear-gradient(180deg, #2a3260 0%, #1f2648 100%);
-  box-shadow: 0 4px 0 #080b18, 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  box-shadow: 0 4px 0 #080b18, 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12), inset -1px -1px 0 rgba(110, 240, 255, 0.16);
   transform: translateY(-2px);
   transition: transform 0.07s ease-out, box-shadow 0.07s ease-out, color 0.15s, background 0.15s;
 }
@@ -166,7 +175,7 @@ button.icon.off { opacity: 0.4; }
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
   background: linear-gradient(180deg, var(--desk), #121729);
   border: 1px solid var(--rule); border-radius: var(--radius-lg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset -1px -1px 0 rgba(110, 240, 255, 0.1), 0 3px 0 #070a16;
 }
 .stats .stat { position: relative; padding: 11px 16px 13px; min-width: 0; }
 .stats .stat + .stat::before {
