@@ -58,6 +58,8 @@ export function setupCanvas(canvas) {
 // 저사양 모드: 그림자 흐림(shadowBlur)·필터(filter)를 끄고(둘 다 그릴 때마다 픽셀을 다시 훑어 가장 비싸다) 화면 배율을 1.5로 낮춘다.
 // 그리는 코드를 고치지 않도록 그 캔버스 context의 두 속성만 가로챈다. 같은 캔버스를 쓰는 렌더러끼리 하나를 나눠 쓴다
 const QUALITY_BY_CANVAS = new WeakMap();
+// 툰 그림체 공통 남색(toon.js의 외곽선 색과 같다)
+const TOON_INK = '#0e1630';
 
 export class QualityGovernor {
   constructor(context) {
@@ -265,20 +267,78 @@ export class ParticleSystem {
     this.particles = this.particles.filter(particle => particle.age < particle.life);
   }
 
+  // 툰 그림체 파티클: 남색 외곽선 → 색 원 → 왼쪽 위 작은 하이라이트. 처음엔 퐁 부풀었다가 쪼그라든다(흐림 그림자 없이 그려 가볍다).
+  // 외곽선끼리 먼저 한 번에 그리고 색을 나중에 칠해 겹친 알갱이가 한 덩어리 구름처럼 보인다. O(n)
   draw(context) {
-    for (const particle of this.particles) {
+    const radius = particle => {
       const progress = particle.age / particle.life;
-      context.globalAlpha = 1 - progress;
-      context.fillStyle = particle.color;
-      context.shadowColor = particle.color;
-      context.shadowBlur = 8;
+      const puff = progress < 0.18 ? 0.55 + (progress / 0.18) * 0.65 : 1.2 * (1 - (progress - 0.18) / 0.82 * 0.75);
+      return Math.max(0.4, particle.size * puff);
+    };
+    const alpha = particle => Math.min(1, (1 - particle.age / particle.life) * 1.6);
+    context.fillStyle = TOON_INK;
+    for (const particle of this.particles) {
+      context.globalAlpha = alpha(particle) * 0.85;
       context.beginPath();
-      context.arc(particle.x, particle.y, particle.size * (1 - progress * 0.5), 0, Math.PI * 2);
+      context.arc(particle.x, particle.y, radius(particle) + 1.2, 0, Math.PI * 2);
       context.fill();
     }
-    context.shadowBlur = 0;
+    for (const particle of this.particles) {
+      const size = radius(particle);
+      context.globalAlpha = alpha(particle);
+      context.fillStyle = particle.color;
+      context.beginPath();
+      context.arc(particle.x, particle.y, size, 0, Math.PI * 2);
+      context.fill();
+      if (size >= 2.2) {
+        context.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        context.beginPath();
+        context.arc(particle.x - size * 0.35, particle.y - size * 0.35, size * 0.32, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
     context.globalAlpha = 1;
   }
+}
+
+// 툰 그림체 구슬(불덩이·에너지탄): 남색 테 → 바깥 색부터 안쪽 색까지 겹겹이 단색 원 → 왼쪽 위 하이라이트. O(색 수)
+// colors: 바깥→안쪽 색 배열(안쪽일수록 작아진다)
+export function drawToonOrb(context, x, y, radius, colors) {
+  if (!(radius > 0) || !colors?.length) return;
+  context.save();
+  context.globalCompositeOperation = 'source-over';
+  context.fillStyle = TOON_INK;
+  context.beginPath();
+  context.arc(x, y, radius + Math.max(1.4, radius * 0.18), 0, Math.PI * 2);
+  context.fill();
+  colors.forEach((color, index) => {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(x, y, radius * (1 - index * (0.62 / colors.length)), 0, Math.PI * 2);
+    context.fill();
+  });
+  context.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  context.beginPath();
+  context.arc(x - radius * 0.38, y - radius * 0.38, radius * 0.24, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+// 툰 그림체 광선: 남색 굵은 선 → 색 선 → 흰 심지(흐림 그림자 없이)
+export function drawToonBeam(context, fromX, fromY, toX, toY, width, color, coreColor = '#ffffff') {
+  if (!(width > 0)) return;
+  context.save();
+  context.globalCompositeOperation = 'source-over';
+  context.lineCap = 'round';
+  for (const [stroke, lineWidth] of [[TOON_INK, width + 3], [color, width], [coreColor, Math.max(1, width * 0.35)]]) {
+    context.strokeStyle = stroke;
+    context.lineWidth = lineWidth;
+    context.beginPath();
+    context.moveTo(fromX, fromY);
+    context.lineTo(toX, toY);
+    context.stroke();
+  }
+  context.restore();
 }
 
 // 동작 줄이기 설정이면 흔들림·번쩍임을 크게 줄인다(브라우저가 아니면 그대로)
@@ -351,10 +411,15 @@ export class Juice {
     for (const ring of this.rings) {
       const progress = ring.age / ring.life;
       context.globalAlpha = 1 - progress;
-      context.strokeStyle = ring.color;
-      context.lineWidth = ring.width * (1 - progress) + 0.5;
+      const ringWidth = ring.width * (1 - progress) + 0.5;
       context.beginPath();
       context.arc(ring.x, ring.y, ring.radius * easeOutCubic(progress), 0, Math.PI * 2);
+      // 툰 그림체: 남색 테를 먼저 굵게 긋고 그 위에 색 고리
+      context.strokeStyle = TOON_INK;
+      context.lineWidth = ringWidth + 3;
+      context.stroke();
+      context.strokeStyle = ring.color;
+      context.lineWidth = ringWidth;
       context.stroke();
     }
     context.textAlign = 'center';
@@ -364,9 +429,12 @@ export class Juice {
       const pop = progress < 0.15 ? easeOutBack(progress / 0.15) : 1;
       context.globalAlpha = progress < 0.7 ? 1 : 1 - (progress - 0.7) / 0.3;
       context.font = canvasFont(Math.round(popup.size * (0.6 + 0.4 * pop)), 'display', 700);
-      context.lineWidth = 4;
-      context.strokeStyle = 'rgba(5, 7, 15, 0.85)';
       const y = popup.y - popup.rise * easeOutCubic(progress);
+      // 툰 그림체 글씨: 아래로 떨어지는 셀 그림자 → 남색 외곽선 → 색
+      context.lineJoin = 'round';
+      context.lineWidth = 5;
+      context.strokeStyle = TOON_INK;
+      context.strokeText(popup.text, popup.x, y + 3);
       context.strokeText(popup.text, popup.x, y);
       context.fillStyle = popup.color;
       context.fillText(popup.text, popup.x, y);

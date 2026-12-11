@@ -608,7 +608,7 @@ export class ThrowEngine extends TargetGameEngine {
   }
 
   spawnItem(lane = this.chooseLane(THROW_RULES.itemSpeed, false) ?? 0, itemType = this.chooseItemType()) {
-    const item = { id: this.nextId++, kind: 'item', item: itemType, rarity: rollRarity(this.random), lane, x: THROW_RULES.spawnX, consumed: false, token: null };
+    const item = { id: this.nextId++, kind: 'item', item: itemType, rarity: rollRarity(this.random), lane, x: THROW_RULES.spawnX, consumed: false, token: null, spawnedAt: this.gameTime };
     item.token = this.pickToken(item.id);
     this.items.push(item);
     this.emit('item-spawn', { item });

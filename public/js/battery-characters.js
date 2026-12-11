@@ -24,6 +24,12 @@ const FACE_INK = '#05111a';
 const ARM_SEGMENT = 8;
 const MOOD_SECONDS = Object.freeze({ cheer: 0.8, hurt: 0.6, cast: 0.35, oops: 0.4 });
 
+// 다친 표정이 시작된 뒤 지난 시간(초). 다친 상태가 아니면 Infinity — 툰 패스 피격 번쩍임에 쓴다. O(1)
+export function hurtAge(rig) {
+  if (!rig || rig.mood !== 'hurt') return Infinity;
+  return MOOD_SECONDS.hurt - (rig.moodUntil - rig.clock);
+}
+
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const approach = (seconds, rate) => 1 - Math.exp(-seconds * rate);
 

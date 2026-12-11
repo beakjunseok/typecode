@@ -4,13 +4,15 @@ import { ARCADE_RULES } from './target-game.js';
 import { drawDrone } from './drone-view.js';
 import { BATTERY_RULES, BATTERY_ITEMS } from './battery-engine.js';
 import { PERSONAS, WEATHERS, ITEM_LOOKS } from './battery-modes.js';
-import { MASCOT_PALETTES, createRig, reactRig, updateRig, drawPhoneMascot, drawDrainBot, drainBotFor } from './battery-characters.js';
-import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice, recordRect, drawRarityTag } from './game-view.js';
+import { MASCOT_PALETTES, createRig, reactRig, updateRig, drawPhoneMascot, drawDrainBot, drainBotFor, hurtAge } from './battery-characters.js';
+import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice, recordRect, drawRarityTag, drawToonOrb } from './game-view.js';
 import { ITEM_RARITIES } from './item-rarity.js';
 import { drawToon } from './toon.js';
+import { spawnPop, hitReact } from './motion.js';
 
 // 마스코트가 차지하는 영역(발밑 원점 기준, 팔·안테나·표정 효과까지 넉넉하게)
 const CHARACTER_BOUNDS = Object.freeze({ x: -70, y: -100, width: 140, height: 130 });
+const ITEM_BOUNDS = Object.freeze({ x: -34, y: -34, width: 68, height: 68 });
 
 const BEAM_SECONDS = 0.35;
 const isPvp = engine => engine.mode === 'battery-pvp';
@@ -736,7 +738,7 @@ export class BatteryRenderer {
       } else {
         drawDrainBot(ctx, rig, { paused: state.sleeping, worried: state.worried, result: state.result, level: engine.level, lookOverride: engine.persona ? PERSONAS[engine.persona].look : null });
       }
-    }, { key: `battery-${side}` });
+    }, { key: `battery-${side}`, flash: hitReact(hurtAge(rig)).flash });
     this.drawStatusBadges(context, side, engine);
     if (side === 'rival') this.drawTaunt(context, engine);
     if (state.sleeping) {
@@ -800,8 +802,10 @@ export class BatteryRenderer {
   drawItem(context, item, engine) {
     const style = ITEM_STYLE[item.item];
     let { x, y } = this.itemPosition(item);
-    let alpha = 1;
-    let scale = easeOutBack(Math.min(1, (engine.gameTime - item.spawnedAt) / 0.4));
+    // 공통 등장 팝(motion.js): 납작하게 튀어나와 출렁이며 자리 잡는다
+    const pop = spawnPop(engine.gameTime - item.spawnedAt);
+    let alpha = pop.alpha;
+    let scale = 1;
     if (item.consumed && item.takenAt !== undefined) {
       const progress = Math.min(1, (engine.gameTime - item.takenAt) / 0.6);
       const target = this.characterPosition(item.takenBy === 'rival' ? 'rival' : 'me');
@@ -815,7 +819,7 @@ export class BatteryRenderer {
     context.save();
     context.globalAlpha = alpha;
     context.translate(x, y);
-    context.scale(scale, scale);
+    context.scale(scale * pop.scaleX, scale * pop.scaleY);
     // 등급(희귀 이상, 셀 제외 — 함정 셀이 티 나지 않게): 등급 색 고리 + 머리 위 등급 이름
     const rarity = item.item !== 'cell' && item.rarity && item.rarity !== 'common' ? ITEM_RARITIES[item.rarity] : null;
     if (rarity) {
@@ -829,15 +833,20 @@ export class BatteryRenderer {
       context.restore();
       drawRarityTag(context, 0, -31, item.rarity, engine.gameTime, { label: rarity.label, color: rarity.color });
     }
-    context.shadowColor = rarity?.color ?? style.color;
-    context.shadowBlur = rarity ? 18 : 12;
-    if (item.item === 'cell') this.drawCellIcon(context, style.color);
-    else if (item.item === 'powerbank') this.drawPowerbankDrone(context, engine);
-    else if (item.item === 'eco') this.drawEcoIcon(context, style.color);
-    else if (item.item === 'heat') this.drawHeatIcon(context, engine);
-    else if (item.item === 'blackout') this.drawBlackoutIcon(context, style.color);
-    else this.drawEmojiItem(context, style, engine, item);
-    context.shadowBlur = 0;
+    // 통일 그림체: 아이템 아이콘도 툰 패스로(보조배터리 드론은 드론 자체가 이미 툰 패스라 그대로)
+    if (item.item === 'powerbank') this.drawPowerbankDrone(context, engine);
+    else {
+      drawToon(context, ITEM_BOUNDS, itemContext => {
+        itemContext.shadowColor = rarity?.color ?? style.color;
+        itemContext.shadowBlur = rarity ? 18 : 12;
+        if (item.item === 'cell') this.drawCellIcon(itemContext, style.color);
+        else if (item.item === 'eco') this.drawEcoIcon(itemContext, style.color);
+        else if (item.item === 'heat') this.drawHeatIcon(itemContext, engine);
+        else if (item.item === 'blackout') this.drawBlackoutIcon(itemContext, style.color);
+        else this.drawEmojiItem(itemContext, style, engine, item);
+        itemContext.shadowBlur = 0;
+      }, { key: 'battery-item', outline: 1.8, shadeWidth: 2.5, lightWidth: 1.1 });
+    }
     // 함정 셀: 놓은 쪽만 알아보게 작은 표시(내 함정 = 초록 점, 방전봇 함정 = 아주 작은 붉은 금)
     if (item.trapOwner === 'me') {
       context.fillStyle = '#4df0a6';
@@ -1110,9 +1119,9 @@ export class BatteryRenderer {
     const end = target.kind === 'item' ? this.itemPosition(target) : this.characterPosition('rival');
     const x = start.x + (end.x - start.x) * progress;
     const y = start.y - 30 + (end.y - 20 - start.y + 30) * progress - Math.sin(progress * Math.PI) * 40;
-    context.fillStyle = '#36e2ff';
-    context.shadowColor = '#36e2ff';
-    context.shadowBlur = 16;
+    // 툰 그림체 전기 볼트: 남색 테 두른 하늘색 구슬 + 그 안의 번개(남색 외곽선)
+    drawToonOrb(context, x, y, 9, ['#1aa8d0', '#36e2ff', '#c8f8ff']);
+    context.save();
     context.beginPath();
     context.moveTo(x + 2, y - 9);
     context.lineTo(x - 5, y + 1);
@@ -1121,17 +1130,21 @@ export class BatteryRenderer {
     context.lineTo(x + 5, y - 1);
     context.lineTo(x, y - 1);
     context.closePath();
+    context.lineJoin = 'round';
+    context.strokeStyle = '#0e1630';
+    context.lineWidth = 2.2;
+    context.stroke();
+    context.fillStyle = '#fff6b0';
     context.fill();
-    context.shadowBlur = 0;
+    context.restore();
   }
 
   drawBeam(context, beam, engine) {
     const progress = Math.min(1, (wallSeconds() - beam.at) / BEAM_SECONDS);
-    context.strokeStyle = beam.color;
+    context.save();
     context.globalAlpha = 1 - progress;
-    context.lineWidth = 3;
-    context.shadowColor = beam.color;
-    context.shadowBlur = 12;
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
     context.beginPath();
     const steps = 6;
     for (let index = 0; index <= steps; index++) {
@@ -1142,9 +1155,13 @@ export class BatteryRenderer {
       if (index === 0) context.moveTo(x, y);
       else context.lineTo(x, y);
     }
-    context.stroke();
-    context.shadowBlur = 0;
-    context.globalAlpha = 1;
+    // 툰 그림체 번개 줄기: 남색 굵은 선 → 색 → 흰 심지(같은 지그재그 경로를 세 번)
+    for (const [stroke, width] of [['#0e1630', 6], [beam.color, 3.2], ['#ffffff', 1.2]]) {
+      context.strokeStyle = stroke;
+      context.lineWidth = width;
+      context.stroke();
+    }
+    context.restore();
   }
 
   // 위 계기판: 양쪽에 배터리 게이지(아이콘 + 이름 + %), 가운데 스테이지/라운드 알약

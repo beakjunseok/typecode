@@ -1,6 +1,7 @@
 // 리듬 모드 화면: 4레인(손가락 구역), 위에서 떨어지는 큰 원 글자 노트, 아래 판정선, 맨 위에 지금 만드는 낱말.
 // 노트 위치 = 판정선 − (정박 시각 − 게임 시간) ÷ 떨어지는 시간 × 레인 높이. 게임 시간은 오디오 시계를 따른다.
-import { qualityFor, setupCanvas, roundedRect, ParticleSystem, canvasFont, CANVAS_FONTS, Juice } from './game-view.js';
+import { qualityFor, setupCanvas, roundedRect, ParticleSystem, canvasFont, CANVAS_FONTS, Juice, drawToonOrb } from './game-view.js';
+import { spawnPop, idleBreath } from './motion.js';
 
 // 리듬 손맛: 박자를 읽어야 하므로 타격 정지는 없고 흔들림은 아주 약하게. 콤보 마디마다 큰 글씨
 const COMBO_MILESTONE = 25;
@@ -28,6 +29,16 @@ function modifierTags(options) {
 // 무대 그림은 한 번만 불러 모든 판에서 같이 쓴다(브라우저가 아니면 없음)
 const STAGE_IMAGE = typeof Image === 'undefined' ? null : Object.assign(new Image(), { src: '/art/rhythm-stage.webp', decoding: 'async' });
 const visibleCharacter = character => character === ' ' ? '␣' : character;
+// 툰 그림체 공통 남색(toon.js 외곽선 색)
+const TOON_INK = '#0e1630';
+// 두 #rrggbb 색을 amount(0~1)만큼 섞는다(잘못된 값이면 첫 색 그대로). O(1)
+function mixHex(color, other, amount) {
+  const parse = hex => /^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16)) : null;
+  const first = parse(color), second = parse(other);
+  if (!first || !second) return color;
+  const ratio = Math.max(0, Math.min(1, amount));
+  return '#' + first.map((channel, index) => Math.round(channel + (second[index] - channel) * ratio).toString(16).padStart(2, '0')).join('');
+}
 
 export class RhythmRenderer {
   constructor(canvas) {
@@ -214,13 +225,23 @@ export class RhythmRenderer {
     }
 
     // 판정 원(레인마다 빈 고리) + 판정선
+    // 툰 그림체 받침 고리: 남색 굵은 테 위에 레인 색 고리. 키를 누르면(레인 번쩍임) 납작하게 눌렸다 튄다
     RHYTHM_LANES.forEach((lane, index) => {
       const x = this.laneCenter(index, layout);
+      const press = this.laneFlash[index].amount;
+      const squash = press * 0.14;
+      context.save();
+      context.translate(x, judgeY);
+      context.scale(1 + squash, 1 - squash);
       context.beginPath();
-      context.arc(x, judgeY, radius + 3, 0, Math.PI * 2);
-      context.lineWidth = 2;
-      context.strokeStyle = hexAlpha(this.laneFlash[index].amount > 0 ? this.laneFlash[index].color : lane.color, 0.35 + pulse * 0.25 + this.laneFlash[index].amount * 0.5);
+      context.arc(0, 0, radius + 3, 0, Math.PI * 2);
+      context.lineWidth = 6;
+      context.strokeStyle = hexAlpha('#0e1630', 0.85);
       context.stroke();
+      context.lineWidth = 2.5;
+      context.strokeStyle = hexAlpha(press > 0 ? this.laneFlash[index].color : lane.color, 0.45 + pulse * 0.25 + press * 0.5);
+      context.stroke();
+      context.restore();
     });
     context.save();
     context.shadowColor = accent;
@@ -297,33 +318,56 @@ export class RhythmRenderer {
     context.restore();
   }
 
+  // 툰 그림체 노트(사탕 버튼): 아래로 떨어지는 셀 그림자 → 남색 외곽선 → 레인 색 몸 → 오른쪽 아래 그림자 초승달 →
+  // 왼쪽 위 하이라이트 → 남색 테 두른 흰 글자. 다음에 칠 노트(머리)는 흰 테를 두르고 박자에 맞춰 젤리처럼 숨 쉰다
   drawNote(context, note, x, y, radius, isHead, accent) {
     const laneColor = RHYTHM_LANES[note.lane].color;
+    const breath = isHead ? idleBreath(performance.now() / 1000 * 2.2, note.lane, 1.6) : { scaleX: 1, scaleY: 1 };
     context.save();
-    const fill = context.createRadialGradient(x - radius * 0.3, y - radius * 0.35, radius * 0.1, x, y, radius);
-    fill.addColorStop(0, isHead ? '#2b3550' : '#1c2338');
-    fill.addColorStop(1, isHead ? '#151b2c' : '#0d111d');
-    context.fillStyle = fill;
+    context.translate(x, y);
+    context.scale(breath.scaleX, breath.scaleY);
+    context.fillStyle = 'rgba(5, 7, 15, 0.55)';
     context.beginPath();
-    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.arc(0, radius * 0.2, radius + 2.5, 0, Math.PI * 2);
     context.fill();
-    context.lineWidth = isHead ? 3 : 2;
-    context.strokeStyle = isHead ? '#ffffff' : laneColor;
+    context.fillStyle = TOON_INK;
+    context.beginPath();
+    context.arc(0, 0, radius + 2.5, 0, Math.PI * 2);
+    context.fill();
+    context.save();
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.clip();
+    context.fillStyle = isHead ? laneColor : mixHex(laneColor, '#1a2140', 0.45);
+    context.fillRect(-radius, -radius, radius * 2, radius * 2);
+    context.fillStyle = 'rgba(14, 22, 48, 0.3)';
+    context.beginPath();
+    context.arc(radius * 0.32, radius * 0.32, radius * 0.95, 0, Math.PI * 2);
+    context.arc(-radius * 0.1, -radius * 0.1, radius * 0.92, 0, Math.PI * 2, true);
+    context.fill('evenodd');
+    context.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    context.beginPath();
+    context.ellipse(-radius * 0.34, -radius * 0.46, radius * 0.38, radius * 0.2, -0.5, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
     if (isHead) {
-      context.shadowColor = laneColor;
-      context.shadowBlur = 16;
+      context.lineWidth = 2.5;
+      context.strokeStyle = '#ffffff';
+      context.beginPath();
+      context.arc(0, 0, radius - 1.5, 0, Math.PI * 2);
+      context.stroke();
     }
-    context.stroke();
-    context.shadowBlur = 0;
-    context.fillStyle = TOKEN_KINDS[note.word.token.kind]?.color ?? '#e9edf8';
     context.font = `700 ${Math.round(radius * 1.05)}px ${CANVAS_FONTS.code}`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillText(visibleCharacter(note.character), x, y + 1);
+    context.lineJoin = 'round';
+    context.lineWidth = 4;
+    context.strokeStyle = TOON_INK;
+    const glyph = visibleCharacter(note.character);
+    context.strokeText(glyph, 0, 1);
+    context.fillStyle = isHead ? '#ffffff' : (TOKEN_KINDS[note.word.token.kind]?.color ?? '#e9edf8');
+    context.fillText(glyph, 0, 1);
     context.restore();
-    if (isHead && accent) {
-      context.fillStyle = 'rgba(255, 255, 255, 0.06)';
-    }
   }
 
   // 롱노트 몸통: 머리(판정 전엔 떨어지는 위치, 누르는 중엔 판정선)부터 꼬리까지 위아래가 둥근 막대.
@@ -345,21 +389,20 @@ export class RhythmRenderer {
     const laneColor = note.state === 'missed' || note.holdState === 'broken' ? '#5a6275' : RHYTHM_LANES[note.lane].color;
     context.save();
     context.globalAlpha = alpha;
-    const body = context.createLinearGradient(x - halfWidth, 0, x + halfWidth, 0);
-    body.addColorStop(0, hexAlpha(laneColor, holding ? 0.55 : 0.35));
-    body.addColorStop(0.5, hexAlpha(laneColor, holding ? 0.95 : 0.7));
-    body.addColorStop(1, hexAlpha(laneColor, holding ? 0.55 : 0.35));
-    context.fillStyle = body;
-    if (holding) {
-      context.shadowColor = laneColor;
-      context.shadowBlur = 18;
-    }
-    roundedBar(context, x - halfWidth, tailY - halfWidth, halfWidth * 2, headY - tailY + halfWidth * 2, halfWidth);
+    // 툰 그림체 막대: 남색 외곽선 → 단색 몸(누르는 중엔 밝게) → 오른쪽 그림자 띠 → 왼쪽 하이라이트 줄
+    roundedBar(context, x - halfWidth - 2.5, tailY - halfWidth - 2.5, halfWidth * 2 + 5, headY - tailY + halfWidth * 2 + 5, halfWidth + 2.5);
+    context.fillStyle = TOON_INK;
     context.fill();
-    context.shadowBlur = 0;
-    context.lineWidth = 2;
-    context.strokeStyle = hexAlpha('#ffffff', holding ? 0.85 : 0.4);
-    context.stroke();
+    roundedBar(context, x - halfWidth, tailY - halfWidth, halfWidth * 2, headY - tailY + halfWidth * 2, halfWidth);
+    context.fillStyle = holding ? laneColor : mixHex(laneColor, '#1a2140', 0.35);
+    context.fill();
+    context.save();
+    context.clip();
+    context.fillStyle = 'rgba(14, 22, 48, 0.28)';
+    context.fillRect(x + halfWidth * 0.35, tailY - halfWidth, halfWidth, headY - tailY + halfWidth * 2);
+    context.fillStyle = `rgba(255, 255, 255, ${holding ? 0.45 : 0.25})`;
+    context.fillRect(x - halfWidth * 0.62, tailY, halfWidth * 0.28, Math.max(0, headY - tailY));
+    context.restore();
     // 꼬리 끝 둥근 마개: 여기서 키를 뗀다
     context.fillStyle = hexAlpha('#ffffff', holding ? 0.9 : 0.6);
     context.beginPath();
@@ -371,11 +414,24 @@ export class RhythmRenderer {
   // 판정된 노트: 판정선에서 판정 색 고리가 퍼지며 사라진다
   drawResolved(context, note, x, judgeY, radius, engine) {
     const age = (engine.gameTime - note.resolvedAt) / 0.4;
+    if (age >= 1) return;
+    const color = JUDGEMENT_STYLE[note.judgement].color;
+    // 노트가 공통 쓰러짐 팝처럼 퐁 부풀었다 사라지고(놓침 제외), 남색 테 두른 판정 색 고리가 퍼진다
+    if (note.judgement !== 'miss') {
+      const popScale = age < 0.35 ? 1 + age * 0.9 : Math.max(0, 1.32 * (1 - (age - 0.35) / 0.4));
+      if (popScale > 0.02) {
+        context.globalAlpha = Math.max(0, 1 - age * 1.2);
+        drawToonOrb(context, x, judgeY, radius * 0.8 * popScale, [color, '#ffffff']);
+      }
+    }
     context.globalAlpha = Math.max(0, 1 - age);
-    context.strokeStyle = JUDGEMENT_STYLE[note.judgement].color;
-    context.lineWidth = 3;
     context.beginPath();
     context.arc(x, judgeY, radius * (1 + age * 0.7), 0, Math.PI * 2);
+    context.strokeStyle = TOON_INK;
+    context.lineWidth = 6;
+    context.stroke();
+    context.strokeStyle = color;
+    context.lineWidth = 3;
     context.stroke();
     context.globalAlpha = 1;
   }
@@ -510,14 +566,21 @@ export class RhythmRenderer {
     context.scale(scale, scale);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
+    // 툰 그림체 판정 글씨: 셀 그림자 → 남색 외곽선 → 판정 색. 처음엔 납작하게 튀어나와 출렁인다
+    const jelly = spawnPop(age);
+    context.scale(jelly.scaleX || 0.01, jelly.scaleY || 0.01);
+    context.lineJoin = 'round';
     context.font = canvasFont(24);
-    context.shadowColor = popup.color;
-    context.shadowBlur = 14;
+    context.lineWidth = 6;
+    context.strokeStyle = TOON_INK;
+    context.strokeText(popup.label, 0, 3);
+    context.strokeText(popup.label, 0, 0);
     context.fillStyle = popup.color;
     context.fillText(popup.label, 0, 0);
-    context.shadowBlur = 0;
     if (popup.combo >= 2) {
       context.font = canvasFont(13);
+      context.lineWidth = 4;
+      context.strokeText(`${popup.combo} COMBO`, 0, 24);
       context.fillStyle = '#e9edf8';
       context.fillText(`${popup.combo} COMBO`, 0, 24);
     }

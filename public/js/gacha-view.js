@@ -10,6 +10,8 @@ const CHARGE_SECONDS = [1.2, 1.35, 1.6, 1.9, 2.4];
 const STARS = count => '★'.repeat(count) + '☆'.repeat(5 - count);
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const byId = id => document.getElementById(id);
+// 툰 그림체 공통 남색(toon.js 외곽선 색)
+const TOON_INK = '#0e1630';
 
 // 다음 자정까지 남은 시간 'h시간 m분'
 function untilMidnight(now = new Date()) {
@@ -44,7 +46,8 @@ function createParticles(canvas) {
     const centerX = size.width / 2;
     const centerY = size.height / 2;
     particles = particles.filter(particle => (particle.age += dt) < particle.life);
-    context.globalCompositeOperation = 'lighter';
+    // 툰 그림체 입자: 남색 테를 두른 키캡 조각(윗면 하이라이트)과 남색 테 두른 빛 알갱이
+    context.globalCompositeOperation = 'source-over';
     for (const particle of particles) {
       const progress = particle.age / particle.life;
       if (particle.kind === 'in') {
@@ -59,16 +62,27 @@ function createParticles(canvas) {
       }
       const alpha = particle.kind === 'in' ? Math.min(1, progress * 3) * (1 - progress * 0.3) : (1 - progress) ** 1.2;
       context.globalAlpha = alpha;
-      context.fillStyle = particle.color;
       if (particle.kind === 'cap') {
+        const half = particle.size / 2;
         context.save();
         context.translate(particle.x, particle.y);
         context.rotate(particle.spin);
-        context.fillRect(-particle.size / 2, -particle.size / 2, particle.size, particle.size);
+        context.fillStyle = TOON_INK;
+        context.fillRect(-half - 1.5, -half - 1.5, particle.size + 3, particle.size + 3);
+        context.fillStyle = particle.color;
+        context.fillRect(-half, -half, particle.size, particle.size);
+        context.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        context.fillRect(-half, -half, particle.size, Math.max(1, particle.size * 0.28));
         context.restore();
       } else {
+        const radius = particle.size * (particle.kind === 'star' ? 1 - progress * 0.5 : 1);
+        context.fillStyle = TOON_INK;
         context.beginPath();
-        context.arc(particle.x, particle.y, particle.size * (particle.kind === 'star' ? 1 - progress * 0.5 : 1), 0, Math.PI * 2);
+        context.arc(particle.x, particle.y, radius + 1.2, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = particle.color;
+        context.beginPath();
+        context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
         context.fill();
       }
     }

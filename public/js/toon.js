@@ -58,9 +58,9 @@ function deviceScale(context) {
  * @param context 대상 캔버스(현재 변환 그대로 쓴다: draw는 평소처럼 원점 기준으로 그리면 된다)
  * @param bounds  캐릭터가 차지하는 영역 { x, y, width, height } (현재 좌표계, 넉넉하게)
  * @param draw    (ctx) => void  원래 그리기 함수
- * @param options outline·shadeWidth·lightWidth·edge(외곽선·그림자 띠·하이라이트·바깥 밝은 테 두께, 현재 좌표계 px), rim 켜기, enabled=false면 그냥 그림
+ * @param options outline·shadeWidth·lightWidth·edge(외곽선·그림자 띠·하이라이트·바깥 밝은 테 두께, 현재 좌표계 px), rim 켜기, flash(0~1 피격 흰빛), enabled=false면 그냥 그림
  */
-export function drawToon(context, bounds, draw, { outline = 2.4, shadeWidth = 4, lightWidth = 1.6, edge = 1.5, rim = true, enabled = true, key = 'toon' } = {}) {
+export function drawToon(context, bounds, draw, { outline = 2.4, shadeWidth = 4, lightWidth = 1.6, edge = 1.5, rim = true, flash = 0, enabled = true, key = 'toon' } = {}) {
   if (typeof draw !== 'function') return;
   // 저사양 화질로 내려가면 툰 패스를 건너뛰고 원래대로 바로 그린다(캐릭터 하나당 합성 약 28번을 아낀다)
   // (globalThis.__TYPECODE_TOON_FORCE__는 개발용: 느린 헤드리스 캡처에서도 툰 패스를 켜 둔다)
@@ -115,6 +115,11 @@ export function drawToon(context, bounds, draw, { outline = 2.4, shadeWidth = 4,
   if (rim) band(TOON.rim, -Math.max(1 / maskScale, 1.1));
   layer.context.globalCompositeOperation = 'source-atop';
   layer.context.drawImage(bands.canvas, 0, 0, smallWidth, smallHeight, 0, 0, width, height);
+  // 피격 번쩍임: 실루엣 그대로 흰빛을 덮는다(캔버스 필터보다 훨씬 싸다)
+  if (flash > 0) {
+    layer.context.fillStyle = `rgba(255, 255, 255, ${Math.min(1, flash) * 0.75})`;
+    layer.context.fillRect(0, 0, width, height);
+  }
   layer.context.globalCompositeOperation = 'source-over';
   // 6) 외곽선: 바깥 밝은 테(넓게) 위에 남색 외곽선(좁게)을 겹친 두 겹 테를 작은 캔버스에 만든다
   const outlineMask = scratch(`${key}:outline`, smallWidth, smallHeight);

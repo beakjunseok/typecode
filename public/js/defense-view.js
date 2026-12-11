@@ -4,8 +4,9 @@
 import { ARCADE_RULES } from './target-game.js';
 import { DEFENSE_RULES, TOWER_TYPES, SHOP_ITEMS, DEFENSE_PATH, DEFENSE_COMPUTER, ATTACK_TYPES, COMPUTER_GUARD, GUARDIAN, GUARDIAN_LEVEL, ENEMY_TIERS, wordCoins, towerStats, TOWER_MAX_PERKS, pointOnPath } from './defense-engine.js';
 import { cardById, CARD_RARITY_LABELS } from './defense-cards.js';
-import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice } from './game-view.js';
+import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice, drawToonOrb, drawToonBeam } from './game-view.js';
 import { drawToon } from './toon.js';
+import { MOTION, spawnPop, hitReact, deathPop, idleBreath, recoil, combineMotion } from './motion.js';
 
 const HUD_HEIGHT = 34;
 const SHOP_HEIGHT = 46;
@@ -22,6 +23,8 @@ const COMPUTER_LEVELS_COUNT = 5;
 const BUILD_MOTION = Object.freeze({ blueprint: 0.2, drop: 0.25, settle: 0.55 });
 const HIT_FLASH_SECONDS = 0.14;
 const SPAWN_SECONDS = 0.35;
+const DEATH_POP_SECONDS = 0.21;
+const TOON_INK = '#0e1630';
 // 각도 a에서 b로 최단 방향으로 rate(0~1)만큼 다가간다
 const approachAngle = (from, to, rate) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, rate);
 const SCENE = Object.freeze({
@@ -1764,9 +1767,10 @@ export class DefenseRenderer {
       context.ellipse(0, 15, 22 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
       context.fill();
       context.translate(0, build.dropY - hop);
-      const recoilSquash = fired * 0.08;
+      // 공통 움직임: 숨쉬기(타워마다 박자 다르게) + 쏠 때 젤리 반동
+      const common = combineMotion(idleBreath(time, tower.id, 0.7), recoil(sinceShot, tower.type === 'railgun' ? 1.4 : 1));
       context.translate(0, 15);
-      context.scale(build.scaleX * (1 + recoilSquash * 0.6), build.scaleY * (1 - recoilSquash));
+      context.scale(build.scaleX * common.scaleX, build.scaleY * common.scaleY);
       context.translate(0, -15);
       // 통일 그림체: 받침 + 타워 몸을 툰 패스로 감싸 그린다(에너지 고리는 빛이라 밖에서)
       drawToon(context, { x: -40, y: -66, width: 80, height: 90 }, ctx => {
@@ -2149,7 +2153,8 @@ export class DefenseRenderer {
     const style = BUG_STYLE[bug.type];
     const time = engine.gameTime;
     const deadAge = bug.state === 'alive' ? 0 : time - bug.resolvedAt;
-    if (bug.state === 'dead' && deadAge > 0.06) return;
+    // 처치: 공통 쓰러짐 팝을 짧게(0.21초) 보여 준 뒤 사라진다(파편은 spawnDebris가 따로 흩뿌린다)
+    if (bug.state === 'dead' && deadAge > DEATH_POP_SECONDS) return;
     if (bug.state === 'breached' && deadAge > 0.3) return;
     let { x, y } = this.bugPosition(bug);
     const heading = this.bugHeading(bug, x, y);
@@ -2189,33 +2194,35 @@ export class DefenseRenderer {
     }
     context.save();
     context.translate(x + lungeX - Math.cos(heading) * hit * 7 * unit, y + lungeY - Math.sin(heading) * hit * 7 * unit);
-    let scale = unit * (spawn < 1 ? easeOutBack(spawn) : 1) * (1 + hit * 0.22);
+    // 공통 움직임(motion.js): 등장 팝 · 피격 젤리 · 처치 팝을 발밑 기준으로 합친다
+    const common = bug.state === 'dead'
+      ? deathPop(deadAge * MOTION.deathSeconds / DEATH_POP_SECONDS, bug.id % 2 ? 1 : -1)
+      : combineMotion(spawnPop(spawnAge), hitReact(hitAge, style.size >= 28 ? 0.6 : 1));
+    let scale = unit;
     if (bug.state === 'breached') scale *= 1 - Math.min(1, deadAge / 0.3);
-    if (bug.state === 'dead') scale *= 1.3;
     context.scale(scale, scale);
+    if (common.alpha < 1) context.globalAlpha *= Math.max(0, common.alpha);
     // 바닥 그림자(공중은 멀리, 걸음에 따라 크기 변화)
     context.fillStyle = bug.air ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.35)';
     context.beginPath();
     context.ellipse(0, style.size + (bug.air ? 22 : 6), style.size * (bug.air ? 0.7 : 0.9) * gait.shadow, style.size * 0.25 * gait.shadow, 0, 0, Math.PI * 2);
     context.fill();
-    context.translate(0, gait.lift);
-    context.rotate(gait.tilt);
+    context.translate((common.offsetX ?? 0) * 0.5, gait.lift + common.offsetY * 0.6);
+    context.rotate(gait.tilt + common.rotation);
     context.translate(0, style.size);
-    context.scale(gait.scaleX, gait.scaleY);
+    context.scale(gait.scaleX * common.scaleX, gait.scaleY * common.scaleY);
     context.translate(0, -style.size);
-    // 통일 그림체: 벌레 몸을 툰 패스로 감싸 그린다(맞을 때 번쩍임 필터는 안쪽 그림에 건다)
-    const flashFilter = hit > 0 || bug.state === 'dead' ? `brightness(${1 + (bug.state === 'dead' ? 2 : hit * 1.8)}) saturate(${1 - hit * 0.6})` : 'none';
+    // 통일 그림체: 벌레 몸을 툰 패스로 감싸 그린다(맞을 때 번쩍임은 툰 패스가 실루엣대로 흰빛을 덮는다)
+    const flash = bug.state === 'dead' ? 1 : Math.max(hit, common.flash);
     const reach = style.size * 2.4;
     drawToon(context, { x: -reach, y: -reach * 1.15, width: reach * 2, height: reach * 2.1 }, ctx => {
-      ctx.filter = flashFilter;
       if (bug.type === 'packet') this.drawPacket(ctx, style, heading, time, bug);
       else if (bug.type === 'spam') this.drawSpam(ctx, style, time, bug);
       else if (bug.type === 'malware') this.drawMalware(ctx, style, time, bug);
       else if (bug.type === 'drone') this.drawDrone(ctx, style, heading, time, bug);
       else if (bug.type === 'rootkit') this.drawRootkit(ctx, style, time, bug, engine);
       else this.drawRansomware(ctx, style, time, bug, engine);
-      ctx.filter = 'none';
-    }, { outline: style.size >= 28 ? 2.6 : 2, shadeWidth: Math.max(2, style.size * 0.16), lightWidth: 1.2 });
+    }, { outline: style.size >= 28 ? 2.6 : 2, shadeWidth: Math.max(2, style.size * 0.16), lightWidth: 1.2, flash });
     if ((bug.tier ?? 1) > 1) this.drawTierArmor(context, style, bug.tier, time, bug.id);
     // 출현 글리치: 가로 줄 몇 개가 몸을 가로지른다
     if (spawn < 1) {
@@ -2531,6 +2538,13 @@ export class DefenseRenderer {
       context.rotate(piece.rotation);
       context.fillStyle = piece.color;
       context.strokeStyle = piece.color;
+      // 툰 그림체 파편: 모양을 채운 뒤 남색 외곽선을 두른다
+      context.lineJoin = 'round';
+      const inked = () => {
+        context.strokeStyle = TOON_INK;
+        context.lineWidth = 1.6;
+        context.stroke();
+      };
       if (piece.shape === 'shard') {
         context.beginPath();
         context.moveTo(0, -size);
@@ -2538,16 +2552,26 @@ export class DefenseRenderer {
         context.lineTo(-size * 0.5, size * 0.4);
         context.closePath();
         context.fill();
+        inked();
       } else if (piece.shape === 'paper') {
         context.fillStyle = '#fff1c2';
-        context.fillRect(-size, -size * 0.6, size * 2, size * 1.2);
+        context.beginPath();
+        context.rect(-size, -size * 0.6, size * 2, size * 1.2);
+        context.fill();
+        inked();
         context.fillStyle = piece.color;
         context.fillRect(-size, -size * 0.6, size * 2, 1.5);
       } else if (piece.shape === 'pixel') {
-        context.fillRect(-size / 2, -size / 2, size, size);
+        context.beginPath();
+        context.rect(-size / 2, -size / 2, size, size);
+        context.fill();
+        inked();
       } else if (piece.shape === 'metal') {
         context.fillStyle = '#4a6a62';
-        context.fillRect(-size, -size * 0.3, size * 2, size * 0.6);
+        context.beginPath();
+        context.rect(-size, -size * 0.3, size * 2, size * 0.6);
+        context.fill();
+        inked();
       } else if (piece.shape === 'link') {
         context.lineWidth = 2;
         context.beginPath();
@@ -3264,14 +3288,7 @@ export class DefenseRenderer {
       if (travel < 1) {
         const px = from.x + (to.x - from.x) * travel;
         const py = from.y - 20 * unit + (to.y - from.y + 20 * unit) * travel - 50 * unit * Math.sin(travel * Math.PI);
-        const orb = context.createRadialGradient(px, py, 0, px, py, 9 * unit);
-        orb.addColorStop(0, '#ffffff');
-        orb.addColorStop(0.4, 'rgba(179, 140, 255, 0.95)');
-        orb.addColorStop(1, 'rgba(120, 80, 255, 0)');
-        context.fillStyle = orb;
-        context.beginPath();
-        context.arc(px, py, 9 * unit, 0, Math.PI * 2);
-        context.fill();
+        drawToonOrb(context, px, py, 6.5 * unit, ['#7850ff', '#b38cff', '#f2eaff']);
       }
     } else if (shot.type === 'railgun') {
       // 관통 광선: 사거리 끝까지 곧은 분홍 빔(굵기 = 광선 폭), 바깥 번짐 → 하얀 심, 빠르게 사그라든다
@@ -3279,24 +3296,8 @@ export class DefenseRenderer {
       const startY = from.y - 8 * this.unit();
       const fade = 1 - age;
       const thickness = Math.max(3, (shot.beam ?? 0.03) * this.field().height * 0.9) * (0.6 + 0.4 * fade);
-      context.lineCap = 'round';
-      context.globalAlpha = fade * 0.55;
-      context.strokeStyle = TOWER_STYLE.railgun;
-      context.shadowColor = TOWER_STYLE.railgun;
-      context.shadowBlur = 18;
-      context.lineWidth = thickness * 2;
-      context.beginPath();
-      context.moveTo(from.x, startY);
-      context.lineTo(end.x, end.y);
-      context.stroke();
-      context.globalAlpha = fade;
-      context.shadowBlur = 0;
-      context.strokeStyle = '#ffe6fa';
-      context.lineWidth = Math.max(1.5, thickness * 0.5);
-      context.beginPath();
-      context.moveTo(from.x, startY);
-      context.lineTo(end.x, end.y);
-      context.stroke();
+      context.globalAlpha = Math.min(1, fade * 1.4);
+      drawToonBeam(context, from.x, startY, end.x, end.y, thickness * 1.3, TOWER_STYLE.railgun, '#ffe6fa');
     } else if (shot.type === 'honeypot') {
       // 꿀 덩어리: 포물선으로 날아가 길에 철퍽
       const unit = this.unit();
@@ -3304,9 +3305,12 @@ export class DefenseRenderer {
       const px = from.x + (to.x - from.x) * travel;
       const py = from.y - 16 * unit + (to.y - from.y + 16 * unit) * travel - 46 * unit * Math.sin(travel * Math.PI);
       context.globalCompositeOperation = 'source-over';
-      context.fillStyle = HONEY.body;
       context.beginPath();
       context.ellipse(px, py, 6 * unit, 5 * unit * (1 + 0.2 * Math.sin(age * 40)), 0, 0, Math.PI * 2);
+      context.strokeStyle = TOON_INK;
+      context.lineWidth = 3;
+      context.stroke();
+      context.fillStyle = HONEY.body;
       context.fill();
       context.fillStyle = HONEY.light;
       context.beginPath();
@@ -3319,28 +3323,11 @@ export class DefenseRenderer {
     } else if (shot.type === 'firewall') {
       const travel = Math.min(1, age * 2.2);
       const px = from.x + (to.x - from.x) * travel, py = from.y - 18 + (to.y - from.y + 18) * travel;
-      const glow = context.createRadialGradient(px, py, 0, px, py, 12);
-      glow.addColorStop(0, 'rgba(255, 240, 180, 1)');
-      glow.addColorStop(0.4, 'rgba(255, 140, 60, 0.9)');
-      glow.addColorStop(1, 'rgba(255, 80, 40, 0)');
-      context.fillStyle = glow;
-      context.beginPath();
-      context.arc(px, py, 12, 0, Math.PI * 2);
-      context.fill();
+      drawToonOrb(context, px, py, 7 + Math.sin(age * 50) * 0.8, ['#ff4a3a', '#ff8a2e', '#ffd166', '#fff6d8']);
     } else {
-      context.globalAlpha = 1 - age;
-      context.strokeStyle = '#9af3ff';
-      context.lineWidth = 4 - age * 3;
-      context.shadowColor = TOWER_STYLE.antivirus;
-      context.shadowBlur = 14;
-      context.beginPath();
-      context.moveTo(from.x, from.y - 8);
-      context.lineTo(to.x, to.y);
-      context.stroke();
-      context.fillStyle = '#ffffff';
-      context.beginPath();
-      context.arc(to.x, to.y, 6 * (1 - age), 0, Math.PI * 2);
-      context.fill();
+      context.globalAlpha = Math.min(1, (1 - age) * 1.5);
+      drawToonBeam(context, from.x, from.y - 8, to.x, to.y, 4 - age * 3, '#4ee6ff', '#e8fdff');
+      drawToonOrb(context, to.x, to.y, 5 * (1 - age), ['#9af3ff', '#ffffff']);
     }
     context.restore();
   }
@@ -4127,36 +4114,50 @@ export class DefenseRenderer {
   }
 
   // 폭발: 흰 섬광 → 노랑·주황 불덩이가 커지며 흐려짐 + 충격파 고리 + 남는 회색 연기 셋
+  // 툰 그림체 폭발: 남색 테를 두른 연기 구름 + 겹겹이 단색 불덩이(빨강→주황→노랑→흰 심지)가 퐁 부풀었다 쪼그라든다 + 충격파 고리
   drawExplosions(context) {
     if (!this.explosions.length) return;
     const now = wallSeconds();
     this.explosions = this.explosions.filter(entry => now - entry.at < 0.55);
     context.save();
+    context.globalCompositeOperation = 'source-over';
     for (const blast of this.explosions) {
       const progress = (now - blast.at) / 0.55;
       const radius = blast.size * (0.4 + easeOutBack(Math.min(1, progress * 2.2)) * 0.8);
-      context.globalCompositeOperation = 'source-over';
-      for (let puff = 0; puff < 3; puff++) {
-        const angle = puff * 2.1 + blast.at;
-        context.fillStyle = `rgba(90, 96, 120, ${0.35 * (1 - progress)})`;
+      const fade = 1 - progress;
+      // 연기 구름(남색 테 → 회청색)
+      for (const ink of [true, false]) {
+        context.fillStyle = ink ? TOON_INK : '#5a6078';
+        context.globalAlpha = (ink ? 0.7 : 0.8) * fade;
+        for (let puff = 0; puff < 3; puff++) {
+          const angle = puff * 2.1 + blast.at;
+          context.beginPath();
+          context.arc(blast.x + Math.cos(angle) * radius * 0.6, blast.y + Math.sin(angle) * radius * 0.4 - progress * 14, radius * (0.5 + progress * 0.5) + (ink ? 2 : 0), 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+      // 불덩이: 바깥부터 쪼그라드는 속도를 달리해 겹이 벗겨지듯 사라진다
+      const core = radius * (1 - progress * 0.6);
+      const layers = [[TOON_INK, 1.0, 2], ['#ff4a3a', 1.0, 0], ['#ff8a2e', 0.78 - progress * 0.3, 0], ['#ffd166', 0.55 - progress * 0.4, 0], ['#fff6d8', 0.3 - progress * 0.3, 0]];
+      context.globalAlpha = Math.min(1, fade * 1.8);
+      for (const [color, share, extra] of layers) {
+        const layerRadius = core * share + extra;
+        if (layerRadius <= 0.5) continue;
+        context.fillStyle = color;
         context.beginPath();
-        context.arc(blast.x + Math.cos(angle) * radius * 0.6, blast.y + Math.sin(angle) * radius * 0.4 - progress * 14, radius * (0.5 + progress * 0.5), 0, Math.PI * 2);
+        context.arc(blast.x, blast.y - progress * 6, layerRadius, 0, Math.PI * 2);
         context.fill();
       }
-      context.globalCompositeOperation = 'lighter';
-      const fire = context.createRadialGradient(blast.x, blast.y, 0, blast.x, blast.y, radius);
-      fire.addColorStop(0, `rgba(255, 255, 255, ${Math.max(0, 1 - progress * 2.5)})`);
-      fire.addColorStop(0.3, `rgba(255, 220, 110, ${0.9 * (1 - progress)})`);
-      fire.addColorStop(0.7, `rgba(255, 110, 40, ${0.6 * (1 - progress)})`);
-      fire.addColorStop(1, 'rgba(255, 60, 30, 0)');
-      context.fillStyle = fire;
+      // 충격파 고리(남색 테 위에 크림색)
+      const ringRadius = blast.size * (0.6 + progress * 1.6);
+      context.globalAlpha = 0.85 * fade;
       context.beginPath();
-      context.arc(blast.x, blast.y, radius, 0, Math.PI * 2);
-      context.fill();
-      context.strokeStyle = `rgba(255, 230, 170, ${0.8 * (1 - progress)})`;
-      context.lineWidth = 2.5 * (1 - progress) + 0.5;
-      context.beginPath();
-      context.arc(blast.x, blast.y, blast.size * (0.6 + progress * 1.6), 0, Math.PI * 2);
+      context.arc(blast.x, blast.y, ringRadius, 0, Math.PI * 2);
+      context.strokeStyle = TOON_INK;
+      context.lineWidth = 2.5 * fade + 3;
+      context.stroke();
+      context.strokeStyle = '#ffe6aa';
+      context.lineWidth = 2.5 * fade + 0.5;
       context.stroke();
     }
     context.restore();

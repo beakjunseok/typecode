@@ -6,10 +6,11 @@ import { drawDrone } from './drone-view.js';
 import { drawDeskSetup, drawDeveloper, throwPose, chargePose, THROW_TIMING, SKIN, PHONE_HELD_SCALE } from './developer-view.js';
 import { THROW_RULES, BOSS_RULES, ROBOT_TYPES, BOSS_SKILLS, FORMATIONS } from './throw-engine.js';
 import { qualityFor,
-  setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont,
+  setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont, drawToonOrb,
   loadArt, drawCoverArt, Juice, drawRarityTag } from './game-view.js';
 import { ITEM_RARITIES } from './item-rarity.js';
 import { drawToon } from './toon.js';
+import { MOTION, spawnPop, hitReact, deathPop, idleBreath, combineMotion } from './motion.js';
 
 // 서버실 복도 그림(AI 생성, public/art/throw-stage.webp). 소실점이 화면 가운데 위로 오게 깐다
 const STAGE_ART = loadArt('/art/throw-stage.webp');
@@ -461,7 +462,7 @@ export class ThrowRenderer {
         if (laptop) this.drawLaptopShape(heldContext, heldX, heldY, 0.6 * scale, angle);
         else this.drawPhoneShape(heldContext, heldX, heldY, angle, cracks, PHONE_HELD_SCALE * scale, grip);
       }
-    }) ?? hand; }, { key: 'developer', outline: 2.6, shadeWidth: 5, lightWidth: 1.6 });
+    }) ?? hand; }, { key: 'developer', outline: 2.6, shadeWidth: 5, lightWidth: 1.6, flash: Math.min(1, Math.abs(hurt) / 40) });
     this.handPosition = hand;
     // 휘두르는 동안(풀린 뒤 0.16초까지)만 손 궤적을 남긴다
     const sinceThrow = engine.gameTime - this.player.throwAt;
@@ -549,9 +550,12 @@ export class ThrowRenderer {
     this.robotMood = boss ? 'boss' : (this.levelLook?.mood ?? 'normal');
     const age = engine.gameTime - robot.spawnedAt;
     const sinceState = engine.gameTime - robot.stateAt;
-    let scale = easeOutBack(Math.min(1, age / 0.35)) * (boss ? this.bossScale() : this.depthScale(robot.x));
+    // 공통 움직임(motion.js): 등장 팝 · 피격 젤리 · 쓰러짐 팝 · 보스 숨쉬기 — 모든 모드가 같은 탄력으로 움직인다
+    const pop = spawnPop(age);
+    let scale = boss ? this.bossScale() : this.depthScale(robot.x);
     let rotation = 0;
-    let alpha = Math.min(1, age / 0.2);
+    let alpha = pop.alpha;
+    let common = pop;
     // 몸 움직임(보스 제외): offsetX/offsetY는 화면 픽셀, tilt는 기울기, stretch는 세로로 늘어나는 정도
     let offsetX = 0;
     let offsetY = 0;
@@ -559,13 +563,13 @@ export class ThrowRenderer {
     let stretch = 0;
     const side = robot.id % 2 === 0 ? 1 : -1;
     if (robot.state === 'dying') {
-      // 맞은 반대쪽으로 튕겨 올라 빙글 돌며 사라진다
-      const progress = Math.min(1, sinceState / THROW_RULES.dyingSeconds);
-      scale *= progress < 0.3 ? 1 + progress : Math.max(0, 1.3 * (1 - (progress - 0.3) / 0.7));
-      rotation = side * progress * 3.2;
-      alpha = 1 - progress * 0.6;
-      offsetX = side * progress * 26;
-      offsetY = -Math.sin(progress * Math.PI) * 34;
+      // 맞은 반대쪽으로 튀어 오르며 길쭉해졌다가 빙글 돌며 쪼그라든다(공통 쓰러짐, 로봇의 사라짐 시간에 맞춰 늘림)
+      const death = deathPop(sinceState * MOTION.deathSeconds / THROW_RULES.dyingSeconds, side);
+      common = { ...death, offsetX: 0, offsetY: 0, rotation: 0 };
+      rotation = death.rotation;
+      alpha = death.alpha;
+      offsetX = death.offsetX * 1.2;
+      offsetY = death.offsetY * 1.1;
     } else if (robot.state === 'crashed') {
       // 책상으로 몸을 던져 덮친다
       const progress = Math.min(1, sinceState / THROW_RULES.dyingSeconds);
@@ -574,9 +578,10 @@ export class ThrowRenderer {
       offsetY = easeOutCubic(progress) * 30;
       tilt = side * progress * 0.3;
     }
-    if (scale <= 0.01) return;
     const time = engine.gameTime;
     const sinceHit = time - robot.hitAt;
+    if (robot.state === 'walking') common = combineMotion(pop, hitReact(sinceHit, boss ? 0.5 : 1), boss ? idleBreath(time, robot.id, 0.8) : null);
+    if (scale <= 0.01 || common.scaleX <= 0.01) return;
     const motion = {
       // 맞은 직후 0→1→0: 움찔하며 뒤로 젖혀진다
       flinch: sinceHit >= 0 && sinceHit < 0.35 ? Math.sin((sinceHit / 0.35) * Math.PI) : 0,
@@ -642,7 +647,7 @@ export class ThrowRenderer {
     // 그림자
     context.fillStyle = 'rgba(0, 0, 0, 0.35)';
     context.beginPath();
-    context.ellipse(x, footY + 1, style.width * 0.55 * scale, 4 * scale, 0, 0, Math.PI * 2);
+    context.ellipse(x, footY + 1, style.width * 0.55 * scale * common.scaleX, 4 * scale * common.scaleX, 0, 0, Math.PI * 2);
     context.fill();
 
     context.save();
@@ -653,10 +658,11 @@ export class ThrowRenderer {
     }
     context.translate(this.columnX(robot.lane) + offsetX, footY - bob * scale + offsetY);
     context.rotate(rotation + tilt);
-    context.scale(scale * (1 + squash - stretch), scale * (1 - squash + stretch));
+    context.translate(0, common.offsetY * scale);
+    context.scale(scale * (1 + squash - stretch) * common.scaleX, scale * (1 - squash + stretch) * common.scaleY);
     // 통일 그림체: 몸 전체를 툰 패스(외곽선·그림자 띠·하이라이트)로 감싸 그린다. 보스는 크기가 커서 외곽선도 굵게
     const bigBot = style.width >= 200;
-    drawToon(context, { x: -style.width * 0.95, y: -style.height * (bigBot ? 1.25 : 1.7), width: style.width * 1.9, height: style.height * (bigBot ? 1.45 : 2) }, ctx => this.drawRobotBody(ctx, robot, style, walkPhase, engine, hitFlash, stunned, motion), { outline: bigBot ? 4 : 2.4, shadeWidth: bigBot ? 9 : 3.5, lightWidth: bigBot ? 3 : 1.4 });
+    drawToon(context, { x: -style.width * 0.95, y: -style.height * (bigBot ? 1.25 : 1.7), width: style.width * 1.9, height: style.height * (bigBot ? 1.45 : 2) }, ctx => this.drawRobotBody(ctx, robot, style, walkPhase, engine, hitFlash, stunned, motion), { outline: bigBot ? 4 : 2.4, shadeWidth: bigBot ? 9 : 3.5, lightWidth: bigBot ? 3 : 1.4, flash: common.flash });
     context.restore();
   }
 
@@ -1793,20 +1799,25 @@ export class ThrowRenderer {
     context.rotate(Math.sin(engine.gameTime * 2 + item.id) * 0.1);
     // 공용 드론이 집게로 상자를 물고 내려온다(드론 눈·LED는 아이템 색)
     drawDrone(context, { x: 0, y: -29, size: 0.85, time: engine.gameTime, accent: style.color, seed: item.id, claws: true });
-    context.shadowColor = style.color;
-    context.shadowBlur = 14 + Math.sin(engine.gameTime * 6) * 6;
-    context.fillStyle = style.fill;
-    roundedRect(context, -20, -16, 40, 28, 6);
-    context.fill();
     const rarity = ITEM_RARITIES[item.rarity];
     const ranked = rarity && item.rarity !== 'common';
-    context.strokeStyle = ranked ? rarity.color : style.color;
-    context.lineWidth = ranked ? 3 : 2;
-    context.stroke();
-    context.shadowBlur = 0;
+    // 통일 그림체: 상자도 툰 패스로 감싸고, 공통 등장 팝으로 튀어나온다
+    const pop = spawnPop(engine.gameTime - (item.spawnedAt ?? -Infinity));
+    context.scale(pop.scaleX, pop.scaleY);
+    drawToon(context, { x: -28, y: -24, width: 56, height: 44 }, boxContext => {
+      boxContext.shadowColor = style.color;
+      boxContext.shadowBlur = 14 + Math.sin(engine.gameTime * 6) * 6;
+      boxContext.fillStyle = style.fill;
+      roundedRect(boxContext, -20, -16, 40, 28, 6);
+      boxContext.fill();
+      boxContext.strokeStyle = ranked ? rarity.color : style.color;
+      boxContext.lineWidth = ranked ? 3 : 2;
+      boxContext.stroke();
+      boxContext.shadowBlur = 0;
+      if (item.item === 'battery') this.drawBatteryShape(boxContext, 0, -2, engine.gameTime);
+      else this.drawLaptopShape(boxContext, 0, -3, 1, 0);
+    }, { key: 'throw-item', outline: 2, shadeWidth: 3, lightWidth: 1.2 });
     if (ranked) drawRarityTag(context, 0, -54, item.rarity, engine.gameTime, { label: rarity.label, color: rarity.color });
-    if (item.item === 'battery') this.drawBatteryShape(context, 0, -2, engine.gameTime);
-    else this.drawLaptopShape(context, 0, -3, 1, 0);
     context.restore();
     if (!item.consumed) {
       const [shown, states] = this.labelView(item, engine.getCharacterStates(item), engine);
@@ -2050,19 +2061,21 @@ export class ThrowRenderer {
         y: start.y + (endY - start.y) * eased
       };
     };
+    // 툰 그림체 꼬리: 남색 테 두른 작은 구슬이 뒤로 갈수록 작아진다
+    const trailColor = projectile.weapon === 'laptop' ? '#c792ea' : '#36e2ff';
     for (let trail = 3; trail >= 1; trail--) {
       const point = pointAt(Math.max(0, raw - trail * 0.06));
-      context.globalAlpha = 0.12 * (4 - trail);
-      context.fillStyle = projectile.weapon === 'laptop' ? '#c792ea' : '#36e2ff';
-      context.beginPath();
-      context.arc(point.x, point.y, 5 - trail, 0, Math.PI * 2);
-      context.fill();
+      context.globalAlpha = 0.25 * (4 - trail);
+      drawToonOrb(context, point.x, point.y, 5.5 - trail * 1.2, [trailColor]);
     }
     context.globalAlpha = 1;
     const { x, y } = pointAt(raw);
     const angle = raw * Math.PI * (projectile.weapon === 'laptop' ? 3 : 5);
-    if (projectile.weapon === 'laptop') this.drawLaptopShape(context, x, y, 1.15, angle);
-    else this.drawPhoneShape(context, x, y, angle, this.phoneCracks(engine), 1.15);
+    // 날아가는 휴대폰·노트북도 툰 패스로(손에 든 것과 같은 모양)
+    drawToon(context, { x: x - 36, y: y - 36, width: 72, height: 72 }, flyContext => {
+      if (projectile.weapon === 'laptop') this.drawLaptopShape(flyContext, x, y, 1.15, angle);
+      else this.drawPhoneShape(flyContext, x, y, angle, this.phoneCracks(engine), 1.15);
+    }, { key: 'throw-projectile', outline: 2, shadeWidth: 2.5, lightWidth: 1 });
   }
 
   // 잃은 건전지 칸 수 = 휴대폰 금 단계(0 멀쩡 · 1 한 줄 · 2 거미줄 · 3 산산조각)
