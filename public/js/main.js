@@ -151,7 +151,7 @@ const UNRANKED_NOTE = mode => (mode === 'rhythm'
 const boardLabel = (mode = boardMode(), level = boardLevel(mode), language = settings.languageKey) => {
   const parts = [BOARD_LABELS[mode] ?? mode, LANGUAGES[language]?.label ?? language];
   if (level) parts.push(DIFFICULTY_LEVELS[level]?.label ?? `Lv.${level}`);
-  return parts.join(' · ');
+  return parts.join(', ');
 };
 // 배터리 구조 PvP(친구와 1:1). 연결·경기 단계는 pvp 객체 하나에 모은다
 const isPvp = () => settings.mode === 'battery' && settings.batteryVariant === 'pvp';

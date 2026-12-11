@@ -17,7 +17,7 @@ export const GUIDES = Object.freeze({
       { icon: '✍', title: '직접 쳐 보기', text: '아래 낱말을 그대로 쳐 보세요.', practice: 'const' }
     ],
     keys: [['Backspace', '틀린 글자 지우기'], ['Enter', '지금 토큰 건너뛰기(틀린 것으로 처리)'], ['Esc', '처음부터 다시']],
-    tips: ['속도보다 정확도가 먼저예요 — 오타는 콤보를 끊어요.', '기호 토큰( => , !== 등)은 손가락 위치를 미리 익혀 두세요.']
+    tips: ['속도보다 정확도가 먼저예요. 오타 하나가 콤보를 끊어요.', '기호 토큰( => , !== 등)은 손가락 위치를 미리 익혀 두세요.']
   },
   throw: {
     title: '📱 휴대폰 던지기',
@@ -169,7 +169,7 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
         state.practiced = true;
         sound?.play?.('uiClick');
       } else if (firstWrong >= 0 || typed.length > word.length) {
-        feedback.textContent = '틀린 글자가 있어요 — Backspace로 지우고 다시';
+        feedback.textContent = '틀린 글자가 있어요. Backspace로 지우고 다시 쳐 보세요';
         feedback.className = 'guide-feedback bad';
       } else {
         feedback.textContent = typed.length ? `${typed.length} / ${word.length}` : '여기에 쳐 보세요';
@@ -201,7 +201,7 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
     state.mode = mode;
     state.step = 0;
     state.practiced = false;
-    elements.title.textContent = `${GUIDES[mode].title} — 게임 방법`;
+    elements.title.textContent = `${GUIDES[mode].title} 게임 방법`;
     root.hidden = false;
     setTab(readTab());
     onOpen?.();

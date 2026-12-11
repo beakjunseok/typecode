@@ -162,7 +162,9 @@ export function createUi(root = document) {
   // 전체 기간 순위(사람마다 최고 기록 1개). 서버 보드면 내 기록(mine)을 강조하고, 10위 밖이면 맨 아래에 따로 한 줄
   // 서버에 못 붙으면 이 기기 기록(이번 주)을 보여 준다
   function renderBoard(entries, { week, isLive, highlightId = null, modeLabel = '', mine = null, signedIn = false }) {
-    elements.boardTitle.textContent = `${modeLabel ? `${modeLabel} ` : ''}${isLive ? '전체 순위' : '이번 주 순위'}`;
+    // 제목은 짧게, 어떤 보드인지(모드·언어·난이도)는 아래 작은 줄에
+    elements.boardTitle.replaceChildren(document.createTextNode(isLive ? '전체 순위' : '이번 주 순위'));
+    if (modeLabel) elements.boardTitle.append(element('small', 'board-meta', modeLabel));
     elements.boardTitle.title = isLive ? '구글 로그인 사용자마다 최고 기록 1개 · 신기록을 세우면 바뀝니다' : `${week} · 이 기기에만 저장된 기록`;
     elements.boardBadge.textContent = isLive ? '실시간' : '이 기기만';
     elements.boardBadge.className = `badge ${isLive ? 'live' : 'local'}`;
@@ -175,14 +177,15 @@ export function createUi(root = document) {
     const table = element('table');
     const head = element('thead');
     const headRow = element('tr');
-    [['순위', 'rank'], ['이름'], ['언어'], ['타수', 'num'], ['정확도', 'num hide-mobile'], ['점수', 'num']]
+    // 보드는 이미 지금 언어로 걸러져 있어 언어 칸은 줄마다 같은 값이라 뺀다
+    [['순위', 'rank'], ['이름'], ['타수', 'num'], ['정확도', 'num hide-mobile'], ['점수', 'num']]
       .forEach(([label, className]) => headRow.appendChild(element('th', className, label)));
     head.appendChild(headRow);
     const body = element('tbody');
     const addRow = (entry, rank, className) => {
       const row = element('tr', className);
       [
-        [String(rank), 'rank'], [entry.mine ? `${entry.name} (나)` : entry.name], [languageLabel(entry.language)], [entry.cpm ?? entry.wpm * 5, 'num'],
+        [String(rank), 'rank'], [entry.mine ? `${entry.name} (나)` : entry.name], [entry.cpm ?? entry.wpm * 5, 'num'],
         [`${entry.accuracy}%`, 'num hide-mobile'], [Number(entry.score).toLocaleString(), 'num']
       ].forEach(([value, cellClass]) => row.appendChild(element('td', cellClass, value)));
       body.appendChild(row);
@@ -194,7 +197,7 @@ export function createUi(root = document) {
     if (mine && !entries.some(entry => entry.mine)) {
       const gap = element('tr', 'mine-gap');
       const cell = element('td', '', '⋯');
-      cell.colSpan = 6;
+      cell.colSpan = 5;
       gap.appendChild(cell);
       body.appendChild(gap);
       addRow(mine, mine.rank, 'me');
@@ -223,7 +226,7 @@ export function createUi(root = document) {
 
   function renderWeakTokens(weakTokens) {
     if (!weakTokens.length) {
-      elements.weakTokens.replaceChildren(element('span', 'muted', '오타 없음 — clean build'));
+      elements.weakTokens.replaceChildren(element('span', 'muted', '오타 없이 끝냈어요'));
       return;
     }
     elements.weakTokens.replaceChildren(...weakTokens.map(token => {
