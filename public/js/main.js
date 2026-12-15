@@ -31,6 +31,8 @@ import { DefenseRenderer } from './defense-view.js';
 import { rewardBreakdown, describeReward } from './rewards.js';
 import { requestSession, submitScore, submitBalanceReport, fetchBoard, localBoard, preferences } from './api.js';
 import { createAccount } from './account.js';
+import { createCoach, coachDone } from './coach.js';
+import { beginRectFrame, setFirstLetterHint, screenRect } from './game-view.js';
 import { buildReport } from './balance-report.js';
 import { createUi, TIER_COLORS } from './ui.js';
 import { getWeekLabel } from './week.js';
@@ -73,6 +75,53 @@ const PRACTICE_VARIANTS = Object.freeze(['timed', 'timeattack']);
 const BOARD_LABELS = Object.freeze({ practice: '연습', timeattack: '연습 · 시간 연장', throw: '휴대폰 던지기', battery: '배터리 구조 SOS', rhythm: '코딩 리듬', defense: '컴퓨터 디펜스' });
 
 const ui = createUi(document);
+// 따라 하기 튜토리얼: 처음 하는 게임에서 판을 멈추고 지금 화면의 진짜 낱말·버튼을 비춘다(모드마다 한 번)
+const coach = createCoach(ui.elements.arcadeStage, {
+  setHold: on => run.engine?.setCoachHold?.(on),
+  refocus: () => ui.elements.hiddenInput.focus({ preventScroll: true }),
+  onFinish: (mode, skipped) => {
+    ui.log('sys', skipped ? '따라 하기를 껐어요. 시작 화면의 🎯 버튼으로 다시 켤 수 있어요.' : '따라 하기 끝! 이제 혼자 해 보세요.');
+    updateCoachReplay();
+  }
+});
+
+// 시작 화면의 '따라 하기 다시 켜기' 버튼: 이 모드를 이미 끝냈을 때만
+function updateCoachReplay() {
+  const button = document.getElementById('coachReplay');
+  if (button) button.hidden = !isArcade() || isPvp() || !coachDone(settings.mode);
+}
+
+// 캔버스 위 위치(캔버스 기준 CSS px) → 게임 화면(stage) 기준 좌표
+function stageRectFromCanvas(rect) {
+  if (!rect) return null;
+  const stage = ui.elements.arcadeStage.getBoundingClientRect();
+  const canvas = ui.elements.arcadeCanvas.getBoundingClientRect();
+  return { left: rect.left + canvas.left - stage.left, top: rect.top + canvas.top - stage.top, width: rect.width, height: rect.height };
+}
+
+const COACH_ELEMENTS = { dock: () => ui.elements.inputBar, songs: () => document.getElementById('songSelect') };
+function coachContext() {
+  const engine = run.engine;
+  const element = name => {
+    const node = COACH_ELEMENTS[name]?.();
+    return node && !node.hidden && node.offsetParent !== null ? node : null;
+  };
+  return {
+    engine,
+    focused: ui.elements.arcadeOverlay.hidden,
+    targets: () => (engine?.targetables?.() ?? []).slice().sort((first, second) => engine.targetPriority(first) - engine.targetPriority(second)),
+    rect: key => stageRectFromCanvas(screenRect(key)),
+    has: name => Boolean(element(name)),
+    elementRect: name => {
+      const node = element(name);
+      if (!node) return null;
+      const stage = ui.elements.arcadeStage.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      return { left: box.left - stage.left, top: box.top - stage.top, width: box.width, height: box.height };
+    }
+  };
+}
+
 // 랭킹 계정(구글 로그인 · 닉네임). 로그인 상태가 바뀌면 순위표를 다시 받고(내 기록 강조),
 // 끝난 판의 결과창이 열려 있고 아직 등록 전이면 그 기록을 바로 등록한다
 const account = createAccount({
@@ -232,6 +281,8 @@ function handlePracticeToken({ token, clean, combo, tier, tierUp, milestone, tim
 function handleArcadeEvent(type, payload) {
   const renderer = renderers[settings.mode];
   renderer?.onEvent(type, payload, run.engine);
+  if (coach.active()) coach.notify(type, payload, coachContext());
+  if (type === 'finish') coach.stop();
   if (settings.mode === 'defense' && handleDefenseEvent(type, payload)) return;
   const battery = settings.mode === 'battery';
   if (battery && handleBatteryModeEvent(type, payload)) return;
@@ -815,13 +866,17 @@ function startFrameLoop() {
     if (pvpConnected()) pumpPvp();
     const snapshot = engine.snapshot();
     if (settings.mode === 'rhythm') rhythmMusic.pump(engine, snapshot.tierProgress.index);
+    beginRectFrame();
+    setFirstLetterHint(!engine.target);
     renderers[settings.mode]?.render(engine, { accent: TIER_COLORS[snapshot.tierProgress.index] });
     if (settings.mode === 'rhythm') updateRhythmZones();
     if (engine.status === 'running') {
       renderStats();
       updateArcadeMusic(snapshot);
-      renderInputBar();
     }
+    // 시작 전(첫 글자를 기다리는 동안)에도 칠 수 있는 낱말을 크게 보여 준다
+    if (engine.status !== 'finished') renderInputBar();
+    if (coach.active()) coach.tick(coachContext());
     run.frameId = requestAnimationFrame(loop);
   };
   run.frameId = requestAnimationFrame(loop);
@@ -1364,8 +1419,12 @@ function resetGame() {
     const rhythm = settings.mode === 'rhythm';
     ui.elements.arcadeTitle.textContent = rhythm ? `${settings.rhythmSong}.mid` : config.title;
     ui.elements.arcadeHint.textContent = `${LANGUAGES[settings.languageKey].label} · ${rhythm ? rhythmLabel() : DIFFICULTY_LEVELS[settings.level].label}`;
+    // 처음 하는 모드면 이번 판에 따라 하기를 건다(PvP·자동 연주 제외)
+    if (!isPvp() && !run.engine.options?.autoPlay) coach.begin(settings.mode);
+    else coach.stop();
     startFrameLoop();
   } else {
+    coach.stop();
     ui.elements.fileName.textContent = LANGUAGES[settings.languageKey].file;
     ui.renderToken(run.engine);
     updateKeyboardHint();
@@ -1374,6 +1433,7 @@ function resetGame() {
   renderStats();
   renderInputBar();
   updateFocusState();
+  updateCoachReplay();
 }
 
 // ---------- 리듬 곡 선택 ----------
@@ -1739,6 +1799,11 @@ function handleDefenseHotkey(event) {
 
 function handleKeyDown(event) {
   shiftTracker.record(event);
+  // 따라 하기 말풍선에 '알겠어요'가 떠 있으면 Enter로 넘긴다(그때 Enter는 게임에 전달하지 않음)
+  if (event.key === 'Enter' && !event.isComposing && !event.repeat && coach.pressEnter()) {
+    event.preventDefault();
+    return;
+  }
   if (handleSongSelectKey(event)) return;
   if (handleDefenseHotkey(event)) return;
   if (event.key === 'Escape') {
@@ -1795,14 +1860,66 @@ function renderInputBar() {
   setText(ui.elements.inputTyped, goodPart);
   setText(ui.elements.inputWrong, badPart);
   setText(ui.elements.inputRest, target ? target.token.text.slice(typed.length) : '');
+  const tag = document.getElementById('inputTag');
+  setText(tag, target ? (DOCK_KIND_LABELS[target.kind] ?? '조준 중') : '');
+  if (tag) tag.hidden = !target;
+  const candidatesNode = document.getElementById('inputCandidates');
+  if (target && candidatesNode && !candidatesNode.hidden) candidatesNode.hidden = true;
+  const shownCandidates = target ? 0 : renderDockCandidates(engine);
   const notice = run.inputNotice && run.inputNotice.until > Date.now() ? run.inputNotice.message : '';
-  setText(ui.elements.inputTarget, notice || (target ? '' : engine.status === 'finished' ? 'game over' : '낱말의 첫 글자를 치세요'));
+  const idleHint = engine.status === 'finished' ? 'game over'
+    : shownCandidates ? '노란 첫 글자를 치면 그 낱말을 잡아요'
+      : engine.status === 'ready' ? '아무 글자 키나 누르면 시작해요' : '낱말이 나오면 첫 글자를 치세요';
+  setText(ui.elements.inputTarget, notice || (target ? '' : idleHint));
   ui.elements.inputTarget.classList.toggle('notice', Boolean(notice));
   updateArcadeKeyboardHint();
 }
 
+// 아래 낱말 칸에 붙는 '무엇을 노리는 중인지' 꼬리표
+const DOCK_KIND_LABELS = Object.freeze({ robot: '로봇', item: '아이템', pad: '보스 공격 막기', 'rival-cell': '방전봇 탑 공격', word: '코인 낱말' });
+const DOCK_MAX_WORDS = 4;
+
+// 아무것도 조준하지 않았을 때: 지금 칠 수 있는 낱말을 급한 순서로 크게(첫 글자 강조).
+// 화면에 보이는 모양 그대로(거울봇은 거꾸로, 해커봇 가리기 중엔 '?') 보여 줘서 특수 로봇 규칙을 깨지 않는다.
+// 같은 목록이면 DOM을 다시 만들지 않는다. 반환: 보여 준 낱말 수
+function renderDockCandidates(engine) {
+  const container = document.getElementById('inputCandidates');
+  if (!container) return 0;
+  const renderer = renderers[settings.mode];
+  const candidates = (engine.targetables?.() ?? [])
+    .filter(entity => entity.token?.text)
+    .sort((first, second) => engine.targetPriority(first) - engine.targetPriority(second));
+  const words = candidates.slice(0, DOCK_MAX_WORDS).map(entity => {
+    const states = engine.getCharacterStates(entity);
+    const [shown] = renderer?.labelView ? renderer.labelView(entity, states, engine) : [entity];
+    return { text: shown.token.text, first: entity.token.text[0] };
+  });
+  const extra = Math.max(0, candidates.length - DOCK_MAX_WORDS);
+  const signature = `${words.map(word => `${word.first}|${word.text}`).join('\n')}#${extra}`;
+  if (container.dataset.signature !== signature) {
+    container.dataset.signature = signature;
+    container.replaceChildren(...words.map((word, index) => {
+      const chip = document.createElement('span');
+      chip.className = `dock-word${index === 0 ? ' urgent' : ''}`;
+      // 첫 글자를 노란 키캡으로. 거울봇처럼 화면에서 모양이 바뀐 낱말은 힌트 없이 보이는 그대로(특수 로봇 규칙 유지)
+      if (word.text.startsWith(word.first)) {
+        chip.append(Object.assign(document.createElement('b'), { textContent: word.first === ' ' ? '␣' : word.first }), document.createTextNode(word.text.slice(word.first.length)));
+      } else {
+        chip.textContent = word.text;
+      }
+      return chip;
+    }), ...(extra ? [Object.assign(document.createElement('span'), { className: 'dock-word more', textContent: `+${extra}` })] : []));
+  }
+  container.hidden = words.length === 0;
+  return words.length;
+}
+
 // 리듬: 입력창에 지금 만드는 낱말(친 글자 / 남은 글자)
 function renderRhythmInputBar(engine) {
+  for (const id of ['inputTag', 'inputCandidates']) {
+    const node = document.getElementById(id);
+    if (node && !node.hidden) node.hidden = true;
+  }
   const word = engine.status === 'running' ? engine.currentWord : null;
   const notes = word ? word.noteIds.map(id => engine.findEntity(id)) : [];
   const done = notes.findIndex(note => note.state === 'pending');
@@ -1928,6 +2045,13 @@ function bindGuide() {
     guide.open(settings.mode);
   };
   document.getElementById('guideButton')?.addEventListener('click', openGuide);
+  const replay = document.getElementById('coachReplay');
+  replay?.addEventListener('pointerdown', event => event.stopPropagation());
+  replay?.addEventListener('click', () => {
+    coach.replay(settings.mode);
+    resetGame();
+    focusTypingArea();
+  });
   document.querySelectorAll('[data-guide-open]').forEach(button => {
     // 시작 화면(오버레이) 클릭 = 입력 준비이므로, 이 버튼 누름은 오버레이까지 올라가지 않게 막는다
     button.addEventListener('pointerdown', event => event.stopPropagation());
@@ -2478,6 +2602,15 @@ function bindEvents() {
     if (event.key !== 'Escape' || elements.resultModal.hidden) return;
     event.preventDefault();
     closeResult();
+  });
+  // 타자 칸 밖에 포커스가 있어도(버튼을 막 누른 뒤 등) Enter로 따라 하기를 넘길 수 있게. 입력 칸·버튼 위에서는 그 동작을 우선
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.repeat || event.target === elements.hiddenInput) return;
+    if (event.target.closest?.('input, textarea, select, button, a, [contenteditable]')) return;
+    if (coach.pressEnter()) {
+      event.preventDefault();
+      elements.hiddenInput.focus({ preventScroll: true });
+    }
   });
   elements.saveForm.addEventListener('submit', handleSave);
   elements.focusOverlay.addEventListener('click', focusTypingArea);

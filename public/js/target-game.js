@@ -110,9 +110,14 @@ export class TargetGameEngine {
     this.freezeUntilMs = Math.max(this.freezeUntilMs ?? 0, until);
   }
 
+  // 따라 하기 튜토리얼이 설명하는 동안 게임 시간을 멈춘다(입력은 그대로 받는다). 끄면 그 자리에서 이어진다
+  setCoachHold(on) {
+    this.coachHold = Boolean(on);
+  }
+
   update(nowMs) {
     if (this.status !== 'running') return;
-    if (nowMs < (this.freezeUntilMs ?? 0)) {
+    if (this.coachHold || nowMs < (this.freezeUntilMs ?? 0)) {
       this.lastRealMs = nowMs;
       return;
     }
@@ -170,7 +175,8 @@ export class TargetGameEngine {
   input(character, nowMs) {
     if (typeof character !== 'string' || character.length !== 1) return { accepted: false, reason: 'invalid_character' };
     if (this.status === 'finished') return { accepted: false, reason: 'finished' };
-    if (this.status === 'ready') this.start(nowMs);
+    const starting = this.status === 'ready';
+    if (starting) this.start(nowMs);
     this.update(nowMs);
     if (this.status !== 'running') return { accepted: false, reason: 'finished' };
 
@@ -179,6 +185,8 @@ export class TargetGameEngine {
       target = this.targetables()
         .filter(entity => entity.token.text[0] === character)
         .sort((first, second) => this.targetPriority(first) - this.targetPriority(second))[0];
+      // 시작 키: 아직 화면에 낱말이 없을 때 누른 첫 키는 게임을 시작만 하고 오타로 세지 않는다
+      if (!target && starting) return { accepted: true, correct: true, started: true };
       if (!target) return this.registerMistake(character, null, null);
       this.targetId = target.id;
       this.emit('lock', { target });

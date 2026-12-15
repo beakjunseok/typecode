@@ -4,7 +4,7 @@
 import { ARCADE_RULES } from './target-game.js';
 import { DEFENSE_RULES, TOWER_TYPES, SHOP_ITEMS, DEFENSE_PATH, DEFENSE_COMPUTER, ATTACK_TYPES, COMPUTER_GUARD, GUARDIAN, GUARDIAN_LEVEL, ENEMY_TIERS, wordCoins, towerStats, TOWER_MAX_PERKS, pointOnPath } from './defense-engine.js';
 import { cardById, CARD_RARITY_LABELS } from './defense-cards.js';
-import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice, drawToonOrb, drawToonBeam } from './game-view.js';
+import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice, drawToonOrb, drawToonBeam, recordRect } from './game-view.js';
 import { drawToon } from './toon.js';
 import { MOTION, spawnPop, hitReact, deathPop, idleBreath, recoil, combineMotion } from './motion.js';
 
@@ -1023,6 +1023,8 @@ export class DefenseRenderer {
     const narrow = this.surface.width < 520;
     for (const spot of engine.spots) {
       const { x, y } = this.toScreen(spot);
+      const spotRadius = 20 * this.unit();
+      recordRect(context, `spot-${spot.hotkey}`, x - spotRadius, y - spotRadius - 18 * this.unit(), spotRadius * 2, spotRadius * 2 + 18 * this.unit());
       // 추천 자리 표시: 타워 색으로 맥박치는 육각 테두리
       const pulse = 0.5 + 0.5 * Math.sin(wallSeconds() * 6 + spot.id);
       context.save();
@@ -3120,6 +3122,7 @@ export class DefenseRenderer {
         const y = firstY + (index + shift) * rowHeight;
         const centerX = panel.left + panel.width / 2;
         if (index === 0) {
+          recordRect(context, 'defense-word', panel.left + 8, y - rowHeight / 2 + 2, panel.width - 16, rowHeight - 4);
           context.fillStyle = 'rgba(54, 226, 255, 0.08)';
           roundedRect(context, panel.left + 8, y - rowHeight / 2 + 2, panel.width - 16, rowHeight - 4, 8);
           context.fill();
@@ -3144,6 +3147,7 @@ export class DefenseRenderer {
     } else {
       const centerY = panel.top + panel.height / 2;
       const currentWidth = panel.width * 0.46;
+      recordRect(context, 'defense-word', panel.left + 8, panel.top + 6, currentWidth, panel.height - 12);
       context.fillStyle = 'rgba(54, 226, 255, 0.08)';
       roundedRect(context, panel.left + 8, panel.top + 6, currentWidth, panel.height - 12, 8);
       context.fill();
@@ -4466,6 +4470,7 @@ export class DefenseRenderer {
       const affordable = Number.isFinite(price) && engine.coins >= price;
       const selected = item.kind === 'tower' && engine.buildMode?.tower === item.tower;
       const color = TOWER_STYLE[item.tower] ?? '#4df0a6';
+      recordRect(context, `shop-${entry.item}`, left + 4, top + 5, cellWidth - 8, SHOP_HEIGHT - 10);
       context.globalAlpha = affordable || selected ? 1 : 0.45;
       context.fillStyle = selected ? `${color}22` : 'rgba(255, 255, 255, 0.03)';
       roundedRect(context, left + 4, top + 5, cellWidth - 8, SHOP_HEIGHT - 10, 8);

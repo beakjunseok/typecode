@@ -168,14 +168,36 @@ export function roundedRect(context, x, y, width, height, radius) {
 }
 
 // 개발용 위치 기록: globalThis.__TYPECODE_RECT__ 배열이 있을 때만(게임 방법 캡처 스크립트) 그린 사각형의 화면 위치(CSS px)를 남긴다
+// 화면 위치 기록: 낱말 라벨·패널 등이 이번 프레임에 캔버스의 어디(CSS px, 캔버스 왼쪽 위 기준)에 그려졌는지.
+// 따라 하기 튜토리얼(coach.js)이 그 자리를 비추는 데 쓴다. 매 프레임 beginRectFrame() 뒤 기록, 바로 전 프레임 것까지 유효. O(1)
+const SCREEN_RECTS = new Map();
+let rectFrame = 0;
+export function beginRectFrame() {
+  rectFrame++;
+  if (SCREEN_RECTS.size > 400) for (const [key, entry] of SCREEN_RECTS) if (rectFrame - entry.frame > 2) SCREEN_RECTS.delete(key);
+}
+export function screenRect(key) {
+  const entry = SCREEN_RECTS.get(String(key));
+  return entry && rectFrame - entry.frame <= 1 ? entry.rect : null;
+}
+
 export function recordRect(context, key, left, top, width, height) {
-  const recorder = globalThis.__TYPECODE_RECT__;
-  if (!Array.isArray(recorder)) return;
+  // 오프스크린(툰 패스 작업 캔버스 등)에 그린 것은 화면 위치가 아니라서 건너뛴다
+  if (!context?.canvas || typeof context.canvas.getBoundingClientRect !== 'function') return;
   const matrix = context.getTransform();
   const scale = context.canvas.width / Math.max(1, context.canvas.clientWidth);
   const point = (x, y) => ({ x: (matrix.a * x + matrix.c * y + matrix.e) / scale, y: (matrix.b * x + matrix.d * y + matrix.f) / scale });
   const first = point(left, top), second = point(left + width, top + height);
-  recorder.push({ key, left: Math.min(first.x, second.x), top: Math.min(first.y, second.y), width: Math.abs(second.x - first.x), height: Math.abs(second.y - first.y) });
+  const rect = { left: Math.min(first.x, second.x), top: Math.min(first.y, second.y), width: Math.abs(second.x - first.x), height: Math.abs(second.y - first.y) };
+  SCREEN_RECTS.set(String(key), { rect, frame: rectFrame });
+  const recorder = globalThis.__TYPECODE_RECT__;
+  if (Array.isArray(recorder)) recorder.push({ key, ...rect });
+}
+
+// 아무 낱말도 조준하지 않은 동안만 라벨 첫 글자를 강조한다(매 프레임 main이 정해 준다)
+let firstLetterHint = false;
+export function setFirstLetterHint(on) {
+  firstLetterHint = Boolean(on);
 }
 
 // 목표 머리 위 토큰 라벨: 조준 중이면 테두리 강조, 글자는 맞음(종류 색)/틀림(빨강)/다음(밑줄)/대기.
@@ -224,6 +246,9 @@ export function drawTokenLabel(context, centerX, bottomY, entity, states, { acti
     } else if (state === 'current') {
       context.fillStyle = '#ffffff';
       context.fillRect(x, top + height - 5, characterWidth, 2);
+    } else if (firstLetterHint && !active && !dimmed && index === 0) {
+      // 아무것도 조준하지 않았을 때 첫 글자를 노랗게: '이 키를 누르면 잡힌다'가 바로 보이게
+      context.fillStyle = '#ffd166';
     } else {
       context.fillStyle = active ? '#8a98aa' : '#c9d4e0';
     }

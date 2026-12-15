@@ -503,16 +503,30 @@ td.num:last-child { font-weight: 600; }
 
 /* ---------- 아케이드 ---------- */
 .arcade-canvas { display: block; width: 100%; height: 520px; background: #0b0f1f; touch-action: manipulation; }
+/* 아래 낱말 칸: 지금 치는 낱말(또는 칠 수 있는 낱말들)을 크게 보여 준다. 캔버스 라벨이 작아 안 보인다는 문제 해결 */
 .input-bar {
-  display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 14px; background: var(--ink-deep);
-  border-top: 1px solid var(--rule); font: 400 16px/1 var(--font-code); white-space: pre; overflow: hidden; cursor: text;
+  display: flex; align-items: center; gap: 2px; min-height: 64px; padding: 8px 14px; background: var(--ink-deep);
+  border-top: 1px solid var(--rule); font: 600 30px/1.1 var(--font-code); white-space: pre; overflow: hidden; cursor: text;
 }
+.input-bar .dock-tag {
+  flex: none; margin-right: 12px; padding: 5px 9px; border-radius: 999px; background: rgba(255, 181, 71, 0.14);
+  border: 1px solid rgba(255, 181, 71, 0.45); color: var(--amber); font: 700 12px/1 var(--font-ui); white-space: nowrap;
+}
+.input-bar .dock-tag[hidden], .input-bar .dock-words[hidden] { display: none; }
+.input-bar .dock-words { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+.input-bar .dock-word {
+  flex: none; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--rule); background: rgba(255, 255, 255, 0.03);
+  color: var(--paper); font: 600 24px/1.15 var(--font-code);
+}
+.input-bar .dock-word b { color: var(--ink-deep); background: #ffd166; border-radius: 5px; padding: 0 3px; margin-right: 1px; font-weight: 800; }
+.input-bar .dock-word.urgent { border-color: rgba(255, 209, 102, 0.75); box-shadow: 0 3px 0 #070a16; }
+.input-bar .dock-word.more { color: var(--dim); font-size: 16px; border-style: dashed; }
 .input-bar .prompt { color: var(--amber); margin-right: 10px; font-weight: 700; }
 .input-bar .typed { color: var(--mint); }
 .input-bar .wrong { color: #fff; background: rgba(255, 93, 115, 0.45); border-radius: 2px; }
 .input-bar .rest { color: var(--fog); }
-.input-bar .caret { width: 2px; height: 20px; background: var(--amber); animation: blink 1s steps(2) infinite; }
-.input-bar .target-hint { color: var(--dim); font: 400 12px/1 var(--font-ui); margin-left: 10px; }
+.input-bar .caret { width: 3px; height: 32px; background: var(--amber); animation: blink 1s steps(2) infinite; }
+.input-bar .target-hint { color: var(--fog); font: 500 13px/1.2 var(--font-ui); margin-left: 12px; white-space: normal; }
 .input-bar .target-hint.notice { color: var(--amber); font-weight: 700; }
 /* 게임 닫기 버튼: 입력줄 오른쪽 끝. 이 버튼으로만 판을 끝낸다(화면을 눌러도 게임이 닫히지 않음) */
 .input-bar .close-game {
@@ -916,7 +930,12 @@ body:not([data-mode='practice']) .keyboard-section { margin-top: 6px; }
   .rhythm-options { gap: 6px; padding-top: 8px; }
   .option-toggle { padding: 5px 7px; font-size: 11px; }
   .song-level { font-size: 20px; }
-  .input-bar { height: 40px; font-size: 15px; }
+  .input-bar { min-height: 52px; padding: 6px 10px; font-size: 22px; }
+  .input-bar .caret { height: 24px; }
+  .input-bar .dock-word { font-size: 18px; padding: 3px 8px; }
+  .input-bar .dock-words { gap: 6px; }
+  /* 좁은 화면: 낱말이 우선. 평소 안내문은 숨기고 경고(notice)만 보인다 */
+  .input-bar .target-hint:not(.notice) { display: none; }
   .current { font-size: 34px; min-height: 44px; }
   .queue { font-size: 14px; gap: 10px; }
   .track { min-height: 236px; padding: 24px 10px 20px; gap: 14px; }
@@ -1436,3 +1455,36 @@ body.mobile-play #arcadeStage { margin-top: 0; }
 
 /* 순위표 머리: 제목은 짧게, 모드·언어·난이도는 아래 한 줄 */
 .board-head .board-meta { display: block; margin-top: 2px; font: 500 12px/1.3 var(--font-ui); color: var(--fog); }
+
+/* ---------- 따라 하기 튜토리얼(처음 하는 게임에서 판을 멈추고 할 일을 비춘다) ---------- */
+.coach { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.coach[hidden] { display: none; }
+.coach-spot {
+  position: absolute; border-radius: 12px; border: 3px solid #ffd166;
+  box-shadow: 0 0 0 9999px rgba(5, 7, 15, 0.62), 0 0 0 6px rgba(255, 209, 102, 0.25);
+  transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s;
+}
+.coach-spot[hidden] { display: none; }
+.coach.dimmed { background: rgba(5, 7, 15, 0.55); }
+.coach-bubble {
+  position: absolute; width: min(360px, calc(100% - 16px)); padding: 14px 16px 12px; border-radius: 14px;
+  background: #fdf6e3; color: #1a1f33; box-shadow: 0 4px 0 #0e1630, 0 10px 30px rgba(0, 0, 0, 0.45);
+  border: 2px solid #0e1630; pointer-events: auto;
+}
+.coach-count { margin: 0 0 6px; font: 700 12px/1 var(--font-ui); color: #8a5a00; }
+.coach-text { margin: 0; font: 600 16px/1.5 var(--font-ui); word-break: keep-all; }
+.coach-text kbd {
+  display: inline-block; min-width: 1.6em; padding: 2px 8px; margin: 0 2px; border-radius: 7px; text-align: center;
+  background: #ffd166; color: #0e1630; border: 2px solid #0e1630; box-shadow: 0 3px 0 #0e1630;
+  font: 800 18px/1.2 var(--font-code); vertical-align: 1px;
+}
+.coach-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+.coach-skip { padding: 6px 4px; border: 0; background: none; color: #5a6288; font: 600 12px/1 var(--font-ui); cursor: pointer; text-decoration: underline; }
+.coach-next {
+  margin-left: auto; padding: 8px 14px; border-radius: 10px; border: 2px solid #0e1630; background: #ffd166; color: #0e1630;
+  font: 800 14px/1 var(--font-ui); cursor: pointer; box-shadow: 0 3px 0 #0e1630;
+}
+.coach-next[hidden] { display: none; }
+.coach-enter { margin-left: 4px; padding: 2px 5px; border-radius: 4px; border: 1px solid rgba(14, 22, 48, 0.5); font: 700 10px/1 var(--font-code); vertical-align: 1px; }
+.coach-skip:focus-visible, .coach-next:focus-visible { outline: 2px solid #0e1630; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .coach-spot { transition: none; } }

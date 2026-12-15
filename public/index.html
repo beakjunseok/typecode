@@ -88,7 +88,7 @@
     <div class="tabbar"><span class="file" id="arcadeTitle">phone-throw.exe</span><span id="arcadeHint"></span></div>
     <canvas id="arcadeCanvas" class="arcade-canvas"></canvas>
     <div class="input-bar" id="inputBar" hidden aria-live="off">
-      <span class="prompt">&gt;</span><span class="typed" id="inputTyped"></span><span class="wrong" id="inputWrong"></span><span class="caret"></span><span class="rest" id="inputRest"></span><span class="target-hint" id="inputTarget"></span>
+      <span class="prompt">&gt;</span><span class="dock-tag" id="inputTag" hidden></span><span class="typed" id="inputTyped"></span><span class="wrong" id="inputWrong"></span><span class="caret"></span><span class="rest" id="inputRest"></span><span class="dock-words" id="inputCandidates" hidden></span><span class="target-hint" id="inputTarget"></span>
       <button type="button" class="close-game" id="closeGame" aria-label="게임 닫기">✕ 닫기</button>
     </div>
     <div class="pvp-lobby" id="pvpLobby" hidden>
@@ -139,7 +139,7 @@
       <ol class="song-list" role="listbox" aria-label="곡 목록"></ol>
       <div class="song-detail" aria-live="polite"></div>
     </div>
-    <div class="overlay" id="arcadeOverlay">여기를 클릭(탭)해서 시작 준비<br><span id="arcadeOverlayHint">첫 글자를 치면 게임이 시작됩니다</span><button type="button" class="guide-open" data-guide-open>❓ 게임 방법 · 튜토리얼</button></div>
+    <div class="overlay" id="arcadeOverlay">여기를 클릭(탭)해서 시작 준비<br><span id="arcadeOverlayHint">첫 글자를 치면 게임이 시작됩니다</span><button type="button" class="guide-open" data-guide-open>❓ 게임 방법 · 튜토리얼</button><button type="button" class="guide-open coach-replay" id="coachReplay" hidden>🎯 따라 하기 다시 켜기</button></div>
     <div class="battery-prep" id="batteryPrep" hidden>
       <div class="prep-row">
         <div class="prep-card" id="prepRival"></div>

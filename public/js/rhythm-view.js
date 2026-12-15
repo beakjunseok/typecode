@@ -1,6 +1,6 @@
 // 리듬 모드 화면: 4레인(손가락 구역), 위에서 떨어지는 큰 원 글자 노트, 아래 판정선, 맨 위에 지금 만드는 낱말.
 // 노트 위치 = 판정선 − (정박 시각 − 게임 시간) ÷ 떨어지는 시간 × 레인 높이. 게임 시간은 오디오 시계를 따른다.
-import { qualityFor, setupCanvas, roundedRect, ParticleSystem, canvasFont, CANVAS_FONTS, Juice, drawToonOrb } from './game-view.js';
+import { qualityFor, setupCanvas, roundedRect, ParticleSystem, canvasFont, CANVAS_FONTS, Juice, drawToonOrb, recordRect } from './game-view.js';
 import { spawnPop, idleBreath } from './motion.js';
 
 // 리듬 손맛: 박자를 읽어야 하므로 타격 정지는 없고 흔들림은 아주 약하게. 콤보 마디마다 큰 글씨
@@ -177,6 +177,10 @@ export class RhythmRenderer {
     this.surface.resize?.();
     const layout = this.layout();
     const { width, height, laneWidth, left, judgeY, topY, radius } = layout;
+    // 따라 하기 튜토리얼이 비출 자리: 판정선 띠 · 레인 전체
+    const lanesWidth = laneWidth * RHYTHM_LANES.length;
+    recordRect(context, 'rhythm-judge', left - 6, judgeY - radius - 8, lanesWidth + 12, radius * 2 + 16);
+    recordRect(context, 'rhythm-lanes', left - 6, topY, lanesWidth + 12, judgeY + radius - topY);
     const frameSeconds = Math.min(0.1, Math.max(0, engine.gameTime - this.lastGameTime)) || 1 / 60;
     this.lastGameTime = engine.gameTime;
     this.particles.update(frameSeconds);
@@ -321,6 +325,7 @@ export class RhythmRenderer {
   // 툰 그림체 노트(사탕 버튼): 아래로 떨어지는 셀 그림자 → 남색 외곽선 → 레인 색 몸 → 오른쪽 아래 그림자 초승달 →
   // 왼쪽 위 하이라이트 → 남색 테 두른 흰 글자. 다음에 칠 노트(머리)는 흰 테를 두르고 박자에 맞춰 젤리처럼 숨 쉰다
   drawNote(context, note, x, y, radius, isHead, accent) {
+    if (isHead) recordRect(context, 'rhythm-head', x - radius - 4, y - radius - 4, radius * 2 + 8, radius * 2 + 8);
     const laneColor = RHYTHM_LANES[note.lane].color;
     const breath = isHead ? idleBreath(performance.now() / 1000 * 2.2, note.lane, 1.6) : { scaleX: 1, scaleY: 1 };
     context.save();
