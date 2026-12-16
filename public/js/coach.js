@@ -35,11 +35,11 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
   root.innerHTML = `
     <div class="coach-spot" aria-hidden="true"></div>
     <div class="coach-bubble" role="status" aria-live="polite">
-      <p class="coach-count"></p>
+      <div class="coach-head"><span class="coach-glyph" aria-hidden="true">i</span><p class="coach-count"></p></div>
       <p class="coach-text"></p>
       <div class="coach-actions">
-        <button type="button" class="coach-skip">튜토리얼 그만 보기</button>
-        <button type="button" class="coach-next">알겠어요 <span class="coach-enter">Enter</span></button>
+        <button type="button" class="coach-skip">튜토리얼 끄기</button>
+        <button type="button" class="coach-next">계속 <span class="coach-enter">↵ Enter</span></button>
       </div>
     </div>`;
   stage.appendChild(root);
@@ -128,12 +128,14 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
     else top = Math.max(8, rect.top - SPOT_PADDING - 12 - bubbleHeight);
     bubble.style.left = `${left}px`;
     bubble.style.top = `${top}px`;
-    bubble.dataset.side = rect && top < rect.top ? 'above' : 'below';
+    bubble.dataset.side = !rect ? 'none' : top < rect.top ? 'above' : 'below';
+    // 화살표는 비춘 곳의 가운데를 가리킨다(말풍선 안쪽으로 제한)
+    if (rect) bubble.style.setProperty('--arrow-x', `${Math.max(16, Math.min(bubbleWidth - 16, rect.left + rect.width / 2 - left))}px`);
   }
 
   function show(step, anchor, ctx) {
     root.hidden = false;
-    count.textContent = `따라 하기 ${state.index + 1} / ${state.steps.length}`;
+    count.textContent = `따라 하기 ${state.index + 1}/${state.steps.length}`;
     const parts = step.text(anchor);
     const key = JSON.stringify(parts);
     if (key !== state.lastText) {
