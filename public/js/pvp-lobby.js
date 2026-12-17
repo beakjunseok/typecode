@@ -92,7 +92,7 @@ export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRem
       if (!elements.rooms) return;
       if (state === 'loading' && elements.rooms.childElementCount) return;
       if (!Array.isArray(state)) {
-        elements.rooms.replaceChildren(roomNote(state === 'error' ? '목록을 불러오지 못했다. ↻를 눌러 다시 시도한다.' : '불러오는 중'));
+        elements.rooms.replaceChildren(roomNote(state === 'error' ? '목록을 불러오지 못했다. 새로고침 버튼을 누른다.' : '불러오는 중'));
         return;
       }
       if (!state.length) {

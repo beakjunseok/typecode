@@ -1605,7 +1605,6 @@ function applyKeyboardVisibility() {
   const shown = keyboardShown();
   keyboard.setVisible(shown);
   ui.elements.keyboardToggle.hidden = false;
-  ui.elements.keyboardToggle.textContent = '⌨';
   ui.elements.keyboardToggle.title = `${isArcade() ? '게임 화면' : '화면'} 키보드 ${shown ? '숨기기' : '보이기'}`;
   ui.elements.keyboardToggle.classList.toggle('off', !shown);
   ui.elements.keyboardToggle.setAttribute('aria-pressed', String(shown));
@@ -2592,7 +2591,7 @@ function bindSettings() {
   });
   sound.setEnabled(preferences.get('sound', true));
   const renderSoundToggle = () => {
-    ui.elements.soundToggle.textContent = sound.enabled ? '🔊' : '🔇';
+    ui.elements.soundToggle.querySelector('use')?.setAttribute('href', sound.enabled ? '#i-sound' : '#i-sound-off');
     ui.elements.soundToggle.classList.toggle('off', !sound.enabled);
     ui.elements.soundToggle.setAttribute('aria-pressed', String(sound.enabled));
   };
@@ -2604,7 +2603,6 @@ function bindSettings() {
   });
   bgm.setEnabled(preferences.get('bgm', true));
   const renderBgmToggle = () => {
-    ui.elements.bgmToggle.textContent = '♫';
     ui.elements.bgmToggle.classList.toggle('off', !bgm.enabled);
     ui.elements.bgmToggle.setAttribute('aria-pressed', String(bgm.enabled));
   };

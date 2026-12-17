@@ -3,6 +3,7 @@ import { LANGUAGES, TOKEN_KINDS } from './tokens.js';
 import { prefersReducedMotion } from './effects.js';
 
 export const TIER_COLORS = Object.freeze(['#36e2ff', '#ffb547', '#ff4fd8']);
+const LEADING_EMOJI = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}][\u{FE0F}\u{200D}]*)+\s*/u;
 const CONSOLE_LINES = 6;
 
 function element(tagName, className, text) {
@@ -153,9 +154,11 @@ export function createUi(root = document) {
     elements.arcadeStage.classList.toggle('focused', focused && arcade);
   }
 
+  // 콘솔은 터미널처럼 글자만 보인다: 메시지 앞의 그림 문자(이모지)는 떼고 적는다
   function log(level, message) {
     const time = new Date().toTimeString().slice(0, 8);
-    elements.consoleView.appendChild(element('div', `log ${level}`, `${time} [${level.toUpperCase()}] ${message}`));
+    const text = String(message ?? '').replace(LEADING_EMOJI, '');
+    elements.consoleView.appendChild(element('div', `log ${level}`, `${time} [${level.toUpperCase()}] ${text}`));
     while (elements.consoleView.children.length > CONSOLE_LINES) elements.consoleView.firstChild.remove();
   }
 

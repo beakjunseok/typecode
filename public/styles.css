@@ -43,7 +43,7 @@
   --space-2: 16px;
   --space-3: 24px;
   --radius: 10px;
-  --radius-lg: 14px;
+  --radius-lg: 10px;
   --bevel: 0 3px 0 #070a15;
 }
 
@@ -109,7 +109,16 @@ header { display: flex; flex-direction: column; gap: 14px; padding-bottom: 4px; 
   border-color: rgba(255, 181, 71, 0.45);
   box-shadow: 0 0 0 #080b18, inset 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 181, 71, 0.12);
 }
-.keycap-icon { font-size: 15px; line-height: 1; filter: saturate(0.85); }
+/* 아이콘 한 벌(index.html 맨 위 sprite): 선 아이콘, 글자 색을 따른다 */
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ico {
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5;
+  stroke-linecap: square; stroke-linejoin: miter; vertical-align: -3px;
+}
+button .ico + *, button .ico { pointer-events: none; }
+.segmented button .ico { margin-right: 5px; width: 14px; height: 14px; }
+button.icon .ico { width: 18px; height: 18px; }
+.keycap-icon { display: inline-flex; line-height: 1; }
 .game-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px; border: 1px solid #262d55; border-radius: 10px; background: rgba(14, 18, 40, 0.6); }
 .game-tabs[hidden] { display: none; }
 .game-tab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; font: 600 13px/1 var(--font-ui); color: #b8c2e0; background: transparent; border: 1px solid transparent; border-radius: 7px; cursor: pointer; white-space: nowrap; }
@@ -164,7 +173,6 @@ button.icon {
   font-size: 16px; line-height: 1; background: transparent; border-color: transparent; color: var(--fog);
 }
 button.icon:hover { background: var(--raised); border-color: var(--rule); color: var(--paper); }
-#keyboardToggle { font-size: 19px; }
 button.icon.off { opacity: 0.4; }
 
 /* ---------- 계기판: 남은 시간 · 타수 · 정확도 · 콤보 · 배율 · 점수 ---------- */
@@ -376,7 +384,7 @@ button.icon.off { opacity: 0.4; }
 
 /* ---------- 콘솔 ---------- */
 .console {
-  background: var(--ink-deep); border: 1px solid var(--rule-soft); border-radius: var(--radius); padding: 10px 14px;
+  background: transparent; border: 0; border-top: 1px solid var(--rule-soft); border-radius: 0; padding: 10px 2px;
   font: 400 12px/1.65 var(--font-code); color: var(--fog);
   height: 124px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
 }
@@ -388,7 +396,7 @@ button.icon.off { opacity: 0.4; }
 .log.sys { color: var(--dim); }
 
 /* ---------- 순위 ---------- */
-.board { background: var(--desk); border: 1px solid var(--rule); border-radius: var(--radius-lg); padding: 16px 18px 10px; }
+.board { background: transparent; border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: 18px 2px 10px; }
 .board-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .board h2 { margin: 0; font: 700 16px/1.3 var(--font-ui); color: var(--paper); letter-spacing: -0.2px; }
 .badge {
@@ -435,11 +443,13 @@ td.num:last-child { font-weight: 600; }
 .modal[hidden] { display: none; }
 .card {
   position: relative; width: 100%; max-width: 460px; padding: 26px 24px 22px;
-  background: linear-gradient(180deg, #1a2038, var(--desk) 120px);
-  border: 1px solid var(--rule); border-radius: 18px;
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  background: var(--desk);
+  border: 1px solid var(--rule); border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
 }
-.card::before {
+.card::before { content: none; }
+/* 색 막대는 등급 색이 뜻을 갖는 뽑기 카드에만 남긴다 */
+.gacha-card::before {
   content: ''; position: absolute; left: 24px; right: 24px; top: -1px; height: 3px; border-radius: 0 0 3px 3px;
   background: var(--tier-color);
 }
@@ -916,7 +926,7 @@ body:not([data-mode='practice']) .keyboard-section { margin-top: 6px; }
   .game-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; }
   .game-tab { justify-content: center; padding: 9px 4px; font-size: 12px; }
   .keycap { justify-content: center; gap: 3px; padding: 10px 2px 11px; font-size: 12px; letter-spacing: -0.3px; border-radius: 8px; white-space: nowrap; }
-  .keycap-icon { font-size: 13px; }
+  .keycap-icon .ico { width: 14px; height: 14px; }
   .controls { gap: 6px; flex-wrap: wrap; }
   .controls select { flex: 1; min-width: 0; padding: 7px 24px 7px 8px; font-size: 12px; background-position: right 8px center, 0 0; }
   .segmented { padding: 2px; }

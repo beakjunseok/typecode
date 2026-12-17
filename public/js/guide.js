@@ -6,7 +6,7 @@ import { GUIDE_SHOTS } from './guide-shots.js';
 
 export const GUIDES = Object.freeze({
   practice: {
-    title: '⌨ 연습',
+    title: '연습',
     goal: '가운데 코드 토큰을 정확하게 친다. 시간 안에 많이 칠수록 점수가 높다.',
     steps: [
       { icon: '🖼', title: '화면 구성', text: '번호 붙은 곳을 확인한다. 목록을 가리키면 그 자리가 반짝인다.', shot: 'practice-overview' },
@@ -20,7 +20,7 @@ export const GUIDES = Object.freeze({
     tips: ['속도보다 정확도가 먼저다.', '=>, !== 같은 기호는 손가락 자리를 미리 익혀 둔다.']
   },
   throw: {
-    title: '📱 휴대폰 던지기',
+    title: '휴대폰 던지기',
     goal: '로봇이 책상에 닿기 전에 휴대폰을 던져 쓰러뜨린다. 로봇 50대 뒤 보스를 쓰러뜨리면 승리다.',
     steps: [
       { icon: '🖼', title: '화면 구성', text: '로봇은 위에서 내려온다. 번호 붙은 곳을 확인한다.', shot: 'throw-overview' },
@@ -36,7 +36,7 @@ export const GUIDES = Object.freeze({
     tips: ['가까운 로봇부터 처리한다.', '쌍둥이는 같은 낱말이라 한 번에 둘을 잡는다.']
   },
   battery: {
-    title: '🔋 배터리 구조',
+    title: '배터리 구조',
     goal: '두 탑이 계속 가라앉는다. 내 탑을 8칸 채우면 구조되어 승리, 0칸이면 패배다.',
     steps: [
       { icon: '🖼', title: '화면 구성', text: '왼쪽이 내 탑, 오른쪽이 방전봇 탑이다.', shot: 'battery-overview' },
@@ -51,7 +51,7 @@ export const GUIDES = Object.freeze({
     tips: ['탑이 낮을 땐 짧은 아이템 낱말부터 노린다.', '테두리가 빛나는 영웅·전설 아이템은 먼저 잡는다.', '👥 PvP로 친구와 대결할 수 있다.']
   },
   rhythm: {
-    title: '🎵 코딩 리듬',
+    title: '코딩 리듬',
     goal: '글자 노트가 박자에 맞춰 떨어진다. 판정선에 닿는 순간 그 글자를 친다.',
     steps: [
       { icon: '🖼', title: '화면 구성', text: '노트가 위에서 판정선으로 떨어진다.', shot: 'rhythm-overview' },
@@ -66,7 +66,7 @@ export const GUIDES = Object.freeze({
     tips: ['화면보다 박자를 믿는다.', '롱노트 중엔 다른 손으로 다음 글자를 준비한다.']
   },
   defense: {
-    title: '🛡️ 컴퓨터 디펜스',
+    title: '컴퓨터 디펜스',
     goal: '낱말을 쳐서 코인을 벌고, 타워를 세워 25웨이브를 버틴다.',
     steps: [
       { icon: '🖼', title: '화면 구성', text: '왼쪽이 싸움터, 오른쪽이 낱말 칸, 아래가 상점이다.', shot: 'defense-overview' },
@@ -123,7 +123,6 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
     elements.tutorial.innerHTML = `
       <div class="guide-dots" aria-hidden="true">${dots}</div>
       <div class="guide-step" aria-live="polite">
-        ${step.shot ? '' : `<div class="guide-icon" aria-hidden="true">${step.icon}</div>`}
         <h4>${state.step + 1}. ${escapeHtml(step.title)}</h4>
         <p>${escapeHtml(step.text)}</p>
         ${step.shot ? shotMarkup(step.shot) : ''}
@@ -185,7 +184,7 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
     const guide = GUIDES[state.mode];
     const keys = guide.keys.map(([key, action]) => `<tr><th><kbd>${escapeHtml(key)}</kbd></th><td>${escapeHtml(action)}</td></tr>`).join('');
     const tips = guide.tips.map(tip => `<li>${escapeHtml(tip)}</li>`).join('');
-    const steps = guide.steps.filter(step => !step.practice && step.title !== '화면 구성').map(step => `<li><b>${step.icon} ${escapeHtml(step.title)}</b> ${escapeHtml(step.text)}</li>`).join('');
+    const steps = guide.steps.filter(step => !step.practice && step.title !== '화면 구성').map(step => `<li><b>${escapeHtml(step.title)}</b> ${escapeHtml(step.text)}</li>`).join('');
     const overview = guide.steps.find(step => step.shot?.endsWith('-overview'))?.shot;
     elements.summary.innerHTML = `
       <h4>목표</h4><p>${escapeHtml(guide.goal)}</p>
