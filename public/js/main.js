@@ -54,7 +54,7 @@ const MODE_CONFIG = Object.freeze({
   },
   battery: {
     label: '배터리 구조', arcade: true, title: 'battery-rescue.sh', resultTitle: 'BATTERY REPORT',
-    hint: '셀 낱말로 충전하고, 방전봇 탑 낱말로 뺏는다.', Renderer: BatteryRenderer,
+    hint: '셀 낱말로 내 탑을 채운다.', Renderer: BatteryRenderer,
     createEngine: options => new BatteryEngine({ ...options, maxTokenLength: options.narrow ? 14 : 18, ...batteryMatchOptions() })
   },
   defense: {
@@ -1188,7 +1188,7 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'shop-denied':
       sound.play('error');
-      ui.log('warn', { coins: `코인이 모자란다 (${payload.price}🪙 필요, ${payload.coins}🪙 보유)`, 'no-slot': '설치·업그레이드할 자리가 없다', full: '체력이 이미 가득하다' }[payload.reason] ?? '살 수 없다');
+      ui.log('warn', { coins: `코인이 모자란다 (${payload.coins}/${payload.price}🪙)`, 'no-slot': '설치·업그레이드할 자리가 없다', full: '체력이 이미 가득하다' }[payload.reason] ?? '살 수 없다');
       return true;
     case 'wave-intro':
       sound.play('warning', { remainingSeconds: 1 });
@@ -1869,7 +1869,7 @@ function renderInputBar() {
   const idleHint = engine.status === 'finished' ? 'game over'
     : shownCandidates ? '노란 첫 글자로 낱말을 잡는다'
       : engine.status === 'ready' ? '아무 글자 키로 시작한다' : '낱말이 나오면 첫 글자를 친다';
-  setText(ui.elements.inputTarget, notice || (target ? '' : idleHint));
+  setText(ui.elements.inputTarget, notice || (target || coach.active() ? '' : idleHint));
   ui.elements.inputTarget.classList.toggle('notice', Boolean(notice));
   updateArcadeKeyboardHint();
 }
@@ -2731,7 +2731,7 @@ bindSettings();
 bindEvents();
 bindSongSelect();
 applyMode();
-ui.log('sys', 'TYPE//CODE ready. 오타는 에러 로그로 남고, Backspace로 지울 수 있다.');
+ui.log('sys', 'TYPE//CODE ready. 오타는 Backspace로 지운다.');
 resetGame();
 refreshBoard();
 account.init();

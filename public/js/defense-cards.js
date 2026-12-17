@@ -81,7 +81,7 @@ export const DEFENSE_CARDS = Object.freeze([
   // ---------- 전설 ----------
   { id: 'root-access', icon: '👑', name: '루트 권한', rarity: 'legendary', max: 1, effect: 'instant:computerLevel', text: '컴퓨터 강화 2단계 공짜', instant: engine => { engine.freeComputerUpgrade(); engine.freeComputerUpgrade(); } },
   { id: 'hotfix', icon: '🛠', name: '집중 핫픽스', rarity: 'epic', max: 1, effect: 'instant:towerLevels', text: '타워 2개를 골라 각각 강화 +2 공짜', instant: engine => engine.beginTowerPick({ picks: 2, levels: 2 }) },
-  { id: 'breakpoint', icon: '⏸', name: '브레이크포인트', rarity: 'legendary', max: 1, effect: 'waveFreeze', text: '웨이브마다 2번, 적 전체를 14초 멈춘다. 멈춘 적은 피해 2배', apply: mods => { mods.waveFreeze += 14; } },
+  { id: 'breakpoint', icon: '⏸', name: '브레이크포인트', rarity: 'legendary', max: 1, effect: 'waveFreeze', text: '웨이브마다 2번 적 전체를 14초 멈춘다. 멈춘 적은 피해 2배', apply: mods => { mods.waveFreeze += 14; } },
   { id: 'jackpot', icon: '🎰', name: '잭팟 커밋', rarity: 'legendary', max: 1, effect: 'jackpot', text: '낱말을 칠 때 25% 확률로 코인 8배', apply: mods => { mods.jackpot += 0.25; } },
   { id: 'lucky', icon: '🍀', name: '행운의 머지', rarity: 'legendary', max: 1, effect: 'luck', text: '앞으로 높은 등급 카드가 훨씬 잘 나온다', apply: mods => { mods.luck += 2; } }
 ]);

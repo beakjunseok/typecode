@@ -35,11 +35,11 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
   root.innerHTML = `
     <div class="coach-spot" aria-hidden="true"></div>
     <div class="coach-bubble" role="status" aria-live="polite">
-      <div class="coach-head"><span class="coach-glyph" aria-hidden="true">i</span><p class="coach-count"></p></div>
       <p class="coach-text"></p>
       <div class="coach-actions">
+        <span class="coach-count"></span>
         <button type="button" class="coach-skip">따라 하기 끄기</button>
-        <button type="button" class="coach-next">계속 <span class="coach-enter">↵ Enter</span></button>
+        <button type="button" class="coach-next">Enter 계속</button>
       </div>
     </div>`;
   stage.appendChild(root);
@@ -150,7 +150,7 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
 
   function show(step, anchor, ctx) {
     root.hidden = false;
-    count.textContent = `따라 하기 ${state.index + 1}/${state.steps.length}`;
+    count.textContent = `${state.index + 1}/${state.steps.length}`;
     const parts = step.text(anchor);
     const key = JSON.stringify(parts);
     if (key !== state.lastText) {

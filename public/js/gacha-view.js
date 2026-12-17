@@ -218,7 +218,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaMulti.disabled = state.points < COSTS.multi || Boolean(drawing);
     elements.gachaMulti.innerHTML = `10회 <small>${COSTS.multi}P · 희귀 이상 1개 보장</small>`;
     elements.gachaPoints.innerHTML = `보유 포인트 <b>${state.points}P</b> · 게임을 하면 쌓인다`;
-    elements.gachaSub.textContent = available ? '하루 한 번 무료, 그 밖에는 포인트로 뽑는다' : '오늘의 무료 뽑기는 끝났다. 포인트로 더 뽑는다';
+    elements.gachaSub.textContent = available ? '하루 한 번은 무료다. 그다음은 포인트로 뽑는다' : '오늘의 무료 뽑기는 끝났다. 포인트로 더 뽑는다';
     const left = (limit, count) => Math.max(1, limit - count);
     elements.gachaPity.innerHTML = [
       `<span style="--rarity:${RARITIES.rare.color}">희귀 이상 확정까지 <b>${left(PITY.rare, state.pity.rare)}</b>회</span>`,

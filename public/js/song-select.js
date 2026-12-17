@@ -25,9 +25,9 @@ const RANK_ORDER = Object.freeze(['S', 'A', 'B', 'C', 'D', 'F']);
 // 클리어 램프 이름(목록 배지 · 자세히). 예전 기록은 mark(FC/AP)만 있으므로 그것을 램프로 쓴다
 export const LAMP_LABELS = Object.freeze({ FAILED: 'FAILED', ASSIST: 'ASSIST', EASY: 'EASY CLEAR', CLEAR: 'CLEAR', HARD: 'HARD CLEAR', FC: 'FULL COMBO', AP: 'ALL PERFECT' });
 const GAUGE_HINTS = Object.freeze({
-  easy: '끝까지 가고, 끝날 때 60% 이상이면 클리어 · 덜 깎임',
-  normal: '22%에서 시작해 끝까지 가고, 끝날 때 75% 이상이면 클리어',
-  hard: '100%에서 시작, 0이 되면 바로 실패 · 회복이 적음'
+  easy: '끝날 때 60% 이상이면 클리어. 덜 깎인다',
+  normal: '22%에서 시작한다. 끝날 때 75% 이상이면 클리어',
+  hard: '100%에서 시작한다. 0이 되면 바로 실패'
 });
 export const lampOfRecord = record => record?.lamp ?? record?.mark ?? null;
 function lampBadge(lamp, short) {

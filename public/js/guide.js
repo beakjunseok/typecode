@@ -27,9 +27,9 @@ export const GUIDES = Object.freeze({
       { icon: '🎯', title: '조준', text: '로봇 발밑 낱말의 첫 글자를 치면 조준된다. 첫 글자가 같아도 다음 글자로 맞는 낱말로 바뀐다.', shot: 'throw-aim' },
       { icon: '📱', title: '발사', text: '끝까지 치면 휴대폰이 날아간다. 틀린 글자는 Backspace로 지운다.', shot: 'throw-fire' },
       { icon: '💔', title: '생명', text: '로봇이 책상에 닿으면 생명이 1 준다. 3개가 다 없어지면 끝이다.', shot: 'throw-life' },
-      { icon: '🔋', title: '아이템', text: '아이템 낱말도 치면 가져간다. 🔋 건전지는 생명 회복, 💻 노트북은 여러 개씩 던진다. 등급이 높을수록 세다.', shot: 'throw-items' },
+      { icon: '🔋', title: '아이템', text: '아이템 낱말도 치면 가져간다. 🔋 건전지는 생명을 채운다. 💻 노트북은 여러 개를 던진다.', shot: 'throw-items' },
       { icon: '🤖', title: '특수 로봇', text: '거울봇: 글자가 거꾸로 보인다.\n쌍둥이: 한 번에 둘을 잡는다.\n방패 편대: 🔒방패봇부터 친다.\n카멜레온: 낱말이 바뀐다.\n분열봇: 둘로 나뉜다.', shot: 'throw-special' },
-      { icon: '👾', title: '보스', text: '보스가 쏘는 패드 낱말로 막고, 보스 낱말로 맞힌다. 보스가 책상에 닿으면 바로 진다.', shot: 'throw-boss' },
+      { icon: '👾', title: '보스', text: '보스가 쏘는 패드는 그 낱말을 쳐서 막는다. 보스가 책상에 닿으면 바로 진다.', shot: 'throw-boss' },
       { icon: '✍', title: '직접 쳐 보기', text: '로봇 발밑 낱말이라고 생각하고 쳐 본다.', practice: 'return' }
     ],
     keys: [['첫 글자', '로봇 조준'], ['Backspace', '틀린 글자 지우기'], ['Enter', '조준 풀기'], ['Esc', '처음부터 다시']],
@@ -37,14 +37,14 @@ export const GUIDES = Object.freeze({
   },
   battery: {
     title: '배터리 구조',
-    goal: '두 탑이 계속 가라앉는다. 내 탑을 8칸 채우면 구조되어 승리, 0칸이면 패배다.',
+    goal: '두 탑이 계속 가라앉는다. 내 탑을 8칸 채우면 이긴다. 0칸이 되면 진다.',
     steps: [
-      { icon: '🖼', title: '화면 구성', text: '왼쪽이 내 탑, 오른쪽이 방전봇 탑이다.', shot: 'battery-overview' },
+      { icon: '🖼', title: '화면 구성', text: '왼쪽이 내 탑이다. 오른쪽은 방전봇 탑이다.', shot: 'battery-overview' },
       { icon: '⚔', title: '공격', text: '방전봇 탑 꼭대기 낱말을 치면 0.5칸을 뺏어 온다. 방전봇도 똑같이 뺏어 간다.', shot: 'battery-attack' },
       { icon: '🔋', title: '아이템', text: '바다 위 아이템은 먼저 끝까지 친 쪽이 가져간다. 등급이 높을수록 효과가 크다.', shot: 'battery-items' },
       { icon: '🎲', title: '아이템 종류', text: '12종이 무작위로 뜬다. 시작 전 준비 칸에서 효과를 볼 수 있다.', shot: 'battery-prep' },
       { icon: '🤖', title: '상대 6종', text: '이기면 다음 상대로 넘어간다. 상대마다 노리는 게 다르다.', shot: 'battery-persona' },
-      { icon: '🌊', title: '날씨', text: '판마다 날씨가 바뀐다. 파도는 크게 가라앉고, 폭풍은 아이템이 많다.', shot: 'battery-weather' },
+      { icon: '🌊', title: '날씨', text: '판마다 날씨가 바뀐다. 파도가 치면 크게 가라앉는다. 폭풍에는 아이템이 많다.', shot: 'battery-weather' },
       { icon: '✍', title: '직접 쳐 보기', text: '방전봇 탑 낱말이라고 생각하고 쳐 본다.', practice: 'import' }
     ],
     keys: [['첫 글자', '낱말 잡기'], ['Backspace', '틀린 글자 지우기'], ['Enter', '친 낱말 지우기'], ['Esc', '처음부터 다시']],
@@ -67,10 +67,10 @@ export const GUIDES = Object.freeze({
   },
   defense: {
     title: '컴퓨터 디펜스',
-    goal: '낱말을 쳐서 코인을 벌고, 타워를 세워 25웨이브를 버틴다.',
+    goal: '낱말로 코인을 벌어 타워를 세운다. 25웨이브를 버티면 이긴다.',
     steps: [
-      { icon: '🖼', title: '화면 구성', text: '왼쪽이 싸움터, 오른쪽이 낱말 칸, 아래가 상점이다.', shot: 'defense-overview' },
-      { icon: '🪙', title: '코인 벌기', text: '낱말을 하나 칠 때마다 코인을 번다. 길수록, 콤보가 높을수록 많다.', shot: 'defense-overview' },
+      { icon: '🖼', title: '화면 구성', text: '왼쪽은 싸움터다. 오른쪽은 낱말 칸이고 아래는 상점이다.', shot: 'defense-overview' },
+      { icon: '🪙', title: '코인 벌기', text: '낱말을 하나 칠 때마다 코인을 번다. 긴 낱말일수록 많이 번다.', shot: 'defense-overview' },
       { icon: '🏗', title: '타워 세우기', text: '상점에서 타워를 고르고(숫자 키) 빈 자리를 누른다. Esc로 취소한다.', shot: 'defense-build' },
       { icon: '⬆', title: '강화·수리', text: '세운 타워를 누르면 강화된다. 수리(patch)로 컴퓨터 체력을 채운다.' },
       { icon: '🛸', title: '공중 공격', text: '4웨이브부터 드론이 온다. EMP포와 요격포만 맞힌다.', shot: 'defense-air' },

@@ -71,7 +71,7 @@ export const COACH_SCRIPTS = Object.freeze({
         const word = ctx.engine.stream?.[0];
         return word && ctx.rect('defense-word') ? { key: 'defense-word', word: shownWord(word) } : null;
       },
-      text: anchor => ['이 낱말을 치면 코인을 번다. 「', anchor.word, '」, ', { key: firstCharacter(anchor.word) }, ' 키부터 친다.'],
+      text: anchor => ['이 낱말을 치면 코인을 번다. ', { key: firstCharacter(anchor.word) }, ' 키부터 친다.'],
       done: type => type === 'word-done'
     },
     {
