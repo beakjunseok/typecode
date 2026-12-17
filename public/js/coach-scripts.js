@@ -54,7 +54,7 @@ export const COACH_SCRIPTS = Object.freeze({
     finishStep('robot', () => '휴대폰이 날아간다.', ['throw']),
     aimStep('item-aim', entity => entity.kind === 'item', () => ['아이템도 낱말을 치면 가져간다.'], { skipAfter: 40 }),
     finishStep('item', () => '아이템을 가져온다.', ['throw', 'item']),
-    outroStep('이제 직접 해 본다. 가까운 로봇부터 처리한다.')
+    outroStep('여기까지다. 가까운 로봇부터 던진다.')
   ],
   battery: [
     startStep(''),
@@ -121,7 +121,7 @@ export const COACH_SCRIPTS = Object.freeze({
       text: anchor => ['이 원이 선에 닿을 때 ', { key: anchor.character === ' ' ? 'Space' : anchor.character }, ' 키를 친다.'],
       done: type => type === 'judge'
     },
-    outroStep('이제 직접 해 본다. 꼬리 달린 노트는 꼬리 끝까지 누른다.')
+    outroStep('꼬리 달린 노트는 꼬리 끝까지 누른다. 이제 곡에 맞춰 친다.')
   ]
 });
 

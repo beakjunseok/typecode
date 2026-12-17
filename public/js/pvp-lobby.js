@@ -22,7 +22,7 @@ export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRem
   root.addEventListener('click', event => event.stopPropagation());
   root.addEventListener('keydown', event => event.stopPropagation());
 
-  const name = () => elements.name.value.trim().slice(0, 16) || 'anonymous';
+  const name = () => elements.name.value.trim().slice(0, 16) || '익명';
   const normalizedCode = () => elements.codeInput.value.toUpperCase().replace(CODE_PATTERN, '').slice(0, 4);
 
   elements.codeInput.addEventListener('input', () => {
@@ -140,7 +140,7 @@ function minutesAgo(createdAt) {
 function roomRow(room) {
   const row = document.createElement('li');
   row.className = 'pvp-room';
-  const host = Object.assign(document.createElement('b'), { textContent: String(room.hostName || 'anonymous').slice(0, 16) });
+  const host = Object.assign(document.createElement('b'), { textContent: String(room.hostName || '익명').slice(0, 16) });
   const detail = Object.assign(document.createElement('span'), {
     textContent: `${LANGUAGES[room.language]?.label ?? room.language} ${LEVEL_SHORT[room.level] ?? ''}  ${minutesAgo(room.createdAt)}`
   });

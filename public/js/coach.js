@@ -7,6 +7,7 @@ import { COACH_SCRIPTS } from './coach-scripts.js';
 const STORAGE_PREFIX = 'typecode:coach:';
 const LOST_FRAMES = 12;
 const SPOT_PADDING = 8;
+const MIN_SIDE_WIDTH = 220;
 
 export const coachDone = mode => {
   try { return localStorage.getItem(STORAGE_PREFIX + mode) === 'done'; } catch { return false; }
@@ -117,9 +118,10 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
       spot.hidden = true;
     }
     root.classList.toggle('dimmed', !rect && current()?.hold);
-    // 말풍선: 비춘 곳 아래(자리가 없으면 위), 가로는 화면 안으로
-    const bubbleWidth = bubble.offsetWidth || 320;
-    const bubbleHeight = bubble.offsetHeight || 120;
+    // 말풍선: 비춘 곳 아래(자리가 없으면 위, 그것도 없으면 옆), 가로는 화면 안으로
+    bubble.style.width = '';
+    let bubbleWidth = bubble.offsetWidth || 320;
+    let bubbleHeight = bubble.offsetHeight || 120;
     let left = rect ? rect.left + rect.width / 2 - bubbleWidth / 2 : (stageWidth - bubbleWidth) / 2;
     left = Math.max(8, Math.min(stageWidth - bubbleWidth - 8, left));
     const gap = SPOT_PADDING + 12;
@@ -132,12 +134,19 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
       // 위아래 모두 자리가 없으면 비춘 곳을 가리지 않게 옆(더 넓은 쪽)에 둔다
       const spaceRight = stageWidth - (rect.left + rect.width + gap) - 8;
       const spaceLeft = rect.left - gap - 8;
-      top = Math.max(8, Math.min(stageHeight - bubbleHeight - 8, rect.top + rect.height / 2 - bubbleHeight / 2));
-      if (Math.max(spaceLeft, spaceRight) >= bubbleWidth) {
+      const room = Math.max(spaceLeft, spaceRight);
+      if (room >= MIN_SIDE_WIDTH) {
+        // 옆자리가 조금 좁으면 글자 폭을 줄여서라도 옆에 둔다(줄이면 높이가 바뀌니 다시 잰다)
+        if (room < bubbleWidth) {
+          bubble.style.width = `${room}px`;
+          bubbleWidth = room;
+          bubbleHeight = bubble.offsetHeight || bubbleHeight;
+        }
+        top = Math.max(8, Math.min(stageHeight - bubbleHeight - 8, rect.top + rect.height / 2 - bubbleHeight / 2));
         left = spaceRight >= spaceLeft ? rect.left + rect.width + gap : rect.left - gap - bubbleWidth;
         side = 'beside';
       } else {
-        top = Math.max(8, rect.top - gap - bubbleHeight);
+        top = Math.max(8, Math.min(stageHeight - bubbleHeight - 8, rect.top + rect.height - bubbleHeight));
         side = 'above';
       }
     }

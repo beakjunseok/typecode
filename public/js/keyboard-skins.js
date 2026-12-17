@@ -68,9 +68,9 @@ const ROWS = [
   ['lavender-mist', '라벤더 미스트', 'common', '파스텔 보라 안개', '#c9b8e0', '#3b2f54', '#b39fd2', '#2c2340', '#9f88c4', '#ffffff', '#e9e3f2', 'pbt', 'gradient', 'simple', ['#c4a6ff', '#ffb8e6']],
   ['coral-reef', '코랄 리프', 'common', '산호색 바다', '#e8857a', '#3a1e1b', '#d9706b', '#2c1512', '#f2b8a0', '#3a1e1b', '#f6ece6', 'pbt', 'gradientSide', 'none', ['#ff7f6e', '#ffd0a6']],
   ['mint-chip', '민트 칩', 'common', '민트 아이스크림에 초콜릿 칩', '#b8e0d2', '#3b2a1e', '#6f4e37', '#e9f5f0', '#6f4e37', '#e9f5f0', '#e9f5f0', 'pbt', 'alphaMods', 'simple', ['#7fffd4', '#c08a5a']],
-  ['sky-blue', '스카이 블루', 'common', '맑은 하늘색이 천천히 숨쉰다', '#a9cbe0', '#1f3a5f', '#8fb4cf', '#1a3050', '#6f9cc0', '#ffffff', '#eef4f8', 'pbt', 'breathing', 'none', ['#7cc4ff']],
+  ['sky-blue', '스카이 블루', 'common', '맑은 하늘색이 천천히 밝아졌다 어두워진다', '#a9cbe0', '#1f3a5f', '#8fb4cf', '#1a3050', '#6f9cc0', '#ffffff', '#eef4f8', 'pbt', 'breathing', 'none', ['#7cc4ff']],
   ['slate', '슬레이트', 'common', '청회색 석판', '#4a5563', '#e2e8f0', '#3a4452', '#c9d3e0', '#64748b', '#ffffff', '#1f2937', 'shine', 'static', 'simple', ['#9fc3ff']],
-  ['wine-cellar', '와인 셀러', 'common', '버건디와 크림. 촛불처럼 숨쉰다', '#6b1f2e', '#f0d9c4', '#561824', '#e2c3a8', '#8d242f', '#ffe9d6', '#2a0d13', 'pbt', 'breathing', 'none', ['#ff5a6e']],
+  ['wine-cellar', '와인 셀러', 'common', '버건디와 크림. 촛불처럼 흔들린다', '#6b1f2e', '#f0d9c4', '#561824', '#e2c3a8', '#8d242f', '#ffe9d6', '#2a0d13', 'pbt', 'breathing', 'none', ['#ff5a6e']],
   ['amber-mono', '앰버 모노', 'common', '호박색 모노크롬 단말기. 친 글자가 잔상으로 남는다', '#1a1408', '#ffb000', '#140f05', '#c98a00', '#3a2a08', '#ffcc4d', '#0c0a05', 'shine', 'static', 'afterglow', ['#ffb000']],
 
   ['carbon-fiber', '카본 파이버', 'uncommon', '크림·차콜에 오렌지 포인트', '#e3d9c6', '#575d5e', '#575d5e', '#ed6b21', '#ed6b21', '#2b2e2f', '#2b2e2f', 'pbt', 'alphaMods', 'simple', ['#ffd9b0', '#ff7a2e']],

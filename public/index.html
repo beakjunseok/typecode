@@ -114,7 +114,7 @@
         <h3>친구와 배터리 구조 대결</h3>
         <p class="pvp-sub">1:1로 3판 중 2판을 먼저 이기면 승리다. 언어와 난이도는 방장이 정한다.</p>
         <div data-view="menu">
-          <label class="pvp-field">내 이름 <input id="pvpName" maxlength="16" placeholder="anonymous" autocomplete="off"></label>
+          <label class="pvp-field">내 이름 <input id="pvpName" maxlength="16" placeholder="익명" autocomplete="off"></label>
           <button type="button" class="primary pvp-wide" id="pvpCreate">방 만들기</button>
           <label class="pvp-check"><input type="checkbox" id="pvpListed" checked> 열린 방 목록에 내 방을 보인다</label>
           <div class="pvp-rooms-head"><span>열린 방</span><button type="button" class="icon" id="pvpRefresh" aria-label="열린 방 새로고침" title="새로고침"><svg class="ico" aria-hidden="true"><use href="#i-restart"/></svg></button></div>
@@ -162,14 +162,8 @@
     </div>
     <div class="overlay" id="arcadeOverlay">여기를 눌러 시작 준비<br><span id="arcadeOverlayHint">첫 글자를 치면 시작한다</span><button type="button" class="guide-open" data-guide-open>게임 방법</button><button type="button" class="guide-open coach-replay" id="coachReplay" hidden>따라 하기 다시 켜기</button></div>
     <div class="battery-prep" id="batteryPrep" hidden>
-      <div class="prep-row">
-        <div class="prep-card" id="prepRival"></div>
-        <div class="prep-card" id="prepWeather"></div>
-      </div>
-      <div class="prep-items">
-        <p class="prep-title">바다에 떠다니는 아이템 <b>12종 무작위</b></p>
-        <ul class="prep-item-list" id="prepItems" aria-label="아이템 설명"></ul>
-      </div>
+      <p class="prep-line" id="prepRival"></p>
+      <p class="prep-line" id="prepWeather"></p>
     </div>
   </section>
 
@@ -199,7 +193,7 @@
     <ul>
       <li>로봇 발밑 낱말을 끝까지 치면 휴대폰이 날아간다. 첫 글자로 조준한다.</li>
       <li>로봇 50대를 처치하면 보스가 나온다. 보스가 쏘는 패드 낱말을 쳐서 막는다.</li>
-      <li>로봇이 빨간 선을 넘으면 건전지 1칸이 준다. 3칸을 다 잃으면 진다.</li>
+      <li>로봇이 빨간 선을 넘으면 건전지가 1칸 닳는다. 3칸을 다 잃으면 진다.</li>
       <li>💻 노트북은 한 번에 여러 개를 던진다. 🔋 건전지는 생명을 채운다.</li>
       <li><kbd>Enter</kbd>로 조준을 풀고 다른 로봇을 노린다.</li>
     </ul>
@@ -290,8 +284,8 @@
     <button type="button" class="modal-close" id="guideClose" aria-label="닫기" title="닫기 (Esc)">✕</button>
     <h3 id="guideTitle">게임 방법</h3>
     <div class="guide-tabs" role="tablist">
-      <button type="button" role="tab" data-guide-tab="tutorial" aria-selected="true">튜토리얼</button>
-      <button type="button" role="tab" data-guide-tab="summary" aria-selected="false">설명</button>
+      <button type="button" role="tab" data-guide-tab="tutorial" aria-selected="true">한 단계씩</button>
+      <button type="button" role="tab" data-guide-tab="summary" aria-selected="false">조작키</button>
     </div>
     <div class="guide-panel" data-guide-panel="tutorial"></div>
     <div class="guide-panel guide-summary" data-guide-panel="summary" hidden></div>

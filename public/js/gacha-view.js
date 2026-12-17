@@ -248,7 +248,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaName.textContent = result.skin.name;
     elements.gachaNote.innerHTML = result.duplicate
       ? `이미 있는 키보드 · 키캡 조각 <b>+${result.refund}</b>`
-      : `<span class="new-badge">NEW</span> ${MATERIALS[result.skin.material].label} · LED ${LED_LABELS[result.skin.led.pattern]} + ${LED_LABELS[result.skin.led.reactive]}`;
+      : `<span class="new-badge">NEW</span> ${MATERIALS[result.skin.material].label} 키캡에 ${LED_LABELS[result.skin.led.pattern]} LED`;
     revealKeyboard.setSkin(result.skin);
     showArt(document.getElementById('gachaArt'), result.skin, true);
     elements.gachaResult.hidden = false;
@@ -441,10 +441,12 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     const owned = state.owned.includes(skin.id);
     const equipped = state.equipped === skin.id;
     elements.collectionModal.querySelector('.collection-detail').style.setProperty('--rarity', info.color);
-    elements.collectionRarity.textContent = `${STARS(info.stars)}  ${info.label}${skin.id === 'base' ? ' · 기본' : ''}`;
+    elements.collectionRarity.textContent = `${STARS(info.stars)}  ${info.label}${skin.id === 'base' ? ' (기본)' : ''}`;
     elements.collectionName.textContent = skin.name;
     elements.collectionDesc.textContent = skin.description;
-    elements.collectionLed.textContent = `${MATERIALS[skin.material].label} · LED ${LED_LABELS[skin.led.pattern]} · 터치 ${LED_LABELS[skin.led.reactive]}`;
+    const reactive = skin.led.reactive;
+    const touch = !reactive || reactive === 'none' ? '' : reactive === 'simple' ? ' 누른 키가 빛난다.' : ` 누르면 ${LED_LABELS[reactive]}.`;
+    elements.collectionLed.textContent = `${MATERIALS[skin.material].label} 키캡에 ${LED_LABELS[skin.led.pattern]} LED.${touch}`;
     previewKeyboard.setSkin(skin, equipped ? effectiveOverride() : null);
     showArt(document.getElementById('collectionArt'), skin, owned);
     elements.collectionEquip.hidden = !owned;
@@ -472,7 +474,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
 
   function renderCollection() {
     const owned = state.owned.length - 1;
-    elements.collectionSub.textContent = `수집 ${owned}/${COLLECTIBLE_SKINS.length} · 키캡 조각 ${state.fragments}개 · 가진 스킨의 LED 모드를 섞어 쓴다`;
+    elements.collectionSub.textContent = `${COLLECTIBLE_SKINS.length}개 중 ${owned}개 모았다. 키캡 조각 ${state.fragments}개.`;
     renderFilters();
     renderGrid();
     renderDetail();

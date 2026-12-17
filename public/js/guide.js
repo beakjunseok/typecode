@@ -162,7 +162,7 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
         letter.className = character === undefined ? (index === typed.length ? 'next' : '') : correct && (firstWrong < 0 || index < firstWrong) ? 'ok' : 'bad';
       });
       if (typed === word) {
-        feedback.textContent = '✔ 완벽하다. 이제 시작한다.';
+        feedback.textContent = '✔ 다 맞았다. 시작해 본다.';
         feedback.className = 'guide-feedback ok';
         input.disabled = true;
         state.practiced = true;
@@ -179,20 +179,15 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
     update();
   }
 
-  // 설명: 목표 · 조작키 · 팁
+  // 조작키 탭: 한 줄 목표, 키 표, 팁만. 규칙은 '한 단계씩' 탭과 게임 아래 규칙에 이미 있다
   function renderSummary() {
     const guide = GUIDES[state.mode];
     const keys = guide.keys.map(([key, action]) => `<tr><th><kbd>${escapeHtml(key)}</kbd></th><td>${escapeHtml(action)}</td></tr>`).join('');
     const tips = guide.tips.map(tip => `<li>${escapeHtml(tip)}</li>`).join('');
-    const steps = guide.steps.filter(step => !step.practice && step.title !== '화면 구성').map(step => `<li><b>${escapeHtml(step.title)}</b> ${escapeHtml(step.text)}</li>`).join('');
-    const overview = guide.steps.find(step => step.shot?.endsWith('-overview'))?.shot;
     elements.summary.innerHTML = `
-      <h4>목표</h4><p>${escapeHtml(guide.goal)}</p>
-      ${overview ? `<h4>화면 한눈에</h4>${shotMarkup(overview)}` : ''}
-      <h4>규칙</h4><ul class="guide-rules">${steps}</ul>
-      <h4>조작</h4><table class="guide-keys">${keys}</table>
-      <h4>팁</h4><ul class="guide-tips">${tips}</ul>`;
-    bindShotHighlights(elements.summary);
+      <p class="guide-goal">${escapeHtml(guide.goal)}</p>
+      <table class="guide-keys">${keys}</table>
+      ${tips ? `<h4>팁</h4><ul class="guide-tips">${tips}</ul>` : ''}`;
   }
 
   function open(mode) {
