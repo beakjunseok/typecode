@@ -254,7 +254,7 @@ export class ThrowRenderer {
     } else if (type === 'boss-mask') {
       this.juice.flash('#39ff88', 0.25, 0.3);
       this.juice.shake(0.3);
-      this.juice.popup(this.surface.width / 2, this.surface.height * 0.4, '🕶 화면 해킹! 글자가 가려져요', { color: '#39ff88', size: 20, life: 1.4 });
+      this.juice.popup(this.surface.width / 2, this.surface.height * 0.4, '🕶 화면 해킹! 글자가 가려진다', { color: '#39ff88', size: 20, life: 1.4 });
     } else if (type === 'boss-decoy') {
       this.juice.popup(this.surface.width / 2, HUD_HEIGHT + 60, `🤖 봇 ${payload.minions.length}대 소환`, { color: '#ff9df5', size: 18, life: 1.1 });
     } else if (type === 'boss-dash') {

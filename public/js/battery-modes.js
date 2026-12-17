@@ -25,7 +25,7 @@ export const PERSONAS = Object.freeze({
     taunts: Object.freeze({ start: ['오늘은 운이 좋아'], burst: ['올인!!', '잭팟 타이핑!'], attack: ['한 판 붙자'], hurt: ['꽝이네…'], win: ['역시 운빨'], lose: ['다음 판은 다를걸'] })
   }),
   sniper: Object.freeze({
-    name: '얌체봇', icon: '🦊', blurb: '내가 치던 아이템을 가로채요 — 짧은 걸 먼저!',
+    name: '얌체봇', icon: '🦊', blurb: '내가 치던 아이템을 가로챈다. 짧은 것부터!',
     ai: Object.freeze({ attack: 0.25, speed: 1.1, think: 0.85, snipe: true }),
     look: Object.freeze({ base: 2, body: '#7a3f8a', bodyDark: '#3a1a44', trim: '#ff9df5', glow: '#ff9df5' }),
     taunts: Object.freeze({ start: ['네가 치는 건 내 거야'], steal: ['고마워~ 잘 먹을게', '느리다 느려'], hurt: ['칫'], win: ['얌체가 이긴다'], lose: ['다음엔 더 몰래…'] })

@@ -124,8 +124,11 @@ select, button {
   font-family: var(--font-ui); font-size: 13px; font-weight: 500; color: var(--paper);
   background: var(--raised); border: 1px solid var(--rule); border-radius: 8px;
   padding: 8px 12px; cursor: pointer; line-height: 1.2;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.18s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
+/* 누르는 동안 살짝 눌려 찌그러지고, 떼면 튕기며 돌아온다. 이미 자기 눌림이 있는 버튼(.primary 등)은 그쪽 규칙이 이긴다. */
+button:active:not(:disabled) { transform: scale(0.95, 0.9); transition-duration: 0.05s; }
+@media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }
 select {
   appearance: none; -webkit-appearance: none; padding-right: 30px;
   background:
@@ -1339,9 +1342,10 @@ body.mobile-play #arcadeStage { margin-top: 0; }
 .prep-title b { color: var(--amber); }
 .prep-item-list { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin: 0; padding: 0; list-style: none; }
 .prep-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 6px; align-items: center; min-width: 0; }
-.prep-item .prep-item-icon { grid-row: span 2; font-size: 14px; line-height: 1; text-align: center; }
+.prep-item .prep-item-icon { grid-row: span 3; font-size: 14px; line-height: 1; text-align: center; }
 .prep-item b { font-size: 12px; line-height: 1.25; color: var(--item, #36e2ff); }
 .prep-item small { color: #aeb5cf; font-size: 11px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prep-item-tmi { grid-column: 2; color: var(--dim); font-size: 11px; line-height: 1.25; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 데스크톱: 시작 그림(오른쪽)을 가리지 않게 왼쪽 어두운 칸에 세로로 세우고, 안내 문구는 위로 올린다 */
 @media (min-width: 641px) {
   .battery-prep { left: 8%; right: auto; width: min(40%, 460px); top: 186px; bottom: auto; max-height: calc(100% - 196px); overflow-y: auto; }

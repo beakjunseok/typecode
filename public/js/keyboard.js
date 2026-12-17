@@ -369,7 +369,7 @@ export function createKeyboard(container, { compact = false, interactive = false
       nextKeyIds.push(shiftId);
       hint += ` + ${shiftId === 'ShiftLeft' ? '왼쪽' : '오른쪽'} Shift`;
     }
-    fingerHint.textContent = character === 'Backspace' ? '오타를 지우세요 · 오른손 새끼 ⌫' : `다음 키 ${character === ' ' ? 'Space' : character} · ${hint}`;
+    fingerHint.textContent = character === 'Backspace' ? '오타를 지운다 · 오른손 새끼 ⌫' : `다음 키 ${character === ' ' ? 'Space' : character} · ${hint}`;
     fingerHint.style.setProperty('--finger', FINGERS[info.finger].color);
   }
 

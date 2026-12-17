@@ -366,6 +366,7 @@ function handleArcadeEvent(type, payload) {
       run.engine?.hitStop?.(0.15);
       pulseClass(ui.elements.arcadeStage, 'shake', 400);
       ui.log('err', '👑 보스 등장! 책상에 닿으면 바로 진다');
+      logBossLine(payload.boss?.type);
       break;
     case 'boss-charge': {
       sound.play('powerUp');
@@ -1210,6 +1211,7 @@ function handleDefenseEvent(type, payload) {
       sound.play('explode');
       pulseClass(ui.elements.arcadeStage, 'shake', 400);
       ui.log('err', payload.bug?.type === 'rootkit' ? '👑 루트킷 등장! 최종 보스 — 체력 절반에서 2페이즈' : '🔒 랜섬웨어 등장! 체력 절반에서 2페이즈');
+      logBossLine(payload.bug?.type);
       return true;
     case 'danger':
       sound.play('warning', { remainingSeconds: 1 });
@@ -1359,6 +1361,21 @@ function updateBatteryPrep() {
   document.getElementById('prepItems')?.replaceChildren(...batteryItemGuide());
 }
 
+// 보스마다 말버릇이 다른 등장 대사. 대사가 없는 보스는 조용히 넘어간다.
+const BOSS_LINES = Object.freeze({
+  boss: Object.freeze({ name: '서버봇', lines: ['정기 점검 시간이다. 공지는 없었다.', '가동률 99.9%. 남은 0.1%가 너다.'] }),
+  printer: Object.freeze({ name: '프린터봇', lines: ['용지 걸림. 네 탓이다.', '토너 부족… 은 거짓말이다.'] }),
+  hacker: Object.freeze({ name: '해커봇', lines: ['ㅋㅋ 비번 1234 맞지?', '캡차 다 풀고 왔다 ㅋ'] }),
+  ransomware: Object.freeze({ name: '랜섬웨어', lines: ['파일은 무사하다. 열쇠만 내가 갖고 있다.', '백업은 했겠지? 안 했겠지.'] }),
+  rootkit: Object.freeze({ name: '루트킷', lines: ['sudo 같은 건 필요 없다. 이미 루트다.', '나는 원래 여기 살았다.'] })
+});
+
+function logBossLine(type) {
+  const boss = BOSS_LINES[type];
+  if (!boss) return;
+  ui.log('sys', `${boss.name}: "${boss.lines[Math.floor(Math.random() * boss.lines.length)]}"`);
+}
+
 // 준비 화면 아이템 목록: 아이콘 · 이름 · 한 줄 설명(등급별 수치는 마우스를 올리면 보인다). O(아이템 종류)
 function batteryItemGuide() {
   return Object.entries(BATTERY_ITEMS).map(([key, item]) => {
@@ -1366,13 +1383,14 @@ function batteryItemGuide() {
     entry.className = 'prep-item';
     entry.style.setProperty('--item', ITEM_LOOKS[key]?.color ?? '#36e2ff');
     entry.title = key === BASE_ITEM
-      ? `${item.label} — ${item.about}`
-      : `${item.label} — 등급이 높을수록 세져요\n${RARITY_ORDER.map(rarity => `${ITEM_RARITIES[rarity].label}: ${itemEffectText(key, rarity)}`).join('\n')}`;
+      ? `${item.label} — ${item.about}${item.tmi ? `\n${item.tmi}` : ''}`
+      : `${item.label} — 등급이 높을수록 세진다\n${RARITY_ORDER.map(rarity => `${ITEM_RARITIES[rarity].label}: ${itemEffectText(key, rarity)}`).join('\n')}`;
     entry.append(
       Object.assign(document.createElement('span'), { className: 'prep-item-icon', textContent: ITEM_LOOKS[key]?.icon ?? '•' }),
       Object.assign(document.createElement('b'), { textContent: item.label }),
       Object.assign(document.createElement('small'), { textContent: item.about ?? item.effect })
     );
+    if (item.tmi) entry.append(Object.assign(document.createElement('i'), { className: 'prep-item-tmi', textContent: item.tmi }));
     return entry;
   });
 }

@@ -593,7 +593,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 26.35,
     "w": 6.54,
     "h": 12.45,
-    "label": "타워 — 자동으로 쏴요(누르면 강화)"
+    "label": "타워 — 자동으로 쏜다(누르면 강화)"
    },
    {
     "x": 28.48,

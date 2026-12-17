@@ -31,7 +31,7 @@ function ellipseDistanceToSegment(point, from, to, radii) {
 // 점 목록으로 길 객체를 만든다. clear = 길 판정 반지름, blocked(point) = 추천 자리에서 뺄 곳(컴퓨터 둘레 등).
 // 구간 길이·표본·추천 후보를 한 번만 계산해 둔다. O(구간 + 격자 × 표본)
 export function createDefensePath(points, { clear, blocked = () => false, name = '기본 회선', seed = null } = {}) {
-  if (!Array.isArray(points) || points.length < 2) throw new Error('길은 점이 2개 이상 있어야 해요');
+  if (!Array.isArray(points) || points.length < 2) throw new Error('길은 점이 2개 이상 있어야 한다');
   const frozenPoints = Object.freeze(points.map(point => Object.freeze({ x: Number(point.x), y: Number(point.y) })));
   const segments = frozenPoints.slice(1).map((point, index) => {
     const from = frozenPoints[index];

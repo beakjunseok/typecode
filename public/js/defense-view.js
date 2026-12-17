@@ -224,7 +224,7 @@ export class DefenseRenderer {
       const tierUp = payload.tierUp ? ENEMY_TIERS[payload.tier] : null;
       this.banner = tierUp
         ? { text: `WAVE ${wave} · 적 ${tierUp.label} 업그레이드!`, sub: `체력 ×${tierUp.hp} · 속도 ×${tierUp.speed} · 장갑 강화`, at: now, color: payload.tier >= 3 ? SCENE.danger : SCENE.amber }
-        : { text: wave === DEFENSE_RULES.waves ? `FINAL WAVE ${wave}` : `WAVE ${wave}`, sub: wave === 1 && engine?.path?.name ? `맵: ${engine.path.name} · 해킹을 막으세요` : `BPM ${payload.bpm ?? engine?.bpm?.() ?? ''} · 해킹을 막으세요`, at: now, color: wave === DEFENSE_RULES.waves ? SCENE.danger : SCENE.shield };
+        : { text: wave === DEFENSE_RULES.waves ? `FINAL WAVE ${wave}` : `WAVE ${wave}`, sub: wave === 1 && engine?.path?.name ? `맵: ${engine.path.name} · 해킹을 막는다` : `BPM ${payload.bpm ?? engine?.bpm?.() ?? ''} · 해킹을 막는다`, at: now, color: wave === DEFENSE_RULES.waves ? SCENE.danger : SCENE.shield };
     } else if (type === 'wave-clear') {
       this.banner = { text: `WAVE ${payload.wave} CLEAR`, sub: `+${payload.bonus} 코인${payload.perfect ? ' · 무피해 보너스' : ''}`, at: now, color: '#4df0a6' };
     } else if (type === 'card-picked') {
@@ -238,7 +238,7 @@ export class DefenseRenderer {
     } else if (type === 'backup-restore') {
       this.banner = { text: '💾 백업 서버 가동!', sub: `체력 ${payload.health}으로 되살아났다`, at: now, color: '#4df0a6' };
     } else if (type === 'goal') {
-      this.banner = { text: 'SYSTEM SECURE', sub: '모든 공격을 막았습니다!', at: now, color: '#4df0a6' };
+      this.banner = { text: 'SYSTEM SECURE', sub: '모든 공격을 막았다!', at: now, color: '#4df0a6' };
     } else if (type === 'boss-phase') {
       this.banner = { text: `PHASE 2 · ${payload.label}`, sub: `${ATTACK_TYPES[payload.bug.type].label}이(가) 폭주한다! 졸개를 부르고 타워를 잠근다`, at: now, color: '#ff4dd2' };
     } else if (type === 'air-warning') {
@@ -696,7 +696,7 @@ export class DefenseRenderer {
     context.fillText(`WAVE ${draft.wave} 돌파 · 강화 카드를 고른다`, width / 2, layout.titleY);
     context.fillStyle = SCENE.fog;
     context.font = canvasFont(12, 'ui', 600);
-    context.fillText(`숫자 키 1~${draft.hand.length} 또는 카드를 눌러요 · 이번 판에만 적용`, width / 2, layout.titleY + 24);
+    context.fillText(`숫자 키 1~${draft.hand.length} 또는 카드를 누른다 · 이번 판에만 적용`, width / 2, layout.titleY + 24);
     context.globalAlpha = 1;
     draft.hand.forEach((id, index) => {
       const card = cardById(id);

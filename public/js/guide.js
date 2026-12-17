@@ -143,7 +143,7 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
     return `<div class="guide-practice">
       <div class="guide-word" data-word>${letters}</div>
       <input class="guide-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="연습 낱말 입력" maxlength="${word.length + 4}">
-      <p class="guide-feedback" data-feedback>여기에 쳐 보세요</p>
+      <p class="guide-feedback" data-feedback>여기에 친다</p>
     </div>`;
   }
 
