@@ -7,7 +7,7 @@ import { BatteryEngine, BATTERY_ITEMS, itemEffectText } from './battery-engine.j
 import { ITEM_RARITIES, RARITY_ORDER } from './item-rarity.js';
 import { PERSONAS, PERSONA_ORDER, WEATHERS, BASE_ITEM, ITEM_LOOKS, mirrorProfile, pickWeather } from './battery-modes.js';
 import { BatteryPvpHostEngine, BatteryPvpGuestEngine, PVP_RULES, PVP_PROTOCOL_VERSION } from './battery-pvp.js';
-import { hostRoom, joinRoom } from './pvp-connection.js';
+import { hostRoom, joinRoom, listRooms, closeRoom } from './pvp-connection.js';
 import { createPvpLobby } from './pvp-lobby.js';
 import { DIFFICULTY_LEVELS } from './target-game.js';
 import { ThrowRenderer } from './throw-view.js';
@@ -206,7 +206,7 @@ const boardLabel = (mode = boardMode(), level = boardLevel(mode), language = set
 const isPvp = () => settings.mode === 'battery' && settings.batteryVariant === 'pvp';
 const pvp = {
   connection: null, role: null, opponentName: '상대', hostSettings: null, phase: 'menu',
-  abort: null, countdownTimer: null, lastStateSentAt: 0, finalStateSent: false, rematchRequested: false, lastOutcome: null
+  abort: null, countdownTimer: null, roomListTimer: null, roomListAbort: null, hostedRoom: null, lastStateSentAt: 0, finalStateSent: false, rematchRequested: false, lastOutcome: null
 };
 const pvpConnected = () => pvp.connection !== null;
 const rivalName = () => run.engine?.rivalName ?? '방전봇';
@@ -2104,7 +2104,8 @@ function updateFocusState() {
 
 // ---------- 배터리 구조 PvP ----------
 const lobby = createPvpLobby(document.getElementById('pvpLobby'), {
-  onCreate: name => createPvpRoom(name),
+  onCreate: (name, listed) => createPvpRoom(name, listed),
+  onRefresh: () => refreshPvpRooms(),
   onJoin: (code, name) => joinPvpRoom(code, name),
   onCancel: () => cancelPvpSetup(),
   onBack: () => showPvpMenu(),
@@ -2112,11 +2113,52 @@ const lobby = createPvpLobby(document.getElementById('pvpLobby'), {
   onLeave: () => leavePvp()
 });
 
+const ROOM_LIST_POLL_MS = 5000;
+
 function showPvpMenu() {
   pvp.phase = 'menu';
   lobby.setName(preferences.get('name', ''));
   lobby.show('menu');
+  startRoomListPolling();
 }
+
+// 메뉴가 보이는 동안만 열린 방 목록을 5초마다 새로 받는다. 탭이 가려져 있으면 건너뛴다
+function startRoomListPolling() {
+  clearInterval(pvp.roomListTimer);
+  lobby.renderRooms('loading');
+  refreshPvpRooms();
+  pvp.roomListTimer = setInterval(() => {
+    if (pvp.phase !== 'menu' || !lobby.visible) return stopRoomListPolling();
+    if (!document.hidden) refreshPvpRooms();
+  }, ROOM_LIST_POLL_MS);
+}
+
+function stopRoomListPolling() {
+  clearInterval(pvp.roomListTimer);
+  pvp.roomListTimer = null;
+  pvp.roomListAbort?.abort();
+}
+
+// 이전 요청이 아직이면 끊고 새로 받는다. 늦게 온 응답이 메뉴를 벗어난 뒤 그려지지 않게 phase를 확인한다
+async function refreshPvpRooms() {
+  pvp.roomListAbort?.abort();
+  const abort = new AbortController();
+  pvp.roomListAbort = abort;
+  try {
+    const rooms = await listRooms(abort.signal);
+    if (!abort.signal.aborted && pvp.phase === 'menu') lobby.renderRooms(rooms);
+  } catch (error) {
+    if (error?.name !== 'AbortError' && pvp.phase === 'menu') lobby.renderRooms('error');
+  }
+}
+
+// 기다리던 방장이 취소하거나 페이지를 닫으면 방을 지워 목록에서 바로 뺀다
+function releaseHostedRoom() {
+  const hosted = pvp.hostedRoom;
+  pvp.hostedRoom = null;
+  if (hosted) closeRoom(hosted.code, hosted.key);
+}
+window.addEventListener('pagehide', () => { if (!pvpConnected()) releaseHostedRoom(); });
 
 function renderBatteryVariant() {
   ui.elements.batteryVariantButtons.forEach(button => {
@@ -2152,20 +2194,24 @@ function leavePvp() {
   if (isPvp()) showPvpMenu();
 }
 
-async function createPvpRoom(name) {
+async function createPvpRoom(name, listed = true) {
   preferences.set('name', name);
   sound.play('uiClick');
   startMusic();
   pvp.abort?.abort();
   const abort = new AbortController();
   pvp.abort = abort;
+  stopRoomListPolling();
+  releaseHostedRoom();
   pvp.phase = 'hosting';
   lobby.setStatus('연결 정보 만드는 중');
   lobby.show('joining');
   try {
     const connection = await hostRoom({
-      name, settings: { language: settings.languageKey, level: settings.level }, signal: abort.signal,
-      onCode: ({ code, expiresAt }) => {
+      name, settings: { language: settings.languageKey, level: settings.level }, listed, signal: abort.signal,
+      onCode: ({ code, key, expiresAt }) => {
+        if (abort.signal.aborted) return closeRoom(code, key);
+        pvp.hostedRoom = { code, key };
         lobby.setCode(code, expiresAt);
         lobby.setStatus('상대를 기다리는 중');
         lobby.show('hosting');
@@ -2187,6 +2233,7 @@ async function joinPvpRoom(code, name) {
   pvp.abort?.abort();
   const abort = new AbortController();
   pvp.abort = abort;
+  stopRoomListPolling();
   pvp.phase = 'joining';
   lobby.setStatus('방 찾는 중');
   lobby.show('joining');
@@ -2201,6 +2248,7 @@ async function joinPvpRoom(code, name) {
 
 function handlePvpSetupError(error, abort) {
   if (error?.name === 'AbortError' || abort.signal.aborted) return;
+  releaseHostedRoom();
   pvp.phase = 'error';
   ui.log('err', `PvP: ${error?.message ?? error}`);
   lobby.showError(error?.message ?? '연결에 실패했다');
@@ -2209,11 +2257,13 @@ function handlePvpSetupError(error, abort) {
 function cancelPvpSetup() {
   pvp.abort?.abort();
   pvp.abort = null;
+  releaseHostedRoom();
   if (pvpConnected()) leavePvp();
   else showPvpMenu();
 }
 
 function onPvpConnected(connection) {
+  pvp.hostedRoom = null;
   pvp.connection = connection;
   pvp.role = connection.role;
   pvp.opponentName = connection.opponentName ?? '상대';
@@ -2442,6 +2492,13 @@ function applyMode() {
     if (!pvpConnected() && !['hosting', 'joining', 'error'].includes(pvp.phase)) showPvpMenu();
   } else {
     lobby.hide();
+    stopRoomListPolling();
+    if (!pvpConnected() && pvp.abort) {
+      pvp.abort.abort();
+      pvp.abort = null;
+      pvp.phase = 'menu';
+    }
+    releaseHostedRoom();
   }
   document.getElementById('practiceHint').hidden = arcade;
   document.getElementById('throwHint').hidden = settings.mode !== 'throw';

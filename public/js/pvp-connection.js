@@ -38,8 +38,21 @@ async function roomRequest(url, options) {
   return body;
 }
 
-const createRoom = (offer, name, settings) =>
-  roomRequest(ROOM_API, { method: 'POST', body: JSON.stringify({ action: 'create', offer, name, settings }) });
+const createRoom = (offer, name, settings, listed) =>
+  roomRequest(ROOM_API, { method: 'POST', body: JSON.stringify({ action: 'create', offer, name, settings, listed }) });
+
+// 들어갈 수 있는 공개 방 목록(최신순). 실패하면 PvpError
+export async function listRooms(signal) {
+  const { rooms } = await roomRequest(`${ROOM_API}?list=1`, { signal });
+  return Array.isArray(rooms) ? rooms : [];
+}
+
+// 방장이 기다리다 취소하면 방을 지운다. 페이지를 닫는 중에도 보내지도록 keepalive. 실패는 무시(10분 뒤 만료)
+export function closeRoom(code, key) {
+  if (!code || !key) return;
+  fetch(ROOM_API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'close', code, key }) })
+    .catch(() => {});
+}
 const fetchRoom = (code, signal) => roomRequest(`${ROOM_API}?code=${encodeURIComponent(code)}`, { signal });
 const postAnswer = (code, answer, name) =>
   roomRequest(ROOM_API, { method: 'POST', body: JSON.stringify({ action: 'answer', code, answer, name }) });
@@ -160,7 +173,7 @@ function createConnection(peer, channel, details) {
 }
 
 // 방장: 방을 만들고 코드를 알려준 뒤 손님을 기다린다. signal로 취소
-export async function hostRoom({ name, settings, onCode, onStatus = () => {}, signal }) {
+export async function hostRoom({ name, settings, listed = true, onCode, onStatus = () => {}, signal }) {
   if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저는 PvP(WebRTC)를 지원하지 않는다');
   const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   signal?.addEventListener('abort', () => peer.close(), { once: true });
@@ -169,8 +182,8 @@ export async function hostRoom({ name, settings, onCode, onStatus = () => {}, si
     onStatus('연결 정보 만드는 중…');
     await peer.setLocalDescription(await peer.createOffer());
     await waitForIceGathering(peer);
-    const { code, key, expiresAt } = await createRoom(peer.localDescription.toJSON(), name, settings);
-    onCode({ code, expiresAt });
+    const { code, key, expiresAt } = await createRoom(peer.localDescription.toJSON(), name, settings, listed);
+    onCode({ code, key, expiresAt });
     onStatus('상대를 기다리는 중…');
     const { answer, guestName } = await waitForAnswer(code, key, signal);
     onStatus('연결하는 중…');

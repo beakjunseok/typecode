@@ -98,6 +98,9 @@
         <div data-view="menu">
           <label class="pvp-field">내 이름 <input id="pvpName" maxlength="16" placeholder="anonymous" autocomplete="off"></label>
           <button type="button" class="primary pvp-wide" id="pvpCreate">방 만들기</button>
+          <label class="pvp-check"><input type="checkbox" id="pvpListed" checked> 열린 방 목록에 내 방을 보인다</label>
+          <div class="pvp-rooms-head"><span>열린 방</span><button type="button" class="icon" id="pvpRefresh" aria-label="열린 방 새로고침" title="새로고침">↻</button></div>
+          <ul class="pvp-rooms" id="pvpRooms" aria-live="polite"></ul>
           <div class="pvp-or">또는 친구 방 코드로 참가</div>
           <div class="pvp-join">
             <input id="pvpCodeInput" maxlength="4" placeholder="코드 4자리" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">

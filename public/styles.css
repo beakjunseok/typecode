@@ -863,6 +863,17 @@ body:not([data-mode='practice']) .keyboard-section { margin-top: 6px; }
 .pvp-field { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--fog); text-align: left; }
 .pvp-field input { flex: 1; min-width: 0; }
 .pvp-wide { width: 100%; padding: 12px; font-size: 14px; }
+.pvp-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fog); cursor: pointer; }
+.pvp-check input { accent-color: var(--amber); width: 15px; height: 15px; margin: 0; }
+.pvp-rooms-head { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--paper); font-weight: 600; }
+.pvp-rooms-head button.icon { padding: 4px 8px; font-size: 15px; }
+.pvp-rooms { list-style: none; margin: 0; padding: 0; max-height: 196px; overflow-y: auto; border-top: 1px solid var(--rule); }
+.pvp-room { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--rule-soft); text-align: left; }
+.pvp-room b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-room span { font: 400 12px/1 var(--font-code); color: var(--fog); white-space: pre; }
+.pvp-room button { padding: 6px 12px; }
+.pvp-room-note { padding: 12px 2px; font-size: 12px; color: var(--dim); text-align: left; border-bottom: 1px solid var(--rule-soft); }
+@media (max-width: 560px) { .pvp-room span { font-size: 11px; } }
 .pvp-join { display: flex; gap: 8px; }
 .pvp-join input {
   flex: 1; min-width: 0; text-align: center; text-transform: uppercase;

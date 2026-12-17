@@ -68,3 +68,37 @@ test('이름은 정리되고 설정은 허용 값만', async () => {
   assert.deepEqual(joined.settings, { language: 'javascript', level: 2 });
   assert.equal(normalizeRoomCode(' ab2c '), 'AB2C');
 });
+
+test('방 목록: 공개 방만, 최신순, 손님이 들어오거나 만료되면 빠진다', async () => {
+  const { clock, post, get } = setup();
+  const first = await (await post({ action: 'create', offer: OFFER, name: '첫방', settings: { language: 'python', level: 3 } })).json();
+  clock.now += 1000;
+  const second = await (await post({ action: 'create', offer: OFFER, name: '둘째방' })).json();
+  clock.now += 1000;
+  const hidden = await (await post({ action: 'create', offer: OFFER, name: '비공개', listed: false })).json();
+  assert.equal(hidden.listed, false);
+
+  let rooms = (await (await get({ list: 1 })).json()).rooms;
+  assert.deepEqual(rooms.map(room => room.code), [second.code, first.code], '비공개 방 제외, 최신순');
+  assert.deepEqual({ hostName: rooms[1].hostName, language: rooms[1].language, level: rooms[1].level }, { hostName: '첫방', language: 'python', level: 3 });
+  assert.equal(rooms[0].key, undefined, '방장 키는 목록에 없음');
+
+  await post({ action: 'answer', code: second.code, answer: ANSWER, name: '손님' });
+  rooms = (await (await get({ list: 1 })).json()).rooms;
+  assert.deepEqual(rooms.map(room => room.code), [first.code], '손님이 들어온 방은 빠짐');
+
+  clock.now += ROOM_TTL_MS;
+  rooms = (await (await get({ list: 1 })).json()).rooms;
+  assert.deepEqual(rooms, [], '만료된 방은 빠짐');
+});
+
+test('방 닫기: 방장 키가 있어야 하고, 닫으면 목록과 참가에서 사라진다', async () => {
+  const { post, get } = setup();
+  const { code, key } = await (await post({ action: 'create', offer: OFFER, name: '방장' })).json();
+  assert.equal((await post({ action: 'close', code, key: `${key}x` })).status, 403);
+  assert.equal((await post({ action: 'close', code })).status, 403, '키 없음');
+  assert.equal((await post({ action: 'close', code, key })).status, 200);
+  assert.deepEqual((await (await get({ list: 1 })).json()).rooms, []);
+  assert.equal((await get({ code })).status, 404);
+  assert.equal((await post({ action: 'close', code, key })).status, 200, '이미 닫힌 방은 그냥 성공');
+});

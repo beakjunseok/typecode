@@ -16,7 +16,7 @@ const LEVELS = [1, 2, 3, 4];
 export function normalizeRoomCode(rawCode) {
   const code = String(rawCode ?? '').trim().toUpperCase();
   const valid = code.length === ROOM_CODE_LENGTH && [...code].every(character => ROOM_CODE_ALPHABET.includes(character));
-  if (!valid) throw new HttpError(422, 'invalid_code', '방 코드는 4자리입니다');
+  if (!valid) throw new HttpError(422, 'invalid_code', '방 코드는 4자리다');
   return code;
 }
 
@@ -30,10 +30,10 @@ function hashKey(key) {
 
 // WebRTC 세션 설명은 'v=0'으로 시작하는 텍스트. 크기 상한으로 저장소 남용을 막는다
 function validateDescription(description, expectedType) {
-  if (!description || typeof description !== 'object') throw new HttpError(422, 'invalid_sdp', '연결 정보가 없습니다');
+  if (!description || typeof description !== 'object') throw new HttpError(422, 'invalid_sdp', '연결 정보가 없다');
   const { type, sdp } = description;
   if (type !== expectedType || typeof sdp !== 'string' || !sdp.startsWith('v=0') || sdp.length > MAX_SDP_LENGTH) {
-    throw new HttpError(422, 'invalid_sdp', '연결 정보 형식이 올바르지 않습니다');
+    throw new HttpError(422, 'invalid_sdp', '연결 정보 형식이 올바르지 않다');
   }
   return { type, sdp };
 }
@@ -42,6 +42,49 @@ function validateSettings(raw) {
   const language = LANGUAGE_KEYS.includes(raw?.language) ? raw.language : 'javascript';
   const level = LEVELS.includes(Number(raw?.level)) ? Number(raw.level) : 2;
   return { language, level };
+}
+
+// 방 목록용 요약: 파일을 읽지 않고 list 한 번으로 보이도록 경로에 인코딩한다(rooms/{코드}/meta/{base64url}/m.json).
+// 파일 이름 뒤에 저장소가 덧붙이는 임의 꼬리(-xxxx)가 요약을 깨지 않게 요약은 폴더 이름에 둔다
+export const ROOM_LIST_LIMIT = 20;
+const encodeMeta = meta => Buffer.from(JSON.stringify(meta)).toString('base64url');
+function decodeMeta(pathname) {
+  const match = pathname.match(/\/meta\/([A-Za-z0-9_-]+)\//);
+  if (!match) return null;
+  try {
+    const meta = JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8'));
+    return typeof meta.h === 'string' ? meta : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 들어갈 수 있는 공개 방 목록(최신순 최대 20개): 요약이 있고, 만료 전이고, 아직 손님이 없는 방.
+ * 파일 n개에 대해 O(n log n), 저장소 호출은 list 한 번
+ */
+export async function listOpenRooms(storage, now) {
+  const files = await storage.list(ROOM_PREFIX, 1000);
+  const rooms = new Map();
+  for (const file of files) {
+    const code = file.pathname.slice(ROOM_PREFIX.length).split('/')[0];
+    if (!code) continue;
+    const room = rooms.get(code) ?? { code, offerAt: -Infinity, answerAt: -Infinity, meta: null };
+    if (file.pathname.includes('/offer')) room.offerAt = Math.max(room.offerAt, file.uploadedAt);
+    else if (file.pathname.includes('/answer')) room.answerAt = Math.max(room.answerAt, file.uploadedAt);
+    else if (file.pathname.includes('/meta/')) room.meta = decodeMeta(file.pathname) ?? room.meta;
+    rooms.set(code, room);
+  }
+  return [...rooms.values()]
+    .filter(room => room.meta && now - room.offerAt <= ROOM_TTL_MS && room.answerAt < room.offerAt)
+    .sort((first, second) => second.offerAt - first.offerAt)
+    .slice(0, ROOM_LIST_LIMIT)
+    .map(room => ({
+      code: room.code, hostName: room.meta.h,
+      language: LANGUAGE_KEYS.includes(room.meta.l) ? room.meta.l : 'javascript',
+      level: LEVELS.includes(room.meta.v) ? room.meta.v : 2,
+      createdAt: room.offerAt, expiresAt: room.offerAt + ROOM_TTL_MS
+    }));
 }
 
 // 방 하나의 파일들(offer, answer)을 읽어 상태를 만든다. 만료된 방은 없는 것으로 본다. O(파일 수)
@@ -78,41 +121,59 @@ export function createRoomRoutes(storage, { now = () => Date.now() } = {}) {
         const code = generateRoomCode();
         if (await loadRoom(storage, code, time)) continue;
         const key = randomBytes(16).toString('hex');
+        const hostName = sanitizeName(body.name);
+        const roomSettings = validateSettings(body.settings);
         await storage.putJson(`${ROOM_PREFIX}${code}/offer.json`, {
-          offer, hostName: sanitizeName(body.name), settings: validateSettings(body.settings), keyHash: hashKey(key), createdAt: time
+          offer, hostName, settings: roomSettings, keyHash: hashKey(key), createdAt: time
         });
-        return jsonResponse({ code, key, expiresAt: time + ROOM_TTL_MS });
+        // listed=false면 목록에 안 보이는 비공개 방(코드·링크로만 참가)
+        const listed = body.listed !== false;
+        if (listed) await storage.putJson(`${ROOM_PREFIX}${code}/meta/${encodeMeta({ h: hostName, l: roomSettings.language, v: roomSettings.level })}/m.json`, {});
+        return jsonResponse({ code, key, expiresAt: time + ROOM_TTL_MS, listed });
       }
-      throw new HttpError(503, 'no_room_code', '방 코드를 만들지 못했습니다. 다시 시도해 주세요');
+      throw new HttpError(503, 'no_room_code', '방 코드를 만들지 못했다. 다시 시도한다');
     }
     if (body.action === 'answer') {
       const code = normalizeRoomCode(body.code);
       const answer = validateDescription(body.answer, 'answer');
       const room = await loadRoom(storage, code, time);
-      if (!room) throw new HttpError(404, 'room_not_found', '방을 찾을 수 없습니다(코드 확인 또는 만료)');
-      if (room.answerFile) throw new HttpError(409, 'room_full', '이미 다른 사람이 들어간 방입니다');
+      if (!room) throw new HttpError(404, 'room_not_found', '방을 찾을 수 없다(코드 확인 또는 만료)');
+      if (room.answerFile) throw new HttpError(409, 'room_full', '이미 다른 사람이 들어간 방이다');
       await storage.putJson(`${ROOM_PREFIX}${code}/answer.json`, { answer, guestName: sanitizeName(body.name), createdAt: time });
       return jsonResponse({ ok: true });
     }
-    throw new HttpError(400, 'invalid_action', '알 수 없는 요청입니다');
+    // 방장이 취소·나가기: 방 파일을 지워 목록에서도 바로 사라지게 한다(방장 키 필요)
+    if (body.action === 'close') {
+      const code = normalizeRoomCode(body.code);
+      const files = await storage.list(`${ROOM_PREFIX}${code}/`);
+      const offerFile = files.filter(file => file.pathname.includes('/offer')).sort((first, second) => second.uploadedAt - first.uploadedAt)[0];
+      if (!offerFile) return jsonResponse({ ok: true });
+      const offerData = await storage.readJson(offerFile);
+      if (typeof body.key !== 'string' || hashKey(body.key) !== offerData.keyHash) throw new HttpError(403, 'not_host', '방장만 닫을 수 있다');
+      await storage.remove(files.map(file => file.url));
+      return jsonResponse({ ok: true });
+    }
+    throw new HttpError(400, 'invalid_action', '알 수 없는 요청이다');
   });
 
   // GET ?code=XXXX → 손님: {offer, hostName, settings}
   // GET ?code=XXXX&key=… → 방장: {answer|null, guestName}
+  // GET ?list=1 → 들어갈 수 있는 공개 방 목록
   const GET = withErrorHandling(async request => {
     const params = new URL(request.url).searchParams;
+    if (params.get('list') !== null) return jsonResponse({ rooms: await listOpenRooms(storage, now()) });
     const code = normalizeRoomCode(params.get('code'));
     const room = await loadRoom(storage, code, now());
-    if (!room) throw new HttpError(404, 'room_not_found', '방을 찾을 수 없습니다(코드 확인 또는 만료)');
+    if (!room) throw new HttpError(404, 'room_not_found', '방을 찾을 수 없다(코드 확인 또는 만료)');
     const offerData = await storage.readJson(room.offerFile);
     const key = params.get('key');
     if (key !== null) {
-      if (hashKey(key) !== offerData.keyHash) throw new HttpError(403, 'not_host', '방장만 볼 수 있습니다');
+      if (hashKey(key) !== offerData.keyHash) throw new HttpError(403, 'not_host', '방장만 볼 수 있다');
       if (!room.answerFile) return jsonResponse({ answer: null });
       const answerData = await storage.readJson(room.answerFile);
       return jsonResponse({ answer: answerData.answer, guestName: answerData.guestName });
     }
-    if (room.answerFile) throw new HttpError(409, 'room_full', '이미 다른 사람이 들어간 방입니다');
+    if (room.answerFile) throw new HttpError(409, 'room_full', '이미 다른 사람이 들어간 방이다');
     return jsonResponse({ offer: offerData.offer, hostName: offerData.hostName, settings: offerData.settings });
   });
 

@@ -1,17 +1,20 @@
+import { LANGUAGES } from './tokens.js';
 // 배터리 구조 PvP 로비(게임 화면 위에 뜨는 패널). 화면 전환만 맡고, 연결·경기 흐름은 main.js가 정한다.
 // 화면: menu(이름·방 만들기·코드로 참가) → hosting(코드·링크 공유) / joining(진행 상태) → countdown → (경기 중 숨김)
 //      → rematch(경기 뒤: 한 판 더 / 나가기) / error
 const VIEWS = Object.freeze(['menu', 'hosting', 'joining', 'countdown', 'rematch', 'error']);
 const CODE_PATTERN = /[^ABCDEFGHJKMNPQRSTUVWXYZ23456789]/g;
+const LEVEL_SHORT = Object.freeze({ 1: 'Lv.1', 2: 'Lv.2', 3: 'Lv.3', 4: 'Lv.4' });
 
-export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRematch, onLeave }) {
+export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRematch, onLeave, onRefresh = () => {} }) {
   const byId = id => root.querySelector(`#${id}`);
   const elements = {
     name: byId('pvpName'), codeInput: byId('pvpCodeInput'), create: byId('pvpCreate'), join: byId('pvpJoin'),
     code: byId('pvpCode'), copy: byId('pvpCopy'), share: byId('pvpShare'), status: root.querySelectorAll('[data-pvp-status]'),
     cancel: root.querySelectorAll('[data-pvp-cancel]'), opponent: byId('pvpOpponent'), countdown: byId('pvpCountdown'),
     error: byId('pvpError'), back: byId('pvpBack'), expires: byId('pvpExpires'),
-    rematch: byId('pvpRematch'), leave: byId('pvpLeave'), rematchText: byId('pvpRematchText')
+    rematch: byId('pvpRematch'), leave: byId('pvpLeave'), rematchText: byId('pvpRematchText'),
+    listed: byId('pvpListed'), rooms: byId('pvpRooms'), refresh: byId('pvpRefresh')
   };
   let currentCode = '';
 
@@ -29,7 +32,12 @@ export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRem
   elements.codeInput.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !elements.join.disabled) elements.join.click();
   });
-  elements.create.addEventListener('click', () => onCreate(name()));
+  elements.create.addEventListener('click', () => onCreate(name(), elements.listed?.checked !== false));
+  elements.refresh?.addEventListener('click', () => onRefresh());
+  elements.rooms?.addEventListener('click', event => {
+    const button = event.target.closest('[data-room]');
+    if (button) onJoin(button.dataset.room, name());
+  });
   elements.join.addEventListener('click', () => onJoin(normalizedCode(), name()));
   elements.cancel.forEach(button => button.addEventListener('click', () => onCancel()));
   elements.back.addEventListener('click', () => onBack());
@@ -79,6 +87,20 @@ export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRem
       const minutes = Math.max(1, Math.round((expiresAt - Date.now()) / 60000));
       elements.expires.textContent = `${minutes}분 동안 유효`;
     },
+    // 열린 방 목록: 'loading' | 'error' | 방 배열. 방마다 이름·언어·난이도·만든 지 얼마나 됐는지와 참가 버튼
+    renderRooms(state) {
+      if (!elements.rooms) return;
+      if (state === 'loading' && elements.rooms.childElementCount) return;
+      if (!Array.isArray(state)) {
+        elements.rooms.replaceChildren(roomNote(state === 'error' ? '목록을 불러오지 못했다. ↻를 눌러 다시 시도한다.' : '불러오는 중'));
+        return;
+      }
+      if (!state.length) {
+        elements.rooms.replaceChildren(roomNote('지금 열린 방이 없다. 방을 만들고 기다려 본다.'));
+        return;
+      }
+      elements.rooms.replaceChildren(...state.map(roomRow));
+    },
     setStatus(text) {
       elements.status.forEach(element => { element.textContent = text; });
     },
@@ -103,4 +125,28 @@ export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRem
       show('error');
     }
   };
+}
+
+function roomNote(text) {
+  return Object.assign(document.createElement('li'), { className: 'pvp-room-note', textContent: text });
+}
+
+function minutesAgo(createdAt) {
+  const minutes = Math.floor(Math.max(0, Date.now() - Number(createdAt || 0)) / 60000);
+  return minutes < 1 ? '방금' : `${minutes}분 전`;
+}
+
+// 방 한 줄. 방장 이름은 textContent로만 넣는다(다른 사람이 정한 글자)
+function roomRow(room) {
+  const row = document.createElement('li');
+  row.className = 'pvp-room';
+  const host = Object.assign(document.createElement('b'), { textContent: String(room.hostName || 'anonymous').slice(0, 16) });
+  const detail = Object.assign(document.createElement('span'), {
+    textContent: `${LANGUAGES[room.language]?.label ?? room.language} ${LEVEL_SHORT[room.level] ?? ''}  ${minutesAgo(room.createdAt)}`
+  });
+  const join = Object.assign(document.createElement('button'), { type: 'button', textContent: '참가' });
+  join.dataset.room = String(room.code ?? '');
+  join.setAttribute('aria-label', `${host.textContent}의 방에 참가`);
+  row.append(host, detail, join);
+  return row;
 }
