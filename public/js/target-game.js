@@ -153,9 +153,14 @@ export class TargetGameEngine {
     return this.tokenPool[low];
   }
 
+  // 화면에 낱말이 보이는 목표(조준 못 하는 것 포함: 방패 뒤 로봇처럼 잠깐 막혔다가 풀리는 것). 기본은 targetables
+  visibleLabeled() {
+    return this.targetables();
+  }
+
   // 화면의 다른 목표와 첫 글자가 겹치지 않는 토큰을 고른다(첫 글자로 조준이 확정되도록). 최대 24회 시도.
   pickToken(excludeId = null) {
-    const used = new Set(this.targetables().filter(entity => entity.id !== excludeId).map(entity => entity.token.text[0]));
+    const used = new Set(this.visibleLabeled().filter(entity => entity.id !== excludeId && entity.token).map(entity => entity.token.text[0]));
     let fallback = null;
     for (let attempt = 0; attempt < 24; attempt++) {
       const token = this.drawWeightedToken();
@@ -194,7 +199,22 @@ export class TargetGameEngine {
     const text = target.token.text;
     if (this.typed.length >= text.length) return { accepted: false, reason: 'token_full' };
 
-    const expected = text[this.typed.length];
+    let expected = text[this.typed.length];
+    // 다른 낱말로 갈아타기: 지금까지 맞게 친 글자 + 이번 글자가 다른 낱말의 앞부분과 맞으면 그쪽으로 조준을 옮긴다.
+    // 첫 글자가 같은 낱말이 둘 이상일 때 엉뚱한 쪽이 잡혀 '첫 글자가 안 먹은' 것처럼 보이던 문제를 막는다. O(목표 수 × 낱말 길이)
+    if (character !== expected && this.wrongInBuffer === 0) {
+      const prefix = this.typed.join('') + character;
+      const better = this.targetables()
+        .filter(entity => entity.id !== target.id && entity.token.text.startsWith(prefix))
+        .sort((first, second) => this.targetPriority(first) - this.targetPriority(second))[0];
+      if (better) {
+        target = better;
+        this.targetId = better.id;
+        expected = character;
+        this.emit('lock', { target: better, retarget: true });
+      }
+    }
+    const currentText = target.token.text;
     this.typed.push(character);
     if (character !== expected) {
       this.wrongInBuffer++;
@@ -204,7 +224,7 @@ export class TargetGameEngine {
     this.correctKeystrokes++;
     const second = Math.floor(this.gameTime);
     this.correctPerSecond[second] = (this.correctPerSecond[second] ?? 0) + 1;
-    if (this.typed.length === text.length && this.wrongInBuffer === 0) return this.fire(target);
+    if (this.typed.length === currentText.length && this.wrongInBuffer === 0) return this.fire(target);
     this.emit('keystroke', { target });
     return { accepted: true, correct: true };
   }

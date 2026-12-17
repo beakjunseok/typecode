@@ -182,6 +182,15 @@ export class ThrowEngine extends TargetGameEngine {
     ];
   }
 
+  // 새 낱말을 고를 때 피할 첫 글자: 방패 뒤 로봇도 낱말이 보이고 곧 풀리므로 포함한다
+  visibleLabeled() {
+    return [
+      ...this.robots.filter(robot => robot.state === 'walking' && !robot.doomed),
+      ...this.items.filter(item => !item.consumed),
+      ...this.pads.filter(pad => !pad.consumed)
+    ];
+  }
+
   findEntity(id) {
     return this.robots.find(robot => robot.id === id) ?? this.items.find(item => item.id === id)
       ?? this.pads.find(pad => pad.id === id) ?? null;

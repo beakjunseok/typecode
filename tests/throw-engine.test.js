@@ -598,3 +598,28 @@ test('등급: 전설 노트북은 세 개씩, 전설 건전지는 생명을 채�
   assert.equal(engine.shields, 1);
   assert.ok(events.some(event => event.type === 'shield-block'));
 });
+
+test('첫 글자가 같은 낱말 둘: 다음 글자로 맞는 쪽으로 갈아타고 오타로 세지 않는다', () => {
+  const { engine, events } = createEngine();
+  engine.input('q', 1000);
+  const map = engine.spawnRobot('basic', 0, { token: { text: 'map', kind: 'keyword' } });
+  const mut = engine.spawnRobot('basic', 1, { token: { text: 'mut', kind: 'keyword' }, x: map.x + 0.05 });
+  engine.input('m', 1100);
+  assert.equal(engine.targetId, map.id, '더 급한(앞쪽) 로봇이 먼저 잡힌다');
+  engine.input('u', 1150);
+  assert.equal(engine.targetId, mut.id, 'mu는 mut와 맞으니 갈아탄다');
+  assert.equal(engine.wrongKeystrokes, 0);
+  const result = engine.input('t', 1200);
+  assert.equal(result.fired ?? result.accepted, true);
+  assert.ok(events.some(event => event.type === 'lock' && event.payload.retarget));
+  // 이미 틀린 글자가 있으면 갈아타지 않는다(오타는 Backspace로 지우는 규칙 유지)
+  const { engine: other } = createEngine();
+  other.input('q', 1000);
+  const first = other.spawnRobot('basic', 0, { token: { text: 'map', kind: 'keyword' } });
+  other.spawnRobot('basic', 1, { token: { text: 'mut', kind: 'keyword' }, x: first.x + 0.05 });
+  other.input('m', 1100);
+  other.input('x', 1150);
+  other.input('u', 1200);
+  assert.equal(other.targetId, first.id);
+  assert.equal(other.wrongKeystrokes, 2);
+});

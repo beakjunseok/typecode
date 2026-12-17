@@ -165,13 +165,13 @@ export function createUi(root = document) {
     // 제목은 짧게, 어떤 보드인지(모드·언어·난이도)는 아래 작은 줄에
     elements.boardTitle.replaceChildren(document.createTextNode(isLive ? '전체 순위' : '이번 주 순위'));
     if (modeLabel) elements.boardTitle.append(element('small', 'board-meta', modeLabel));
-    elements.boardTitle.title = isLive ? '구글 로그인 사용자마다 최고 기록 1개 · 신기록을 세우면 바뀝니다' : `${week} · 이 기기에만 저장된 기록`;
+    elements.boardTitle.title = isLive ? '구글 로그인 사용자마다 최고 기록 1개 · 신기록을 세우면 바뀐다' : `${week} · 이 기기에만 저장된 기록`;
     elements.boardBadge.textContent = isLive ? '실시간' : '이 기기만';
     elements.boardBadge.className = `badge ${isLive ? 'live' : 'local'}`;
     if (!entries.length) {
       elements.boardBody.replaceChildren(element('p', 'empty', isLive
-        ? (signedIn ? '아직 기록이 없어요. 한 판 끝내면 내 최고 기록이 첫 줄에 올라가요.' : '아직 기록이 없어요. 구글 로그인하고 한 판 끝내면 랭킹에 올라가요.')
-        : '이번 주 기록이 아직 없어요. 한 판 끝내고 첫 기록을 남겨 보세요.'));
+        ? (signedIn ? '아직 기록이 없다. 한 판 끝내면 첫 줄에 오른다.' : '아직 기록이 없다. 구글 로그인하고 한 판 끝내면 오른다.')
+        : '이번 주 기록이 없다. 한 판 끝내면 남는다.'));
       return;
     }
     const table = element('table');
@@ -226,7 +226,7 @@ export function createUi(root = document) {
 
   function renderWeakTokens(weakTokens) {
     if (!weakTokens.length) {
-      elements.weakTokens.replaceChildren(element('span', 'muted', '오타 없이 끝냈어요'));
+      elements.weakTokens.replaceChildren(element('span', 'muted', '오타 없음'));
       return;
     }
     elements.weakTokens.replaceChildren(...weakTokens.map(token => {
@@ -259,7 +259,7 @@ export function createUi(root = document) {
     renderWeakTokens(summary.weakTokens);
     elements.saveButton.textContent = '랭킹 등록';
     elements.saveButton.disabled = summary.score <= 0;
-    setSaveStatus(summary.score <= 0 ? '완성한 토큰이 없어 등록할 기록이 없습니다.' : '');
+    setSaveStatus(summary.score <= 0 ? '완성한 토큰이 없어 등록할 기록이 없다.' : '');
     elements.resultModal.hidden = false;
   }
 

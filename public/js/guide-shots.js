@@ -147,14 +147,14 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 38.67,
     "w": 8.38,
     "h": 15.79,
-    "label": "다른 로봇 — 첫 글자가 서로 달라 헷갈리지 않아요"
+    "label": "다른 로봇 — 첫 글자가 서로 달라 헷갈리지 않는다"
    },
    {
     "x": 56.13,
     "y": 26.49,
     "w": 12.8,
     "h": 15.12,
-    "label": "다른 로봇 — 첫 글자가 서로 달라 헷갈리지 않아요"
+    "label": "다른 로봇 — 첫 글자가 서로 달라 헷갈리지 않는다"
    }
   ]
  },
@@ -167,7 +167,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 61.54,
     "w": 46.7,
     "h": 32.75,
-    "label": "낱말을 끝까지 치면 휴대폰이 날아가요"
+    "label": "낱말을 끝까지 치면 휴대폰이 날아간다"
    }
   ]
  },
@@ -180,7 +180,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 0.71,
     "w": 9.62,
     "h": 4.64,
-    "label": "생명이 1칸 줄었어요"
+    "label": "생명이 1칸 줄었다"
    },
    {
     "x": 0.61,
@@ -234,7 +234,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 30.39,
     "w": 8.38,
     "h": 15.33,
-    "label": "거울봇 — 글자가 거꾸로 보여요"
+    "label": "거울봇 — 글자가 거꾸로 보인다"
    }
   ]
  },
@@ -288,7 +288,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 39.92,
     "w": 95.4,
     "h": 58.0,
-    "label": "아이템 12종 — 무작위로 나와요(설명)"
+    "label": "아이템 12종 — 무작위로 나온다(설명)"
    }
   ]
  },
@@ -350,7 +350,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 87.55,
     "w": 98.98,
     "h": 7.78,
-    "label": "바다 — 탑이 계속 가라앉아요(0%면 패배)"
+    "label": "바다 — 탑이 계속 가라앉는다(0%면 패배)"
    }
   ]
  },
@@ -370,7 +370,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 28.21,
     "w": 5.04,
     "h": 6.23,
-    "label": "내 탑 낱말 — 방전봇이 이걸 쳐서 뺏어 가요"
+    "label": "내 탑 낱말 — 방전봇이 이걸 쳐서 뺏어 간다"
    }
   ]
  },
@@ -417,7 +417,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 31.25,
     "w": 7.04,
     "h": 6.23,
-    "label": "방전봇 도발 — 성격마다 대사·전략이 달라요"
+    "label": "방전봇 도발 — 성격마다 대사·전략이 다르다"
    },
    {
     "x": 76.42,
@@ -586,7 +586,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 22,
     "w": 5.73,
     "h": 10.89,
-    "label": "해킹 공격 — 길을 따라 와요"
+    "label": "해킹 공격 — 길을 따라 온다"
    },
    {
     "x": 42.3,
@@ -654,7 +654,7 @@ export const GUIDE_SHOTS = Object.freeze({
     "y": 14.5,
     "w": 6.13,
     "h": 11.67,
-    "label": "드론 — 길을 무시하고 날아와요"
+    "label": "드론 — 길을 무시하고 날아온다"
    },
    {
     "x": 32.85,

@@ -64,7 +64,7 @@ const MODE_CONFIG = Object.freeze({
   },
   rhythm: {
     label: '코딩 리듬', arcade: true, title: 'beat-compiler.wav', resultTitle: 'STAGE CLEAR',
-    hint: '떨어지는 글자가 판정선에 닿을 때 그 글자를 치세요', Renderer: RhythmRenderer,
+    hint: '떨어지는 글자가 판정선에 닿을 때 친다', Renderer: RhythmRenderer,
     // 오디오 시계로 박자를 맞춘다(소리를 꺼 두면 성능 시계)
     createEngine: options => new RhythmEngine({ ...options, getAudioContext: () => sound.context })
   }
@@ -80,7 +80,7 @@ const coach = createCoach(ui.elements.arcadeStage, {
   setHold: on => run.engine?.setCoachHold?.(on),
   refocus: () => ui.elements.hiddenInput.focus({ preventScroll: true }),
   onFinish: (mode, skipped) => {
-    ui.log('sys', skipped ? '따라 하기를 껐어요. 시작 화면의 🎯 버튼으로 다시 켤 수 있어요.' : '따라 하기 끝! 이제 혼자 해 보세요.');
+    ui.log('sys', skipped ? '따라 하기를 껐다. 시작 화면 🎯 버튼으로 다시 켠다.' : '따라 하기 끝.');
     updateCoachReplay();
   }
 });
@@ -194,8 +194,8 @@ function isRankedRun(mode = boardMode()) {
   return true;
 }
 const UNRANKED_NOTE = mode => (mode === 'rhythm'
-  ? '랭킹은 EXPERT 난이도만 등록돼요. 포인트·개인 기록은 그대로 쌓여요.'
-  : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? 'Lv.4'}(Lv.4)만 등록돼요. 포인트·개인 기록은 그대로 쌓여요.`);
+  ? '랭킹은 EXPERT만 등록된다. 포인트·개인 기록은 쌓인다.'
+  : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? 'Lv.4'}(Lv.4)만 등록된다. 포인트·개인 기록은 쌓인다.`);
 // 랭킹은 언어마다 따로다: 제목에 언어도 붙인다
 const boardLabel = (mode = boardMode(), level = boardLevel(mode), language = settings.languageKey) => {
   const parts = [BOARD_LABELS[mode] ?? mode, LANGUAGES[language]?.label ?? language];
@@ -323,7 +323,7 @@ function handleArcadeEvent(type, payload) {
       pulseClass(ui.elements.arcadeStage, 'shake', 200);
       ui.log('err', payload.target
         ? `SyntaxError: unexpected '${visible(payload.typed)}' in '${payload.target.token.text}' — expected '${visible(payload.expected)}'`
-        : `TargetNotFound: '${visible(payload.typed)}'로 시작하는 낱말이 없습니다`);
+        : `TargetNotFound: '${visible(payload.typed)}'로 시작하는 낱말이 없다`);
       break;
     case 'throw':
       sound.play('key', { character: run.lastCharacter });
@@ -359,13 +359,13 @@ function handleArcadeEvent(type, payload) {
       sound.play('warning', { remainingSeconds: 1 });
       startMusic();
       bgm.setIntensity(2);
-      ui.log('warn', `🤖 ${payload.kills}대 처치! 마지막 웨이브 — 보스가 다가와요`);
+      ui.log('warn', `🤖 ${payload.kills}대 처치! 보스가 온다`);
       break;
     case 'boss-appear':
       sound.play('explode');
       run.engine?.hitStop?.(0.15);
       pulseClass(ui.elements.arcadeStage, 'shake', 400);
-      ui.log('err', '👑 보스 서버봇 등장! 책상에 닿으면 바로 끝나요');
+      ui.log('err', '👑 보스 등장! 책상에 닿으면 바로 진다');
       break;
     case 'boss-charge': {
       sound.play('powerUp');
@@ -375,7 +375,7 @@ function handleArcadeEvent(type, payload) {
     }
     case 'boss-mask':
       sound.play('zap');
-      ui.log('err', `🕶 해커봇이 화면을 가렸어요 (${payload.seconds}초) — 첫 글자는 보여요`);
+      ui.log('err', `🕶 해커봇이 화면을 가렸다 (${payload.seconds}초). 첫 글자는 보인다`);
       break;
     case 'boss-decoy':
       sound.play('spawnRobot', { type: 'basic' });
@@ -404,7 +404,7 @@ function handleArcadeEvent(type, payload) {
       ui.log('ok', `🛡 패드 막음 (+${payload.bonus})`);
       break;
     case 'pad-hit':
-      ui.log('err', '📱 패드에 맞았어요');
+      ui.log('err', '📱 패드에 맞았다');
       break;
     case 'heal':
       sound.play('powerUp');
@@ -412,17 +412,17 @@ function handleArcadeEvent(type, payload) {
       break;
     case 'boss-reached':
       sound.play('warning', { remainingSeconds: 1 });
-      ui.log('err', '👑 보스가 눈앞까지 왔어요 — 맞혀서 밀어내세요');
+      ui.log('err', '👑 보스가 눈앞이다. 맞혀서 밀어낸다');
       break;
     case 'boss-windup':
       sound.play('powerUp');
       break;
     case 'boss-pushed':
-      ui.log('ok', '🛡 보스를 밀어내 펀치를 막았어요');
+      ui.log('ok', '🛡 보스를 밀어내 펀치를 막았다');
       break;
     case 'shield-block':
       sound.play('glassCrack');
-      ui.log('ok', `🛡 보호막이 막았어요 (남은 보호막 ${payload.shields})`);
+      ui.log('ok', `🛡 보호막이 막았다 (남은 보호막 ${payload.shields})`);
       break;
     case 'boss-punch':
       sound.play('explode');
@@ -447,7 +447,7 @@ function handleArcadeEvent(type, payload) {
       break;
     case 'rival-take':
       sound.play('error');
-      ui.log('warn', `${rivalName()}이(가) ${batteryItemName(payload.item)}을(를) 가져갔습니다`);
+      ui.log('warn', `${rivalName()}이(가) ${batteryItemName(payload.item)}을(를) 가져갔다`);
       break;
     case 'rival-attack':
       sound.play('lifeLost');
@@ -455,11 +455,11 @@ function handleArcadeEvent(type, payload) {
       ui.log('err', `${rivalName()} 공격 — 내 탑 −0.5칸`);
       break;
     case 'target-lost':
-      if (payload.reason === 'stolen') ui.log('warn', `치던 낱말을 ${rivalName()}이(가) 먼저 쳤습니다!`);
+      if (payload.reason === 'stolen') ui.log('warn', `치던 낱말을 ${rivalName()}이(가) 먼저 쳤다!`);
       break;
     case 'claim-rejected':
       sound.play('error');
-      ui.log('warn', `'${payload.text}' — ${rivalName()}이(가) 한발 먼저 쳤습니다`);
+      ui.log('warn', `'${payload.text}' — ${rivalName()}이(가) 한발 먼저 쳤다`);
       break;
     case 'round-end':
       sound.play(payload.mine ? 'newRecord' : 'sink');
@@ -478,8 +478,8 @@ function handleArcadeEvent(type, payload) {
       run.engine?.hitStop?.(0.12);
       if (!battery) sound.play('glassCrack');
       pulseClass(ui.elements.arcadeStage, 'shake', 300);
-      ui.log('err', battery ? (payload.cause.how === 'sunk' ? '배터리 0% — 방전의 바다에 빠졌습니다' : '방전봇이 먼저 100% 충전했습니다')
-        : `로봇이 빨간 선 돌파 — 건전지 ${payload.lives}칸 · 휴대폰에 금이 갔습니다`);
+      ui.log('err', battery ? (payload.cause.how === 'sunk' ? '배터리 0% — 방전의 바다에 빠졌다' : '방전봇이 먼저 100% 충전했다')
+        : `로봇이 빨간 선 돌파 — 건전지 ${payload.lives}칸 · 휴대폰에 금이 갔다`);
       run.lastTier = 0;
       break;
     case 'judge':
@@ -494,7 +494,7 @@ function handleArcadeEvent(type, payload) {
       break;
     case 'miss':
       sound.play('rhythmMiss');
-      ui.log('err', `MISS '${visible(payload.note.character)}' in '${payload.note.word.token.text}' — 판정선을 지나갔습니다`);
+      ui.log('err', `MISS '${visible(payload.note.character)}' in '${payload.note.word.token.text}' — 판정선을 지나갔다`);
       run.lastTier = 0;
       break;
     case 'word':
@@ -558,15 +558,15 @@ async function handleSave(event, { auto = false } = {}) {
   if (!account.state().canRank) {
     if (auto) {
       ui.setSaveButton({ label: '구글 로그인하고 등록', disabled: false });
-      ui.setSaveStatus('로그인하면 이번 기록을 바로 랭킹에 올려요. 신기록이면 예전 기록을 바꿔요.', 'warn');
+      ui.setSaveStatus('로그인하면 이번 기록이 랭킹에 오른다. 신기록이면 예전 기록을 바꾼다.', 'warn');
       return;
     }
-    const signedIn = await account.ensureRanked('이번 기록을 랭킹에 올리려면 구글 로그인이 필요해요.');
+    const signedIn = await account.ensureRanked('랭킹에 올리려면 구글 로그인이 필요하다.');
     // 로그인 직후 계정 변경 알림(onChange)이 이미 등록을 시작했으면 두 번 보내지 않는다
     if (generation !== run.generation || run.submitted || run.submitting) return;
     if (!signedIn) {
       ui.setSaveButton({ label: '구글 로그인하고 등록', disabled: false });
-      ui.setSaveStatus('로그인하지 않아 등록하지 않았어요.', 'warn');
+      ui.setSaveStatus('로그인하지 않아 등록하지 않았다.', 'warn');
       return;
     }
   }
@@ -589,12 +589,12 @@ async function handleSave(event, { auto = false } = {}) {
     ui.setSaveButton({ label: result.improved ? '신기록 저장됨' : '등록 완료', disabled: true });
     const rankText = result.myRank ? ` · 전체 ${result.myRank}위` : '';
     if (result.improved && result.previousBest) {
-      ui.setSaveStatus(`🏆 신기록! ${result.previousBest.score.toLocaleString()} → ${result.current.score.toLocaleString()}점으로 바꿨어요${rankText}`, 'ok');
+      ui.setSaveStatus(`🏆 신기록! ${result.previousBest.score.toLocaleString()} → ${result.current.score.toLocaleString()}점으로 바꿨다${rankText}`, 'ok');
       sound.play('newRecord');
     } else if (result.improved) {
-      ui.setSaveStatus(`첫 기록을 랭킹에 올렸어요${rankText}`, 'ok');
+      ui.setSaveStatus(`첫 기록을 랭킹에 올렸다${rankText}`, 'ok');
     } else {
-      ui.setSaveStatus(`최고 기록 ${Number(result.mine?.score ?? result.previousBest?.score ?? 0).toLocaleString()}점이 그대로예요 (이번 ${result.current.score.toLocaleString()}점)${rankText}`, 'warn');
+      ui.setSaveStatus(`최고 기록 ${Number(result.mine?.score ?? result.previousBest?.score ?? 0).toLocaleString()}점이 그대로다 (이번 ${result.current.score.toLocaleString()}점)${rankText}`, 'warn');
     }
     ui.log('ok', `ranking ${result.improved ? 'new best' : 'kept best'}: ${nickname} · #${result.myRank ?? '-'}`);
   } catch (error) {
@@ -602,7 +602,7 @@ async function handleSave(event, { auto = false } = {}) {
     // 로그인이 만료됐거나 닉네임이 없으면 계정 상태를 맞추고 다시 누를 수 있게 둔다
     if (error.code === 'login_required') account.markLoggedOut();
     const retryable = ['login_required', 'nickname_required'].includes(error.code) || !error.isFinal;
-    ui.setSaveStatus(error.code === 'login_required' ? '로그인이 만료됐어요. 다시 로그인하면 이번 기록을 등록해요.' : `[${error.status || 'NET'}] ${error.message}`, 'err');
+    ui.setSaveStatus(error.code === 'login_required' ? '로그인이 만료됐다. 다시 로그인하면 이번 기록을 등록한다.' : `[${error.status || 'NET'}] ${error.message}`, 'err');
     ui.setSaveButton({ label: error.code === 'login_required' ? '구글 로그인하고 등록' : retryable ? '다시 시도' : '등록 불가', disabled: !retryable });
     ui.log('err', `SubmitError ${error.status || ''} ${error.code || ''}: ${error.message}`);
   } finally {
@@ -620,7 +620,7 @@ function saveLocally(summary, name, mode, level = null) {
   run.highlightId = entry.id;
   ui.renderBoard(localBoard.save(entry, mode, level), { week: getWeekLabel(), isLive: false, highlightId: entry.id, modeLabel: boardLabel(mode, level) });
   ui.setSaveButton({ label: '로컬 저장됨', disabled: true });
-  ui.setSaveStatus('서버에 연결하지 못해 이 브라우저에만 저장했습니다.', 'warn');
+  ui.setSaveStatus('서버에 연결하지 못해 이 브라우저에만 저장했다.', 'warn');
 }
 
 async function refreshBoard() {
@@ -671,7 +671,7 @@ const PVP_RESULT_TITLES = Object.freeze({ win: 'YOU WIN 🏆', lose: 'YOU LOSE',
 function pvpSubtitle(summary) {
   const wins = summary.pvp?.wins ?? { mine: 0, theirs: 0 };
   const opponent = summary.pvp?.opponentName ?? pvp.opponentName;
-  if (summary.outcome === 'disconnect') return `vs ${opponent} · ${wins.mine}:${wins.theirs}에서 상대와 연결이 끊겼습니다`;
+  if (summary.outcome === 'disconnect') return `vs ${opponent} · ${wins.mine}:${wins.theirs}에서 상대와 연결이 끊겼다`;
   return `vs ${opponent} · 라운드 ${wins.mine}:${wins.theirs} · 공격 ${summary.drains} · 아이템 ${summary.itemsCollected} · 뺏김 ${summary.stolen}`;
 }
 
@@ -687,7 +687,7 @@ function resultHeading(summary) {
   if (summary.mode === 'rhythm') {
     const lamp = summary.clearLamp && summary.clearLamp !== 'FAILED' ? ` · ${LAMP_LABELS[summary.clearLamp]}` : '';
     const title = summary.autoPlay ? 'AUTO PLAY' : summary.outcome === 'cleared' ? `STAGE CLEAR · ${summary.rank}${lamp}` : 'STAGE FAILED';
-    return { title, subtitle: arcadeSubtitle(summary), ...(summary.autoPlay ? { saveable: false, unsavedNote: '자동 연주는 랭킹·최고 기록에 남지 않아요.' } : {}) };
+    return { title, subtitle: arcadeSubtitle(summary), ...(summary.autoPlay ? { saveable: false, unsavedNote: '자동 연주는 랭킹·최고 기록에 남지 않는다.' } : {}) };
   }
   if (isArcade()) return { title: arcadeWon(summary) ? ARCADE_WIN_TITLES[summary.mode] : modeConfig().resultTitle, subtitle: arcadeSubtitle(summary) };
   return {};
@@ -799,8 +799,8 @@ function handleFinish(summary) {
       pointsLine.hidden = false;
       pointsLine.innerHTML = earned
         ? `🎁 뽑기 포인트 <b>+${earned}P</b> · 보유 ${collection.points()}P<br><small>${describeReward(reward)}</small>`
-        : autoPlay ? `🎁 자동 연주는 포인트가 없어요 · 보유 ${collection.points()}P`
-          : `🎁 이번 판은 포인트가 없어요(맞게 친 글자 ${EARNING.minimumCharacters}개 이상부터) · 보유 ${collection.points()}P`;
+        : autoPlay ? `🎁 자동 연주는 포인트가 없다 · 보유 ${collection.points()}P`
+          : `🎁 이번 판은 포인트가 없다(맞게 친 글자 ${EARNING.minimumCharacters}개 이상부터) · 보유 ${collection.points()}P`;
     }
   } catch (error) {
     console.error(error);
@@ -826,7 +826,7 @@ function showLastResult() {
     ui.showResult(run.lastResult.summary, run.lastResult.options);
   } catch (error) {
     console.error(error);
-    ui.log('warn', '결과 화면을 그리다 문제가 생겼어요 — 기본 결과만 보여 줍니다');
+    ui.log('warn', '결과 화면을 그리다 문제가 생겼다 — 기본 결과만 보여 준다');
   } finally {
     ui.elements.resultModal.hidden = false;
   }
@@ -1035,7 +1035,7 @@ function handleDefenseEvent(type, payload) {
       sound.play('explode');
       sound.play('tierUp', { tier: 4 });
       pulseClass(ui.elements.arcadeStage, 'shake', 500);
-      ui.log('err', `💢 PHASE 2 — ${payload.label}: 빨라지고 졸개를 부르며 타워를 잠가요`);
+      ui.log('err', `💢 PHASE 2 — ${payload.label}: 빨라지고 졸개를 부르고 타워를 잠근다`);
       return true;
     case 'boss-summon':
       sound.play('spawnRobot', { type: 'basic' });
@@ -1048,12 +1048,12 @@ function handleDefenseEvent(type, payload) {
         sound.play('cardReveal', { delay: index * 0.14 + 0.34, rarity: Math.max(0, rarity) });
         if (rarity === 3) sound.play('cardLegend', { delay: index * 0.14 + 0.34 });
       });
-      ui.log('info', `🃏 WAVE ${payload.wave} 돌파 — 강화 카드 ${payload.hand.length}장 중 1장을 고르세요`);
+      ui.log('info', `🃏 WAVE ${payload.wave} 돌파 — 강화 카드 ${payload.hand.length}장 중 1장을 고른다`);
       return true;
     }
     case 'tower-pick':
       sound.play('cardReveal', { rarity: 2 });
-      ui.log('info', `🛠 집중 핫픽스 — 강화할 타워 ${payload.remaining}개를 누르거나 번호 키로 고르세요(각각 +${payload.levels})`);
+      ui.log('info', `🛠 집중 핫픽스 — 강화할 타워 ${payload.remaining}개를 누르거나 번호 키로 고른다(각각 +${payload.levels})`);
       return true;
     case 'tower-pick-denied':
       sound.play('error');
@@ -1077,7 +1077,7 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'shutter-block':
       sound.play('lock');
-      ui.log('info', '🚪 방화 셔터가 공격을 막았어요');
+      ui.log('info', '🚪 방화 셔터가 공격을 막았다');
       return true;
     case 'counter-hack':
       sound.play('zap');
@@ -1092,11 +1092,11 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'tower-locked':
       sound.play('error');
-      ui.log('warn', `🔒 ${TOWER_TYPES[payload.tower.type].label}가 ${payload.seconds ?? 3}초 잠겼어요`);
+      ui.log('warn', `🔒 ${TOWER_TYPES[payload.tower.type].label}가 ${payload.seconds ?? 3}초 잠겼다`);
       return true;
     case 'air-warning':
       sound.play('warning', { remainingSeconds: 1 });
-      ui.log('warn', '✈ 드론 출현 — 길을 무시하고 날아와요. 요격포(5)·EMP포(4)·컴퓨터가 맞힐 수 있어요');
+      ui.log('warn', '✈ 드론 출현. 요격포(5)·EMP포(4)·컴퓨터만 맞힌다');
       return true;
     case 'bug-blocked':
       return true;
@@ -1129,7 +1129,7 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'guardian-spawn':
       sound.play('powerUp');
-      ui.log('ok', payload.respawn ? '🤖 가디언 봇 재출동!' : '🤖 가디언 봇 출동! 컴퓨터 둘레의 적과 싸워요');
+      ui.log('ok', payload.respawn ? '🤖 가디언 봇 재출동!' : '🤖 가디언 봇 출동!');
       return true;
     case 'guardian-hit':
       sound.play('robotHit', { type: 'basic', weapon: 'laptop', remainingHp: payload.bug.hp });
@@ -1145,7 +1145,7 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'guardian-down':
       sound.play('explode');
-      ui.log('warn', `🤖 가디언 봇이 쓰러졌어요 — 8초 뒤 재출동`);
+      ui.log('warn', `🤖 가디언 봇이 쓰러졌다 — 8초 뒤 재출동`);
       return true;
     case 'guard-shot':
       sound.play('throwPhone');
@@ -1170,7 +1170,7 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'place-denied':
       sound.play('error');
-      ui.log('warn', { path: '근처에 빈자리가 없어요', computer: '근처에 빈자리가 없어요', blocked: '근처에 빈자리가 없어요', outside: '들판 밖이에요', 'max-level': '이미 최고 레벨이에요', 'max-towers': `타워는 ${DEFENSE_RULES.maxTowers}개까지예요`, coins: `코인이 모자라요 (${payload.price}🪙)` }[payload.reason] ?? '여기에는 세울 수 없어요');
+      ui.log('warn', { path: '근처에 빈자리가 없다', computer: '근처에 빈자리가 없다', blocked: '근처에 빈자리가 없다', outside: '들판 밖이다', 'max-level': '이미 최고 레벨이다', 'max-towers': `타워는 ${DEFENSE_RULES.maxTowers}개까지다`, coins: `코인이 모자란다 (${payload.price}🪙)` }[payload.reason] ?? '여기에는 세울 수 없다');
       return true;
     case 'build-cancel':
       ui.log('info', '설치 취소');
@@ -1188,12 +1188,12 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'shop-denied':
       sound.play('error');
-      ui.log('warn', { coins: `코인이 모자라요 (${payload.price}🪙 필요, ${payload.coins}🪙 보유)`, 'no-slot': '설치·업그레이드할 자리가 없어요', full: '체력이 이미 가득해요' }[payload.reason] ?? '살 수 없어요');
+      ui.log('warn', { coins: `코인이 모자란다 (${payload.price}🪙 필요, ${payload.coins}🪙 보유)`, 'no-slot': '설치·업그레이드할 자리가 없다', full: '체력이 이미 가득하다' }[payload.reason] ?? '살 수 없다');
       return true;
     case 'wave-intro':
       sound.play('warning', { remainingSeconds: 1 });
       bgm.setTempoBpm(payload.bpm);
-      ui.log('warn', `🌊 WAVE ${payload.wave} — BPM ${payload.bpm}${payload.tierUp ? ` · ⚠ 적 업그레이드 v${payload.tier}(더 단단하고 빨라요)` : ''}`);
+      ui.log('warn', `🌊 WAVE ${payload.wave} — BPM ${payload.bpm}${payload.tierUp ? ` · ⚠ 적 업그레이드 v${payload.tier}(더 단단하고 빠르다)` : ''}`);
       return true;
     case 'wave-start':
       bgm.setTempoBpm(payload.bpm);
@@ -1213,7 +1213,7 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'danger':
       sound.play('warning', { remainingSeconds: 1 });
-      ui.log('err', '⚠ 방화벽 체력 30% 아래 — 수리(patch)하세요');
+      ui.log('err', '⚠ 컴퓨터 체력 30% 아래. 수리(patch)한다');
       return true;
     case 'damage':
       sound.play('lifeLost');
@@ -1227,7 +1227,7 @@ function handleDefenseEvent(type, payload) {
       sound.play('newRecord');
       run.engine?.hitStop?.(0.22);
       pulseClass(ui.elements.arcadeStage, 'tier-flash', 900);
-      ui.log('ok', '🛡 모든 웨이브를 막았어요 — 시스템 안전!');
+      ui.log('ok', '🛡 모든 웨이브를 막았다 — 시스템 안전!');
       return true;
     default:
       return false;
@@ -1288,22 +1288,22 @@ function handleBatteryModeEvent(type, payload) {
       return true;
     case 'big-wave':
       sound.play('splash');
-      ui.log('warn', '🌊 큰 파도! 두 탑이 가라앉아요');
+      ui.log('warn', '🌊 큰 파도! 두 탑이 가라앉는다');
       return true;
     case 'reflect':
       sound.play('glassCrack');
-      ui.log(payload.attacker === 'me' ? 'err' : 'ok', payload.attacker === 'me' ? '🪞 방전봇의 반사 방패에 막혀 되레 뺏겼어요' : '🪞 반사 방패! 뺏으려던 걸 되돌려 받았어요');
+      ui.log(payload.attacker === 'me' ? 'err' : 'ok', payload.attacker === 'me' ? '🪞 반사 방패에 막혀 되레 뺏겼다' : '🪞 반사 방패! 뺏으려던 걸 되돌려 받았다');
       return true;
     case 'trap-sprung':
       sound.play(payload.victim === 'me' ? 'lifeLost' : 'powerUp');
-      ui.log(payload.victim === 'me' ? 'err' : 'ok', payload.victim === 'me' ? `🪤 함정 셀이었어요! −${Math.round((payload.item.trapLoss ?? 1) * 10) / 10}칸` : `🪤 ${rivalName()}이(가) 함정에 걸렸어요`);
+      ui.log(payload.victim === 'me' ? 'err' : 'ok', payload.victim === 'me' ? `🪤 함정 셀이었다! −${Math.round((payload.item.trapLoss ?? 1) * 10) / 10}칸` : `🪤 ${rivalName()}이(가) 함정에 걸렸다`);
       return true;
     case 'magnet-take':
       sound.play(payload.owner === 'me' ? 'itemSpawn' : 'error');
       return true;
     case 'immune-block':
       sound.play('glassCrack');
-      ui.log(payload.attacker === 'me' ? 'warn' : 'ok', payload.attacker === 'me' ? `💊 ${rivalName()}이(가) 면역 중이라 못 뺏었어요` : '💊 면역! 뺏기를 막았어요');
+      ui.log(payload.attacker === 'me' ? 'warn' : 'ok', payload.attacker === 'me' ? `💊 ${rivalName()}이(가) 면역 중이라 못 뺏었다` : '💊 면역! 뺏기를 막았다');
       return true;
     default:
       return false;
@@ -1663,10 +1663,10 @@ function resetInputBuffer() {
 }
 
 function warnIme() {
-  showInputNotice('⚠ 영문 키보드로 바꿔 주세요');
+  showInputNotice('⚠ 영문 키보드로 바꾼다');
   if (Date.now() - run.lastImeWarning < IME_WARNING_INTERVAL_MS) return;
   run.lastImeWarning = Date.now();
-  ui.log('warn', '영문 자판에 없는 글자는 무시됩니다 — 키보드를 영문으로 바꿔 주세요');
+  ui.log('warn', '영문 자판에 없는 글자는 무시된다. 키보드를 영문으로 바꾼다');
 }
 
 // PvP는 카운트다운이 끝나야 입력을 받는다(로비·대기 중 입력이 엔진에 들어가지 않게)
@@ -1868,8 +1868,8 @@ function renderInputBar() {
   const shownCandidates = target ? 0 : renderDockCandidates(engine);
   const notice = run.inputNotice && run.inputNotice.until > Date.now() ? run.inputNotice.message : '';
   const idleHint = engine.status === 'finished' ? 'game over'
-    : shownCandidates ? '노란 첫 글자를 치면 그 낱말을 잡아요'
-      : engine.status === 'ready' ? '아무 글자 키나 누르면 시작해요' : '낱말이 나오면 첫 글자를 치세요';
+    : shownCandidates ? '노란 첫 글자로 낱말을 잡는다'
+      : engine.status === 'ready' ? '아무 글자 키로 시작한다' : '낱말이 나오면 첫 글자를 친다';
   setText(ui.elements.inputTarget, notice || (target ? '' : idleHint));
   ui.elements.inputTarget.classList.toggle('notice', Boolean(notice));
   updateArcadeKeyboardHint();
@@ -2035,7 +2035,7 @@ function bindGuide() {
     event.stopPropagation();
     const running = run.engine?.status === 'running';
     if (running && isPvp()) return;
-    if (running && !window.confirm('게임 방법을 볼까요? 지금 판은 처음부터 다시 시작돼요.')) {
+    if (running && !window.confirm('게임 방법을 볼까? 지금 판은 처음부터 다시 시작된다.')) {
       ui.elements.hiddenInput.focus({ preventScroll: true });
       return;
     }
@@ -2072,7 +2072,7 @@ function bindCloseGame() {
     event.preventDefault();
     event.stopPropagation();
     const running = run.engine?.status === 'running';
-    if (running && !isPvp() && !window.confirm('게임을 닫을까요? 지금 판은 끝나요.')) {
+    if (running && !isPvp() && !window.confirm('게임을 닫을까? 지금 판은 끝난다.')) {
       ui.elements.hiddenInput.focus({ preventScroll: true });
       return;
     }
@@ -2136,7 +2136,7 @@ function setPvpControlsLocked(locked) {
 // 연결 중에 다른 화면으로 가려 하면 확인. 나가면 상대에게도 알린다
 function confirmLeavePvp() {
   if (!pvpConnected()) return true;
-  if (!window.confirm(`${pvp.opponentName}와(과)의 대결에서 나갈까요?`)) return false;
+  if (!window.confirm(`${pvp.opponentName}와(과)의 대결에서 나갈까?`)) return false;
   leavePvp();
   return true;
 }
@@ -2169,7 +2169,7 @@ async function createPvpRoom(name) {
         lobby.setCode(code, expiresAt);
         lobby.setStatus('상대를 기다리는 중');
         lobby.show('hosting');
-        ui.log('sys', `PvP 방 ${code} — 친구에게 코드나 링크를 보내 주세요`);
+        ui.log('sys', `PvP 방 ${code}. 친구에게 코드나 링크를 보낸다`);
       },
       onStatus: text => lobby.setStatus(text.replace(/…$/, ''))
     });
@@ -2203,7 +2203,7 @@ function handlePvpSetupError(error, abort) {
   if (error?.name === 'AbortError' || abort.signal.aborted) return;
   pvp.phase = 'error';
   ui.log('err', `PvP: ${error?.message ?? error}`);
-  lobby.showError(error?.message ?? '연결에 실패했습니다');
+  lobby.showError(error?.message ?? '연결에 실패했다');
 }
 
 function cancelPvpSetup() {
@@ -2305,7 +2305,7 @@ function handlePvpMessage(message) {
   switch (message.t) {
     case 'hello':
       if (message.v !== PVP_PROTOCOL_VERSION) {
-        lobby.showError('상대와 게임 버전이 달라요. 두 기기 모두 새로고침한 뒤 다시 해 주세요');
+        lobby.showError('상대와 게임 버전이 다르다. 두 기기 모두 새로고침한다');
         leavePvp();
         return;
       }
@@ -2330,7 +2330,7 @@ function handlePvpMessage(message) {
     case 'rematch':
       if (pvp.role === 'host') {
         pvp.rematchRequested = true;
-        ui.log('info', `${pvp.opponentName}이(가) 한 판 더 원해요 — '한 판 더'를 누르면 시작`);
+        ui.log('info', `${pvp.opponentName}이(가) 한 판 더 원한다 — '한 판 더'를 누르면 시작`);
         if (pvp.phase === 'ended' && lobby.visible) showPvpAfterMatch();
       }
       break;
@@ -2347,7 +2347,7 @@ function handlePvpClose(reason) {
   connection.close();
   clearInterval(pvp.countdownTimer);
   setPvpControlsLocked(false);
-  ui.log('warn', `PvP 연결 종료 — ${reason === 'remote-left' ? '상대가 나갔습니다' : '연결이 끊겼습니다'}`);
+  ui.log('warn', `PvP 연결 종료 — ${reason === 'remote-left' ? '상대가 나갔다' : '연결이 끊겼다'}`);
   if (!isPvp()) return;
   const engine = run.engine;
   if ((pvp.phase === 'playing' || pvp.phase === 'countdown') && engine.status !== 'finished') {
@@ -2362,7 +2362,7 @@ function handlePvpClose(reason) {
     return;
   }
   pvp.phase = 'error';
-  lobby.showError(reason === 'remote-left' ? '상대가 방에서 나갔습니다' : '상대와 연결이 끊겼습니다');
+  lobby.showError(reason === 'remote-left' ? '상대가 방에서 나갔다' : '상대와 연결이 끊겼다');
 }
 
 // 경기 뒤 로비: 연결돼 있으면 한 판 더(방장)/요청(손님), 끊겼으면 메뉴로
@@ -2374,7 +2374,7 @@ function showPvpAfterMatch() {
   const outcome = PVP_RESULT_TITLES[pvp.lastOutcome] ?? '경기 끝';
   if (pvp.role === 'host') {
     lobby.showRematch({
-      text: `${outcome} · vs ${pvp.opponentName}${pvp.rematchRequested ? ' — 상대가 한 판 더 원해요!' : ''}`,
+      text: `${outcome} · vs ${pvp.opponentName}${pvp.rematchRequested ? ' · 상대가 한 판 더 원한다!' : ''}`,
       buttonLabel: '한 판 더'
     });
   } else {
@@ -2399,7 +2399,7 @@ function requestPvpRematch() {
   }
   pvp.rematchRequested = true;
   pvp.connection.send({ t: 'rematch' });
-  ui.log('info', '방장에게 한 판 더 요청했습니다');
+  ui.log('info', '방장에게 한 판 더 요청했다');
   showPvpAfterMatch();
 }
 
@@ -2676,7 +2676,7 @@ bindSettings();
 bindEvents();
 bindSongSelect();
 applyMode();
-ui.log('sys', 'TYPE//CODE ready. 오타는 에러 로그로 남고, Backspace로 지울 수 있습니다.');
+ui.log('sys', 'TYPE//CODE ready. 오타는 에러 로그로 남고, Backspace로 지울 수 있다.');
 resetGame();
 refreshBoard();
 account.init();

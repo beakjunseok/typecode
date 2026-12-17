@@ -195,7 +195,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaButton.classList.toggle('has-draw', available);
     const affordable = state.points >= COSTS.single;
     elements.gachaButton.classList.toggle('has-draw', available || affordable);
-    elements.gachaButton.title = `${available ? '오늘의 무료 뽑기를 할 수 있어요!' : `키보드 뽑기 — 무료 뽑기까지 ${untilMidnight()}`} · 포인트 ${state.points}P`;
+    elements.gachaButton.title = `${available ? '오늘의 무료 뽑기가 있다!' : `키보드 뽑기 — 무료 뽑기까지 ${untilMidnight()}`} · 포인트 ${state.points}P`;
     elements.collectionButton.title = `키보드 도감 (${state.owned.length - 1}/${COLLECTIBLE_SKINS.length})`;
   }
 
@@ -217,8 +217,8 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaSingle.innerHTML = `1회 <small>${COSTS.single}P</small>`;
     elements.gachaMulti.disabled = state.points < COSTS.multi || Boolean(drawing);
     elements.gachaMulti.innerHTML = `10회 <small>${COSTS.multi}P · 희귀 이상 1개 보장</small>`;
-    elements.gachaPoints.innerHTML = `보유 포인트 <b>${state.points}P</b> · 게임을 하면 쌓여요`;
-    elements.gachaSub.textContent = available ? '하루 한 번 무료, 그 밖에는 게임 포인트로 뽑을 수 있어요' : '오늘의 무료 뽑기는 끝났어요. 게임 포인트로 더 뽑을 수 있어요';
+    elements.gachaPoints.innerHTML = `보유 포인트 <b>${state.points}P</b> · 게임을 하면 쌓인다`;
+    elements.gachaSub.textContent = available ? '하루 한 번 무료, 그 밖에는 포인트로 뽑는다' : '오늘의 무료 뽑기는 끝났다. 포인트로 더 뽑는다';
     const left = (limit, count) => Math.max(1, limit - count);
     elements.gachaPity.innerHTML = [
       `<span style="--rarity:${RARITIES.rare.color}">희귀 이상 확정까지 <b>${left(PITY.rare, state.pity.rare)}</b>회</span>`,
@@ -347,7 +347,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaStage.style.setProperty('--rarity', RARITIES[results.reduce((top, entry) => RARITY_ORDER.indexOf(entry.rarity) > RARITY_ORDER.indexOf(top) ? entry.rarity : top, 'common')].color);
     const fresh = results.filter(entry => !entry.duplicate).length;
     const refund = results.reduce((sum, entry) => sum + entry.refund, 0);
-    elements.gachaMultiGrid.insertAdjacentHTML('beforeend', `<p class="multi-summary">새 키보드 <b>${fresh}</b>개 · 키캡 조각 <b>+${refund}</b> · 카드를 누르면 크게 보여요</p>`);
+    elements.gachaMultiGrid.insertAdjacentHTML('beforeend', `<p class="multi-summary">새 키보드 <b>${fresh}</b>개 · 키캡 조각 <b>+${refund}</b> · 카드를 누르면 크게 보인다</p>`);
     if (!instant) {
       results.forEach((entry, index) => {
         const rank = RARITY_ORDER.indexOf(entry.rarity);
@@ -432,7 +432,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
       if (filter === 'missing') return !state.owned.includes(skin.id);
       return filter === 'all' || skin.rarity === filter;
     });
-    elements.collectionGrid.innerHTML = list.length ? list.map(tile).join('') : '<p class="empty">해당하는 키보드가 없어요</p>';
+    elements.collectionGrid.innerHTML = list.length ? list.map(tile).join('') : '<p class="empty">해당하는 키보드가 없다</p>';
   }
 
   function renderDetail() {
@@ -472,7 +472,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
 
   function renderCollection() {
     const owned = state.owned.length - 1;
-    elements.collectionSub.textContent = `수집 ${owned}/${COLLECTIBLE_SKINS.length} · 키캡 조각 ${state.fragments}개 · 가진 스킨의 LED 모드를 내 키보드에 섞어 쓸 수 있어요`;
+    elements.collectionSub.textContent = `수집 ${owned}/${COLLECTIBLE_SKINS.length} · 키캡 조각 ${state.fragments}개 · 가진 스킨의 LED 모드를 섞어 쓴다`;
     renderFilters();
     renderGrid();
     renderDetail();

@@ -31,7 +31,7 @@ async function roomRequest(url, options) {
     response = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json' } });
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
-    throw new PvpError('network', '서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요');
+    throw new PvpError('network', '서버에 연결하지 못했다. 인터넷 연결을 확인한다');
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new PvpError(body.error ?? `http_${response.status}`, body.message ?? `서버 오류(${response.status})`);
@@ -90,12 +90,12 @@ function waitForOpen(channel) {
   if (channel.readyState === 'open') return Promise.resolve(channel);
   return new Promise((resolve, reject) => {
     channel.addEventListener('open', () => resolve(channel), { once: true });
-    channel.addEventListener('close', () => reject(new PvpError('closed', '연결이 닫혔습니다')), { once: true });
+    channel.addEventListener('close', () => reject(new PvpError('closed', '연결이 닫혔다')), { once: true });
   });
 }
 
 const CONNECT_FAILED = () => new PvpError('connect_failed',
-  '상대 기기와 직접 연결하지 못했습니다. 같은 와이파이에서 하거나 다른 네트워크(와이파이 ↔ 데이터)로 바꿔 보세요');
+  '상대 기기와 직접 연결하지 못했다. 같은 와이파이에서 하거나 다른 네트워크(와이파이 ↔ 데이터)로 바꿔 보세요');
 
 // 연결된 채널을 감싼다: JSON 메시지 송수신, 닫힘 감지(한 번만 알림).
 // 받는 쪽 처리기가 붙기 전에 도착한 메시지(연결 직후 상대의 hello 등)는 모아 두었다가 첫 처리기에 넘긴다
@@ -161,7 +161,7 @@ function createConnection(peer, channel, details) {
 
 // 방장: 방을 만들고 코드를 알려준 뒤 손님을 기다린다. signal로 취소
 export async function hostRoom({ name, settings, onCode, onStatus = () => {}, signal }) {
-  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저는 PvP(WebRTC)를 지원하지 않습니다');
+  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저는 PvP(WebRTC)를 지원하지 않는다');
   const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   signal?.addEventListener('abort', () => peer.close(), { once: true });
   try {
@@ -185,7 +185,7 @@ export async function hostRoom({ name, settings, onCode, onStatus = () => {}, si
 
 // 손님: 코드로 방 정보를 받아 응답하고 연결을 기다린다
 export async function joinRoom({ code, name, onStatus = () => {}, signal }) {
-  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저는 PvP(WebRTC)를 지원하지 않습니다');
+  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저는 PvP(WebRTC)를 지원하지 않는다');
   onStatus('방 찾는 중…');
   const room = await fetchRoom(code, signal);
   const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });

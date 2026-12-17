@@ -113,7 +113,7 @@ export class BatteryRenderer {
       sub: `${payload.wins.mine} : ${payload.wins.theirs} · ${payload.how === 'charged' ? '100% 충전' : '상대 방전'}`,
       at: wallSeconds(), color: payload.mine ? '#4df0a6' : '#ff5d73'
     };
-    else if (type === 'stage-clear') this.banner = { text: payload.how === 'charged' ? 'RESCUED!' : 'YOU WIN!', sub: payload.how === 'charged' ? '100% 충전 완료! 충전 드론이 구조했습니다' : '방전봇 침몰!', at: wallSeconds() };
+    else if (type === 'stage-clear') this.banner = { text: payload.how === 'charged' ? 'RESCUED!' : 'YOU WIN!', sub: payload.how === 'charged' ? '100% 충전 완료! 충전 드론이 구조했다' : '방전봇 침몰!', at: wallSeconds() };
 
     if (!this.context) return;
     const now = wallSeconds();
@@ -626,7 +626,7 @@ export class BatteryRenderer {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillStyle = danger ? `rgba(255, 141, 156, ${0.5 + 0.4 * pulse})` : 'rgba(156, 195, 255, 0.42)';
-    context.fillText(danger ? '방전 직전! 셀을 충전하세요' : '0% · 방전의 바다', width / 2, height - 14);
+    context.fillText(danger ? '방전 직전! 셀을 충전한다' : '0% · 방전의 바다', width / 2, height - 14);
     context.textAlign = 'start';
   }
 
@@ -1014,7 +1014,7 @@ export class BatteryRenderer {
         context.fillStyle = `rgba(127, 167, 245, ${0.6 * warn})`;
         context.font = canvasFont(13, 'ui', 700);
         context.textAlign = 'center';
-        context.fillText('🌊 큰 파도가 와요!', width / 2, this.waterY - 24);
+        context.fillText('🌊 큰 파도가 온다!', width / 2, this.waterY - 24);
       }
     } else if (weather === 'ebb') {
       context.fillStyle = 'rgba(210, 180, 120, 0.18)';
@@ -1238,7 +1238,7 @@ export class BatteryRenderer {
     context.fillText(`화면 꺼짐 ${remaining.toFixed(1)}s`, width / 2, this.surface.height * 0.45);
     context.fillStyle = SCENE.fog;
     context.font = canvasFont(13, 'ui', 500);
-    context.fillText(`${rivalLabel(engine)}이(가) 화면 꺼짐을 가져갔습니다`, width / 2, this.surface.height * 0.45 + 24);
+    context.fillText(`${rivalLabel(engine)}이(가) 화면 꺼짐을 가져갔다`, width / 2, this.surface.height * 0.45 + 24);
     context.textAlign = 'start';
   }
 

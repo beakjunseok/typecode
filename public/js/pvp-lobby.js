@@ -48,7 +48,7 @@ export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRem
   });
   elements.share.hidden = typeof navigator.share !== 'function';
   elements.share.addEventListener('click', () => {
-    navigator.share?.({ title: 'TYPE//CODE 배터리 구조 대결', text: `방 코드 ${currentCode} — 같이 타자 대결해요!`, url: inviteLink() }).catch(() => {});
+    navigator.share?.({ title: 'TYPE//CODE 배터리 구조 대결', text: `방 코드 ${currentCode} · 타자 대결하자!`, url: inviteLink() }).catch(() => {});
   });
 
   function show(view) {

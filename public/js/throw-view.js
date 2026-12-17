@@ -214,7 +214,7 @@ export class ThrowRenderer {
     } else if (type === 'shield-block') {
       const { x, y } = this.playerPosition();
       this.juice.ring(x, y - 30, { color: '#7fd8ff', radius: 90, life: 0.45, width: 5 });
-      this.juice.popup(x, y - 80, '🛡 보호막이 막았어요!', { color: '#7fd8ff', size: 18 });
+      this.juice.popup(x, y - 80, '🛡 보호막이 막았다!', { color: '#7fd8ff', size: 18 });
     } else if (type === 'boss-warning') {
       this.juice.shake(0.5);
       this.juice.flash('#ff2846', 0.3, 0.6);

@@ -234,15 +234,15 @@ export class DefenseRenderer {
       const middle = this.toScreen({ x: (payload.from.x + payload.to.x) / 2, y: (payload.from.y + payload.to.y) / 2 });
       juice.popup(middle.x, middle.y - 14, `관통 ×${payload.hits}`, { color: TOWER_STYLE.railgun, size: 15, life: 0.7 });
     } else if (type === 'tower-pick-denied') {
-      this.banner = { text: '고를 수 없는 타워', sub: '이미 골랐거나 최고 레벨이에요', at: now, color: SCENE.danger };
+      this.banner = { text: '고를 수 없는 타워', sub: '이미 골랐거나 최고 레벨이다', at: now, color: SCENE.danger };
     } else if (type === 'backup-restore') {
-      this.banner = { text: '💾 백업 서버 가동!', sub: `체력 ${payload.health}으로 되살아났어요`, at: now, color: '#4df0a6' };
+      this.banner = { text: '💾 백업 서버 가동!', sub: `체력 ${payload.health}으로 되살아났다`, at: now, color: '#4df0a6' };
     } else if (type === 'goal') {
       this.banner = { text: 'SYSTEM SECURE', sub: '모든 공격을 막았습니다!', at: now, color: '#4df0a6' };
     } else if (type === 'boss-phase') {
-      this.banner = { text: `PHASE 2 · ${payload.label}`, sub: `${ATTACK_TYPES[payload.bug.type].label}이(가) 폭주합니다! 졸개를 부르고 타워를 잠가요`, at: now, color: '#ff4dd2' };
+      this.banner = { text: `PHASE 2 · ${payload.label}`, sub: `${ATTACK_TYPES[payload.bug.type].label}이(가) 폭주한다! 졸개를 부르고 타워를 잠근다`, at: now, color: '#ff4dd2' };
     } else if (type === 'air-warning') {
-      this.banner = { text: 'AIR RAID!', sub: '드론은 길을 무시해요 · 요격포(5)·EMP포(4)·컴퓨터가 쏠 수 있어요', at: now, color: TOWER_STYLE.interceptor };
+      this.banner = { text: 'AIR RAID!', sub: '드론은 길을 무시한다 · 요격포(5)·EMP포(4)·컴퓨터가 쏠 수 있다', at: now, color: TOWER_STYLE.interceptor };
     } else if (type === 'boss-appear') {
       const label = ATTACK_TYPES[payload.bug?.type]?.label ?? '보스';
       const final = engine?.wave === DEFENSE_RULES.waves;
@@ -393,9 +393,9 @@ export class DefenseRenderer {
       juice.popup(point.x, point.y - 18, { path: '길 위 ✕', computer: '컴퓨터 옆 ✕', blocked: '겹침 ✕', outside: '밖 ✕', 'max-level': 'MAX', 'max-towers': '가득', coins: '코인 부족' }[payload.reason] ?? '✕', { color: SCENE.danger, size: 13, life: 0.7 });
     } else if (type === 'shop-denied') {
       juice.shake(0.12);
-      const reasons = { coins: `코인 부족 (${payload.price}🪙)`, 'no-slot': '설치·업그레이드할 자리가 없어요', full: '체력이 가득해요' };
+      const reasons = { coins: `코인 부족 (${payload.price}🪙)`, 'no-slot': '설치·업그레이드할 자리가 없다', full: '체력이 가득하다' };
       const { x, y } = this.computerPosition();
-      juice.popup(x, y + 20, reasons[payload.reason] ?? '살 수 없어요', { color: SCENE.fog, size: 14, life: 1 });
+      juice.popup(x, y + 20, reasons[payload.reason] ?? '살 수 없다', { color: SCENE.fog, size: 14, life: 1 });
     } else if (type === 'throw' && payload.combo > 0 && payload.combo % 10 === 0) {
       const { x, y } = this.computerPosition();
       juice.popup(x, y - 90, `${payload.combo} COMBO!`, { color: this.accent, size: 22, life: 1.1 });
@@ -648,7 +648,7 @@ export class DefenseRenderer {
       context.textBaseline = 'middle';
       context.fillText('✔', x + 20 * this.unit(), y - 34 * this.unit());
     }
-    const text = `🛠 집중 핫픽스 · 강화(+${pick.levels})할 타워를 ${pick.remaining}개 더 고르세요`;
+    const text = `🛠 집중 핫픽스 · 강화(+${pick.levels})할 타워를 ${pick.remaining}개 더 고른다`;
     context.font = canvasFont(14, 'ui', 700);
     const panelWidth = Math.min(width - 24, context.measureText(text).width + 40);
     const area = this.isWide() ? width - this.panel().width : width;
@@ -666,7 +666,7 @@ export class DefenseRenderer {
     context.fillText(text, centerX, top + 18);
     context.font = canvasFont(11, 'ui', 500);
     context.fillStyle = SCENE.fog;
-    context.fillText('타워를 누르거나 번호 키 · 최고 레벨 타워는 고를 수 없어요', centerX, top + 36);
+    context.fillText('타워를 누르거나 번호 키 · 최고 레벨 타워는 고를 수 없다', centerX, top + 36);
     context.restore();
   }
 
@@ -693,7 +693,7 @@ export class DefenseRenderer {
     context.globalAlpha = Math.min(1, age * 4);
     context.fillStyle = SCENE.ink;
     context.font = canvasFont(width < 520 ? 16 : 20, 'ui', 700);
-    context.fillText(`WAVE ${draft.wave} 돌파 · 강화 카드를 고르세요`, width / 2, layout.titleY);
+    context.fillText(`WAVE ${draft.wave} 돌파 · 강화 카드를 고른다`, width / 2, layout.titleY);
     context.fillStyle = SCENE.fog;
     context.font = canvasFont(12, 'ui', 600);
     context.fillText(`숫자 키 1~${draft.hand.length} 또는 카드를 눌러요 · 이번 판에만 적용`, width / 2, layout.titleY + 24);
@@ -1002,7 +1002,7 @@ export class DefenseRenderer {
     const left = Math.max(0, mode.until - engine.gameTime);
     const text = width < 560
       ? `${label} ${mode.upgrade ? '업그레이드' : '설치'}: 빈 곳 탭 · 번호 키 · ${Math.ceil(left)}s`
-      : `${label} ${mode.upgrade ? '업그레이드할' : '설치할'} 곳을 누르거나 번호 키(자리 표시)를 누르세요 · Esc 취소 · ${Math.ceil(left)}s`;
+      : `${label} ${mode.upgrade ? '업그레이드할' : '설치할'} 곳을 누르거나 번호 키(자리 표시)를 누른다 · Esc 취소 · ${Math.ceil(left)}s`;
     context.font = canvasFont(12, 'ui', 600);
     const textWidth = context.measureText(text).width + 24;
     const center = this.field().left + this.field().width / 2;

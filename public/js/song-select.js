@@ -126,7 +126,7 @@ function renderDetail(detail, { songId, difficulty, focused, levelOf, bestOf, op
     const lamp = lampOfRecord(best);
     if (lamp) record.append(lampBadge(lamp, false));
   } else {
-    record.textContent = '이 난이도는 아직 기록이 없어요';
+    record.textContent = '이 난이도는 아직 기록이 없다';
   }
   const credit = element('p', 'song-source');
   const sourceText = song.ai ? `AI로 만든 곡 · ${song.license}` : song.license ? `악보 출처 · ${song.license}` : song.died === null && /작곡/.test(song.source ?? '') ? 'TYPE//CODE 오리지널 · 이 프로젝트에서 직접 작곡' : '저작권이 끝난 선율을 직접 채보';
@@ -139,7 +139,7 @@ function renderDetail(detail, { songId, difficulty, focused, levelOf, bestOf, op
   } else {
     credit.textContent = sourceText;
   }
-  const start = element('p', 'song-start', focused ? '글자 키를 치면 시작해요' : '여기를 눌러 시작 준비');
+  const start = element('p', 'song-start', focused ? '글자 키를 치면 시작한다' : '여기를 눌러 시작 준비');
   const keys = element('p', 'song-keys', '↑↓ 곡 바꾸기 · ←→ 난이도');
   if (song.ai) title.append(element('span', 'ai-badge', 'AI 생성'));
   if (CHORD_ACCENT_SONGS.has(song.id)) title.append(element('span', 'ai-badge chord-badge', '동시 입력 많음'));
@@ -169,7 +169,7 @@ function renderOptions({ options, suggestedOffsetMs }) {
     const suggest = element('button', 'option-suggest', `지난 판 기준 ${suggestedOffsetMs > 0 ? '+' : ''}${suggestedOffsetMs}ms로`);
     suggest.type = 'button';
     suggest.dataset.option = 'offset-suggest';
-    suggest.title = '지난 판의 평균 타이밍으로 오프셋을 맞춰요';
+    suggest.title = '지난 판의 평균 타이밍으로 오프셋을 맞춘다';
     offsetRow.append(suggest);
   }
   box.append(offsetRow);

@@ -37,7 +37,7 @@ function loadGoogleScript() {
       script.onerror = () => {
         googleScriptPromise = null;
         script.remove();
-        reject(new Error('구글 로그인을 불러오지 못했어요'));
+        reject(new Error('구글 로그인을 불러오지 못했다'));
       };
       document.head.appendChild(script);
     });
@@ -98,7 +98,7 @@ export function createAccount(elements, { onChange = () => {}, log = () => {} } 
       Object.assign(state, { loggedIn: true, nickname: result.nickname });
       if (result.needsNickname) {
         openDialog('nickname');
-        setMessage(`랭킹에 보일 닉네임을 정해 주세요 (${NICKNAME_PATTERN_HINT}). 구글 이름·이메일은 공개되지 않아요.`);
+        setMessage(`랭킹 닉네임을 정한다(${NICKNAME_PATTERN_HINT}). 구글 이름·이메일은 공개되지 않는다.`);
       } else {
         closeDialog();
       }
@@ -116,7 +116,7 @@ export function createAccount(elements, { onChange = () => {}, log = () => {} } 
     try {
       const result = await authApi('POST', { action: 'nickname', nickname });
       state.nickname = result.nickname;
-      setMessage(result.renamed ? `닉네임을 바꾸고 랭킹 기록 ${result.renamed}개에도 반영했어요.` : '저장했어요.', 'ok');
+      setMessage(result.renamed ? `닉네임을 바꾸고 기록 ${result.renamed}개에 반영했다.` : '저장했다.', 'ok');
       closeDialog();
       emit();
     } catch (error) {
@@ -144,7 +144,7 @@ export function createAccount(elements, { onChange = () => {}, log = () => {} } 
     elements.googleSlot.hidden = view !== 'login';
     elements.title.textContent = view === 'login' ? '구글로 로그인' : state.nickname ? '닉네임 바꾸기' : '닉네임 정하기';
     if (view === 'login') {
-      setMessage(reason || (state.configured ? '로그인하면 기록이 랭킹에 자동으로 저장되고, 신기록을 세우면 예전 기록을 바꿔요.' : '구글 로그인이 아직 설정되지 않았어요(관리자 설정 필요).'), state.configured ? '' : 'warn');
+      setMessage(reason || (state.configured ? '로그인하면 기록이 랭킹에 자동 저장된다. 신기록이면 예전 기록을 바꾼다.' : '구글 로그인이 아직 설정되지 않았다(관리자 설정 필요).'), state.configured ? '' : 'warn');
       renderGoogleButton(elements.googleSlot, { size: 'large', text: 'continue_with' });
     } else {
       elements.nicknameInput.value = state.nickname ?? '';
@@ -165,7 +165,7 @@ export function createAccount(elements, { onChange = () => {}, log = () => {} } 
     if (!state.ready) return;
     if (!state.loggedIn) {
       const button = Object.assign(document.createElement('button'), { type: 'button', className: 'account-login', textContent: '구글 로그인' });
-      button.title = '로그인하면 최고 기록이 랭킹에 자동 저장돼요';
+      button.title = '로그인하면 최고 기록이 랭킹에 자동 저장된다';
       button.addEventListener('click', () => openDialog('login'));
       area.append(button);
       return;

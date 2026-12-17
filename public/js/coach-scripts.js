@@ -13,7 +13,7 @@ function finishStep(id, describe, doneEvents) {
   return {
     id, hold: true, back: `${id}-aim`,
     find: ctx => (ctx.engine.target ? { element: 'dock', word: shownWord(ctx.engine.target), kind: ctx.engine.target.kind } : null),
-    text: anchor => ['좋아요, 조준됐어요! 아래 큰 글자를 보며 「', anchor.word, '」를 끝까지 치세요. ', describe(anchor)],
+    text: anchor => ['조준됐다. 아래 「', anchor.word, '」를 끝까지 친다. ', describe(anchor)],
     done: type => doneEvents.includes(type)
   };
 }
@@ -28,7 +28,7 @@ function aimStep(id, pick, describe, { skipAfter } = {}) {
       if (!entity || !ctx.rect(entity.id)) return null;
       return { key: entity.id, word: shownWord(entity), kind: entity.kind };
     },
-    text: anchor => [...describe(anchor), ' 첫 글자 ', { key: firstCharacter(anchor.word) }, ' 키를 눌러 조준하세요.'],
+    text: anchor => [...describe(anchor), ' 첫 글자 ', { key: firstCharacter(anchor.word) }, ' 키로 조준한다.'],
     done: type => type === 'lock'
   };
 }
@@ -39,7 +39,7 @@ const startStep = text => ({
   // 이미 시작했거나 시작 전부터 낱말이 있으면(첫 글자로 바로 시작) 이 단계는 필요 없다
   skipIf: ctx => ctx.engine.status !== 'ready' || ctx.targets().length > 0,
   find: ctx => (ctx.engine.status === 'ready' && !ctx.targets().length ? { element: 'dock' } : null),
-  text: () => [text, ' ', { key: '아무 글자' }, ' 키를 누르면 시작해요.'],
+  text: () => [text, ' ', { key: '아무 글자' }, ' 키를 누르면 시작한다.'],
   done: type => type === 'start'
 });
 
@@ -47,20 +47,20 @@ const outroStep = (text) => ({ id: 'outro', hold: false, autoSeconds: 5, click: 
 
 export const COACH_SCRIPTS = Object.freeze({
   throw: [
-    startStep('처음이죠? 실제로 한 판 하면서 알려 드릴게요.'),
-    aimStep('robot-aim', entity => entity.kind === 'robot' && !entity.mirror, () => ['로봇이 책상 쪽으로 걸어와요. 로봇 발밑 낱말이 보이죠?']),
-    finishStep('robot', () => '휴대폰이 날아가 로봇을 맞혀요.', ['throw']),
-    aimStep('item-aim', entity => entity.kind === 'item', () => ['지나가는 아이템도 낱말을 쳐서 가져와요. 🔋 건전지는 생명을 채워 줘요.'], { skipAfter: 40 }),
-    finishStep('item', () => '끝까지 치면 아이템을 가져와요.', ['throw', 'item']),
-    outroStep('이제 혼자 해 보세요! 로봇이 책상에 닿으면 생명이 줄어요. 가까운 로봇부터 처리하세요.')
+    startStep('직접 해 보며 배운다.'),
+    aimStep('robot-aim', entity => entity.kind === 'robot' && !entity.mirror, () => ['로봇이 책상으로 다가온다.']),
+    finishStep('robot', () => '휴대폰이 날아간다.', ['throw']),
+    aimStep('item-aim', entity => entity.kind === 'item', () => ['아이템도 낱말을 치면 가져간다.'], { skipAfter: 40 }),
+    finishStep('item', () => '아이템을 가져온다.', ['throw', 'item']),
+    outroStep('이제 혼자 한다. 가까운 로봇부터 처리한다.')
   ],
   battery: [
-    startStep('처음이죠? 실제로 한 판 하면서 알려 드릴게요.'),
-    aimStep('attack-aim', entity => entity.kind === 'rival-cell', () => ['오른쪽은 방전봇 탑이에요. 꼭대기 셀 낱말을 치면 셀을 뺏어 와요.']),
-    finishStep('attack', () => '방전봇 셀 0.5칸이 내 탑으로 와요.', ['throw']),
-    aimStep('item-aim', entity => entity.kind === 'item', () => ['바다 위 아이템은 먼저 끝까지 친 쪽이 가져가요. 방전봇도 노려요!'], { skipAfter: 30 }),
-    finishStep('item', () => '먼저 다 치면 내 거예요.', ['throw', 'item']),
-    outroStep('왼쪽 내 탑을 8칸까지 채우면 구조 성공! 탑은 계속 가라앉으니 쉬지 말고 치세요.')
+    startStep('직접 해 보며 배운다.'),
+    aimStep('attack-aim', entity => entity.kind === 'rival-cell', () => ['오른쪽 방전봇 탑 꼭대기 낱말을 치면 셀을 뺏는다.']),
+    finishStep('attack', () => '0.5칸을 뺏어 온다.', ['throw']),
+    aimStep('item-aim', entity => entity.kind === 'item', () => ['바다 위 아이템은 먼저 친 쪽이 가져간다.'], { skipAfter: 30 }),
+    finishStep('item', () => '먼저 다 치면 내 것이다.', ['throw', 'item']),
+    outroStep('내 탑을 8칸 채우면 승리다. 탑은 계속 가라앉는다.')
   ],
   defense: [
     {
@@ -69,7 +69,7 @@ export const COACH_SCRIPTS = Object.freeze({
         const word = ctx.engine.stream?.[0];
         return word && ctx.rect('defense-word') ? { key: 'defense-word', word: shownWord(word) } : null;
       },
-      text: anchor => ['여기 낱말을 치면 코인을 벌어요. 첫 글자 ', { key: firstCharacter(anchor.word) }, ' 부터 「', anchor.word, '」를 끝까지 쳐 보세요.'],
+      text: anchor => ['이 낱말을 치면 코인을 번다. 「', anchor.word, '」를 ', { key: firstCharacter(anchor.word) }, ' 부터 친다.'],
       done: type => type === 'word-done'
     },
     {
@@ -82,7 +82,7 @@ export const COACH_SCRIPTS = Object.freeze({
         if (!entry || !Number.isFinite(price) || engine.coins < price || !ctx.rect('shop-firewall')) return null;
         return { key: 'shop-firewall', hotkey: entry.hotkey };
       },
-      text: anchor => ['코인이 모였어요! 숫자 ', { key: anchor.hotkey }, ' 키를 누르거나 방화벽 칸을 눌러 타워를 고르세요.'],
+      text: anchor => ['코인이 모였다. ', { key: anchor.hotkey }, ' 키나 방화벽 칸을 눌러 타워를 고른다.'],
       done: type => type === 'build-mode'
     },
     {
@@ -92,23 +92,23 @@ export const COACH_SCRIPTS = Object.freeze({
         const spot = ctx.engine.spots?.find(item => ctx.rect(`spot-${item.hotkey}`));
         return spot ? { key: `spot-${spot.hotkey}`, hotkey: spot.hotkey } : null;
       },
-      text: anchor => ['빛나는 자리에 세울 수 있어요. 숫자 ', { key: anchor.hotkey }, ' 키를 누르거나 자리를 눌러 세우세요.'],
+      text: anchor => ['', { key: anchor.hotkey }, ' 키나 빛나는 자리를 눌러 세운다.'],
       done: type => type === 'tower-built'
     },
-    outroStep('공격은 길을 따라 컴퓨터로 와요. 타워가 알아서 쏘니, 계속 낱말을 쳐서 코인을 모아 타워를 늘리세요.')
+    outroStep('타워가 알아서 쏜다. 계속 낱말을 쳐서 타워를 늘린다.')
   ],
   // 리듬은 음악에 맞춰 흘러서 멈추지 않는다(hold 없음): 시작 전엔 곡 목록, 시작 뒤엔 첫 노트를 따라가며 알려 준다
   rhythm: [
     {
       id: 'start', hold: false,
       find: ctx => (ctx.engine.status === 'ready' && ctx.has('songs') ? { element: 'songs' } : null),
-      text: () => ['곡을 고르고(↑↓), 준비되면 ', { key: '아무 글자' }, ' 키를 눌러 시작하세요.'],
+      text: () => ['곡을 고르고(↑↓) ', { key: '아무 글자' }, ' 키로 시작한다.'],
       done: type => type === 'start'
     },
     {
       id: 'judge', hold: false, autoSeconds: 4, click: true,
       find: ctx => (ctx.engine.status === 'running' && ctx.rect('rhythm-judge') ? { key: 'rhythm-judge' } : null),
-      text: () => ['글자 원이 위에서 떨어져요. 이 판정선에 닿는 순간 그 글자를 치세요.']
+      text: () => ['원이 이 선에 닿는 순간 그 글자를 친다.']
     },
     {
       id: 'first-note', hold: false, skipAfter: 20,
@@ -116,10 +116,10 @@ export const COACH_SCRIPTS = Object.freeze({
         const head = ctx.engine.headNote?.();
         return head && ctx.rect('rhythm-head') ? { key: 'rhythm-head', character: head.character } : null;
       },
-      text: anchor => ['이 원이 선에 닿을 때 ', { key: anchor.character === ' ' ? 'Space' : anchor.character }, ' !'],
+      text: anchor => ['이 원이 선에 닿을 때 ', { key: anchor.character === ' ' ? 'Space' : anchor.character }, ' 키를 친다.'],
       done: type => type === 'judge'
     },
-    outroStep('잘했어요! 박자를 믿고 이어서 쳐 보세요. 막대 노트는 꼬리까지 누르고 있어야 해요.')
+    outroStep('이제 혼자 한다. 막대 노트는 꼬리까지 누른다.')
   ]
 });
 
