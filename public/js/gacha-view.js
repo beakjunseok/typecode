@@ -212,7 +212,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
   function renderGachaInfo() {
     const available = canDraw(state);
     elements.gachaDraw.disabled = !available || Boolean(drawing);
-    elements.gachaDraw.textContent = available ? (state.draws === 0 ? '무료 뽑기 (희귀 이상 확정)' : '오늘의 무료 뽑기') : `무료 뽑기까지 ${untilMidnight()}`;
+    elements.gachaDraw.innerHTML = available ? (state.draws === 0 ? '무료 뽑기<small>첫 뽑기는 희귀 이상</small>' : '오늘의 무료 뽑기') : `무료 뽑기까지 ${untilMidnight()}`;
     elements.gachaSingle.disabled = state.points < COSTS.single || Boolean(drawing);
     elements.gachaSingle.innerHTML = `1회 <small>${COSTS.single}P</small>`;
     elements.gachaMulti.disabled = state.points < COSTS.multi || Boolean(drawing);

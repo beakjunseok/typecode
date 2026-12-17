@@ -38,7 +38,7 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
       <div class="coach-head"><span class="coach-glyph" aria-hidden="true">i</span><p class="coach-count"></p></div>
       <p class="coach-text"></p>
       <div class="coach-actions">
-        <button type="button" class="coach-skip">튜토리얼 끄기</button>
+        <button type="button" class="coach-skip">따라 하기 끄기</button>
         <button type="button" class="coach-next">계속 <span class="coach-enter">↵ Enter</span></button>
       </div>
     </div>`;
@@ -122,13 +122,28 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
     const bubbleHeight = bubble.offsetHeight || 120;
     let left = rect ? rect.left + rect.width / 2 - bubbleWidth / 2 : (stageWidth - bubbleWidth) / 2;
     left = Math.max(8, Math.min(stageWidth - bubbleWidth - 8, left));
+    const gap = SPOT_PADDING + 12;
     let top;
+    let side = 'none';
     if (!rect) top = Math.max(8, (stageHeight - bubbleHeight) / 2);
-    else if (rect.top + rect.height + SPOT_PADDING + 12 + bubbleHeight <= stageHeight - 8) top = rect.top + rect.height + SPOT_PADDING + 12;
-    else top = Math.max(8, rect.top - SPOT_PADDING - 12 - bubbleHeight);
+    else if (rect.top + rect.height + gap + bubbleHeight <= stageHeight - 8) { top = rect.top + rect.height + gap; side = 'below'; }
+    else if (rect.top - gap - bubbleHeight >= 8) { top = rect.top - gap - bubbleHeight; side = 'above'; }
+    else {
+      // 위아래 모두 자리가 없으면 비춘 곳을 가리지 않게 옆(더 넓은 쪽)에 둔다
+      const spaceRight = stageWidth - (rect.left + rect.width + gap) - 8;
+      const spaceLeft = rect.left - gap - 8;
+      top = Math.max(8, Math.min(stageHeight - bubbleHeight - 8, rect.top + rect.height / 2 - bubbleHeight / 2));
+      if (Math.max(spaceLeft, spaceRight) >= bubbleWidth) {
+        left = spaceRight >= spaceLeft ? rect.left + rect.width + gap : rect.left - gap - bubbleWidth;
+        side = 'beside';
+      } else {
+        top = Math.max(8, rect.top - gap - bubbleHeight);
+        side = 'above';
+      }
+    }
     bubble.style.left = `${left}px`;
     bubble.style.top = `${top}px`;
-    bubble.dataset.side = !rect ? 'none' : top < rect.top ? 'above' : 'below';
+    bubble.dataset.side = side;
     // 화살표는 비춘 곳의 가운데를 가리킨다(말풍선 안쪽으로 제한)
     if (rect) bubble.style.setProperty('--arrow-x', `${Math.max(16, Math.min(bubbleWidth - 16, rect.left + rect.width / 2 - left))}px`);
   }

@@ -11,18 +11,18 @@ import { PERSONAS, WEATHERS, DECK_SIZE, BASE_ITEM, mirrorProfile } from './batte
 import { ITEM_RARITIES, rollRarity, tierValue, isRarity } from './item-rarity.js';
 
 export const BATTERY_ITEMS = Object.freeze({
-  cell: Object.freeze({ label: '배터리 셀', hint: '셀 +0.5', about: '내 배터리 +반 칸', effect: '+0.5칸', gain: 0.5, weight: 0.5, bounty: 5 }),
-  powerbank: Object.freeze({ label: '보조배터리 드론', hint: '+1칸', about: '내 배터리 +한 칸 넘게', effect: '+1칸', gain: 1, weight: 0.15, bounty: 10 }),
-  eco: Object.freeze({ label: '저전력 모드', hint: '내 방전↓', about: '잠깐 내 배터리가 천천히 닳음', effect: '내 방전 4초 감속', gain: 0, weight: 0.12, bounty: 10 }),
-  heat: Object.freeze({ label: '발열 폭탄', hint: '상대 방전↑', about: '잠깐 상대 배터리가 빨리 닳음', effect: '상대 방전 4초 가속', gain: 0, weight: 0.12, bounty: 10 }),
-  blackout: Object.freeze({ label: '화면 꺼짐', hint: '상대 정지', about: '상대 화면이 잠깐 꺼짐', effect: '상대 3초 정지', gain: 0, weight: 0.11, bounty: 10 }),
-  reflect: Object.freeze({ label: '반사 방패', hint: '공격 막기', about: '뺏기는 걸 한 번 막아 줌', effect: '다음에 뺏기는 걸 막고(희귀부터 되돌림)', gain: 0, weight: 0.12, bounty: 10 }),
-  obfuscate: Object.freeze({ label: '난독화', hint: '상대 낱말↑', about: '잠깐 상대 낱말이 길어짐', effect: '상대 낱말 6초 길게', gain: 0, weight: 0.12, bounty: 10 }),
-  magnet: Object.freeze({ label: '셀 자석', hint: '셀 자동', about: '다음 셀 몇 개를 자동으로 먹음', effect: '다음에 화면에 들어오는 셀 몇 개 자동 획득', gain: 0, weight: 0.1, bounty: 10 }),
-  overclock: Object.freeze({ label: '오버클럭', hint: '뺏기 ×2', about: '잠깐 뺏는 양이 두 배', effect: '6초간 뺏는 양 2배', gain: 0, weight: 0.11, bounty: 10 }),
-  cleanse: Object.freeze({ label: '백신 패치', hint: '해로운 효과 제거', about: '나쁜 효과를 지우고 잠깐 보호', effect: '나쁜 효과 지우고 잠깐 뺏기·방해 면역', gain: 0, weight: 0.1, bounty: 10 }),
-  trap: Object.freeze({ label: '함정 셀', hint: '가짜 셀', about: '가짜 셀로 상대를 속임', effect: '가짜 셀을 띄움(상대가 먹으면 손해)', gain: 0, weight: 0.11, bounty: 10 }),
-  lucky: Object.freeze({ label: '행운 낚시', hint: '셀 ×2', about: '잠깐 먹는 셀이 두 배', effect: '잠깐 동안 내가 잡는 셀 2배', gain: 0, weight: 0.1, bounty: 10 })
+  cell: Object.freeze({ label: '배터리 셀', hint: '셀 +0.5', about: '내 배터리가 반 칸 찬다', effect: '+0.5칸', gain: 0.5, weight: 0.5, bounty: 5 }),
+  powerbank: Object.freeze({ label: '보조배터리 드론', hint: '+1칸', about: '내 배터리가 한 칸 넘게 찬다', effect: '+1칸', gain: 1, weight: 0.15, bounty: 10 }),
+  eco: Object.freeze({ label: '저전력 모드', hint: '내 방전↓', about: '잠깐 내 배터리가 천천히 닳는다', effect: '내 방전 4초 감속', gain: 0, weight: 0.12, bounty: 10 }),
+  heat: Object.freeze({ label: '발열 폭탄', hint: '상대 방전↑', about: '잠깐 상대 배터리가 빨리 닳는다', effect: '상대 방전 4초 가속', gain: 0, weight: 0.12, bounty: 10 }),
+  blackout: Object.freeze({ label: '화면 꺼짐', hint: '상대 정지', about: '상대 화면이 잠깐 꺼진다', effect: '상대 3초 정지', gain: 0, weight: 0.11, bounty: 10 }),
+  reflect: Object.freeze({ label: '반사 방패', hint: '공격 막기', about: '뺏기는 걸 한 번 막아 준다', effect: '다음에 뺏기는 걸 막고(희귀부터 되돌림)', gain: 0, weight: 0.12, bounty: 10 }),
+  obfuscate: Object.freeze({ label: '난독화', hint: '상대 낱말↑', about: '잠깐 상대 낱말이 길어진다', effect: '상대 낱말 6초 길게', gain: 0, weight: 0.12, bounty: 10 }),
+  magnet: Object.freeze({ label: '셀 자석', hint: '셀 자동', about: '다음 셀 몇 개를 자동으로 먹는다', effect: '다음에 화면에 들어오는 셀 몇 개 자동 획득', gain: 0, weight: 0.1, bounty: 10 }),
+  overclock: Object.freeze({ label: '오버클럭', hint: '뺏기 ×2', about: '잠깐 뺏는 양이 두 배가 된다', effect: '6초간 뺏는 양 2배', gain: 0, weight: 0.11, bounty: 10 }),
+  cleanse: Object.freeze({ label: '백신 패치', hint: '해로운 효과 제거', about: '나쁜 효과를 지우고 잠깐 지켜 준다', effect: '나쁜 효과 지우고 잠깐 뺏기·방해 면역', gain: 0, weight: 0.1, bounty: 10 }),
+  trap: Object.freeze({ label: '함정 셀', hint: '가짜 셀', about: '가짜 셀로 상대를 속인다', effect: '가짜 셀을 띄움(상대가 먹으면 손해)', gain: 0, weight: 0.11, bounty: 10 }),
+  lucky: Object.freeze({ label: '행운 낚시', hint: '셀 ×2', about: '잠깐 먹는 셀이 두 배가 된다', effect: '잠깐 동안 내가 잡는 셀 2배', gain: 0, weight: 0.1, bounty: 10 })
 });
 // hint = 바다 위 아이템 머리에 붙는 짧은 설명, about = 준비 화면 아이템 목록의 한 줄 설명
 // 원래 다섯 종(대전 모드는 이것만). 혼자 하기는 12종 전부가 무작위로 나온다

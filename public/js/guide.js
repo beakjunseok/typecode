@@ -7,9 +7,9 @@ import { GUIDE_SHOTS } from './guide-shots.js';
 export const GUIDES = Object.freeze({
   practice: {
     title: '⌨ 연습',
-    goal: '가운데 코드 토큰을 정확하게 친다. 시간 안에 많이, 정확하게 칠수록 점수가 높다.',
+    goal: '가운데 코드 토큰을 정확하게 친다. 시간 안에 많이 칠수록 점수가 높다.',
     steps: [
-      { icon: '🖼', title: '화면 구성', text: '번호 붙은 곳을 확인한다. 목록에 마우스를 올리면 그 자리가 반짝인다.', shot: 'practice-overview' },
+      { icon: '🖼', title: '화면 구성', text: '번호 붙은 곳을 확인한다. 목록을 가리키면 그 자리가 반짝인다.', shot: 'practice-overview' },
       { icon: '🖱', title: '시작', text: '입력 영역을 누른다. 첫 키부터 타이머가 돈다.' },
       { icon: '⌨', title: '토큰 치기', text: '큰 토큰을 그대로 친다. 다 치면 다음 토큰이 온다.', shot: 'practice-overview' },
       { icon: '🔥', title: '콤보', text: '틀리지 않고 이어 치면 콤보가 쌓인다. 10콤보 ×1.5, 30콤보 ×2.0. 오타가 나면 0이 된다.', shot: 'practice-combo' },
@@ -21,14 +21,14 @@ export const GUIDES = Object.freeze({
   },
   throw: {
     title: '📱 휴대폰 던지기',
-    goal: '로봇이 책상에 닿기 전에 휴대폰을 던져 쓰러뜨린다. 50마리 뒤 보스를 쓰러뜨리면 승리다.',
+    goal: '로봇이 책상에 닿기 전에 휴대폰을 던져 쓰러뜨린다. 로봇 50대 뒤 보스를 쓰러뜨리면 승리다.',
     steps: [
       { icon: '🖼', title: '화면 구성', text: '로봇은 위에서 내려온다. 번호 붙은 곳을 확인한다.', shot: 'throw-overview' },
       { icon: '🎯', title: '조준', text: '로봇 발밑 낱말의 첫 글자를 치면 조준된다. 첫 글자가 같아도 다음 글자로 맞는 낱말로 바뀐다.', shot: 'throw-aim' },
       { icon: '📱', title: '발사', text: '끝까지 치면 휴대폰이 날아간다. 틀린 글자는 Backspace로 지운다.', shot: 'throw-fire' },
       { icon: '💔', title: '생명', text: '로봇이 책상에 닿으면 생명이 1 준다. 3개가 다 없어지면 끝이다.', shot: 'throw-life' },
       { icon: '🔋', title: '아이템', text: '아이템 낱말도 치면 가져간다. 🔋 건전지는 생명 회복, 💻 노트북은 여러 개씩 던진다. 등급이 높을수록 세다.', shot: 'throw-items' },
-      { icon: '🤖', title: '특수 로봇', text: '거울봇은 글자가 거꾸로, 쌍둥이는 한 번에 둘, 방패 편대는 🔒방패봇부터, 카멜레온은 낱말이 바뀌고, 분열봇은 둘로 나뉜다.', shot: 'throw-special' },
+      { icon: '🤖', title: '특수 로봇', text: '거울봇: 글자가 거꾸로 보인다.\n쌍둥이: 한 번에 둘을 잡는다.\n방패 편대: 🔒방패봇부터 친다.\n카멜레온: 낱말이 바뀐다.\n분열봇: 둘로 나뉜다.', shot: 'throw-special' },
       { icon: '👾', title: '보스', text: '보스가 쏘는 패드 낱말로 막고, 보스 낱말로 맞힌다. 보스가 책상에 닿으면 바로 진다.', shot: 'throw-boss' },
       { icon: '✍', title: '직접 쳐 보기', text: '로봇 발밑 낱말이라고 생각하고 쳐 본다.', practice: 'return' }
     ],
@@ -58,7 +58,7 @@ export const GUIDES = Object.freeze({
       { icon: '🎶', title: '곡 고르기', text: '곡과 난이도를 고르고 글자 키를 치면 시작한다.', shot: 'rhythm-select' },
       { icon: '🖐', title: '4개 레인', text: '레인은 손가락 구역이다. 왼손 바깥부터 오른손 바깥까지.', shot: 'rhythm-overview' },
       { icon: '🎯', title: '판정', text: '딱 맞으면 PERFECT, 어긋나면 GREAT·GOOD·BAD, 놓치면 MISS다.', shot: 'rhythm-judge' },
-      { icon: '━', title: '롱노트', text: '막대 노트는 꼬리까지 누르고 있어야 한다.', shot: 'rhythm-hold' },
+      { icon: '━', title: '롱노트', text: '꼬리 달린 노트는 꼬리 끝까지 누른 채 둔다.', shot: 'rhythm-hold' },
       { icon: '🔥', title: '피버', text: 'GOOD 이상을 이어 가면 피버가 오른다(점수 최대 +50%). BAD·MISS면 끝난다.' },
       { icon: '✍', title: '직접 쳐 보기', text: '박자를 생각하며 쳐 본다.', practice: 'beat' }
     ],
@@ -130,9 +130,9 @@ export function createGuide(root, { onOpen, onClose, sound } = {}) {
         ${step.practice ? practiceMarkup(step.practice) : ''}
       </div>
       <div class="guide-nav">
-        <button type="button" data-guide-nav="prev" ${state.step === 0 ? 'disabled' : ''}>← 이전</button>
+        <button type="button" data-guide-nav="prev" ${state.step === 0 ? 'disabled' : ''}>이전</button>
         <span>${state.step + 1} / ${steps.length}</span>
-        <button type="button" class="primary" data-guide-nav="${last ? 'done' : 'next'}">${last ? '시작하러 가기' : '다음 →'}</button>
+        <button type="button" class="primary" data-guide-nav="${last ? 'done' : 'next'}">${last ? '시작하러 가기' : '다음'}</button>
       </div>`;
     if (step.practice) bindPractice(step.practice);
     bindShotHighlights(elements.tutorial);

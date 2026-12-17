@@ -294,7 +294,7 @@ button.icon.off { opacity: 0.4; }
 /* ---------- 리듬 곡 선택 ---------- */
 /* 캔버스 위를 덮는 트랙 목록. 왼쪽 열 숫자 = 고른 난이도의 레벨(난이도 색), 오른쪽 = 고른 곡 정보 */
 .song-select {
-  position: absolute; inset: 36px 0 44px 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  position: absolute; inset: 36px 0 65px 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   background: rgba(9, 12, 24, 0.97); color: var(--paper); font-family: var(--font-ui);
 }
 .song-select[hidden] { display: none; }
@@ -396,8 +396,8 @@ button.icon.off { opacity: 0.4; }
   border-radius: 999px; border: 1px solid var(--rule); color: var(--fog); white-space: nowrap;
 }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.badge.live { color: var(--mint); border-color: rgba(77, 240, 166, 0.3); }
-.badge.live::before { box-shadow: 0 0 6px var(--mint); }
+.badge.live { border-color: transparent; padding-right: 0; }
+.badge.live::before { display: none; }
 .badge.local { color: var(--amber); border-color: rgba(255, 181, 71, 0.3); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--rule-soft); font-variant-numeric: tabular-nums; }
@@ -746,6 +746,8 @@ body:not([data-mode='practice']) .keyboard-section { margin-top: 6px; }
 .gacha-actions button[hidden] { display: none; }
 .gacha-actions .paid { display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.1; }
 .gacha-actions .paid small { font-size: 11px; font-weight: 500; color: var(--fog); }
+.gacha-actions #gachaDraw { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; line-height: 1.1; }
+.gacha-actions #gachaDraw small { font-size: 11px; font-weight: 600; opacity: 0.75; }
 .gacha-actions .paid.multi { border-color: color-mix(in srgb, #a855f7 60%, var(--rule)); background: linear-gradient(180deg, color-mix(in srgb, #a855f7 22%, var(--raised)), var(--raised)); }
 .gacha-stage[data-multi='true'][data-phase='drop'] .cap-body, .gacha-stage[data-multi='true'][data-phase='charge'] .cap-body { background: linear-gradient(180deg, #5a3f8f, #2c1d52 70%, #1a1033); }
 .gacha-multi {
@@ -933,14 +935,14 @@ body:not([data-mode='practice']) .keyboard-section { margin-top: 6px; }
   .tabbar { height: 32px; padding-right: 10px; font-size: 11px; }
   .tabbar .file { padding: 0 12px; font-size: 11px; }
   .overlay, .pvp-lobby { inset: 32px 0 0 0; }
-  .song-select { inset: 32px 0 40px 0; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .song-select { inset: 32px 0 53px 0; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
   .song-list { order: 2; border-right: 0; border-top: 1px solid var(--rule-soft); padding: 4px 0; }
-  .song-detail { order: 1; gap: 10px; padding: 14px 14px 12px; }
+  .song-detail { order: 1; gap: 10px; padding: 14px 14px 12px; overflow-y: auto; }
   .song-detail-title { font-size: 19px; }
   .song-detail-meta { margin-top: -6px; font-size: 12px; }
   .song-facts { gap: 16px; } .song-facts dd { font-size: 15px; }
   .song-record, .song-keys, .song-source { display: none; }
-  .song-start { margin: 0; font-size: 13px; }
+  .song-start { margin: 0; font-size: 13px; order: -1; }
   .song-row { padding: 7px 12px 7px 8px; grid-template-columns: 36px minmax(0, 1fr) auto 26px; }
   .rhythm-options { gap: 6px; padding-top: 8px; }
   .option-toggle { padding: 5px 7px; font-size: 11px; }
@@ -1340,12 +1342,13 @@ body.mobile-play #arcadeStage { margin-top: 0; }
 /* ---------- 배터리 구조: 판 시작 전 준비(상대·날씨·아이템 설명) ---------- */
 .battery-prep {
   position: absolute; left: 10px; right: 10px; bottom: 54px; z-index: 6; display: flex; flex-direction: column; gap: 8px;
-  padding: 10px 12px; border: 1px solid var(--rule-soft); border-radius: 12px;
+  padding: 10px 12px; border-radius: 8px;
   background: rgba(9, 12, 24, 0.92); color: var(--paper); font: 500 13px/1.4 var(--font-ui); backdrop-filter: blur(3px);
 }
 .battery-prep[hidden] { display: none; }
 .prep-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
-.prep-card { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border-left: 3px solid var(--persona, #36e2ff); min-width: 0; }
+.prep-card { display: flex; align-items: center; gap: 10px; padding: 4px 0; min-width: 0; }
+.prep-card b { color: var(--persona, var(--paper)); }
 .prep-card .prep-icon { font-size: 24px; line-height: 1; }
 .prep-card b { display: block; font-size: 14px; }
 .prep-card small { display: block; color: var(--fog); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1362,7 +1365,13 @@ body.mobile-play #arcadeStage { margin-top: 0; }
   .battery-prep .prep-row { grid-template-columns: 1fr; gap: 6px; }
   #arcadeOverlay:has(+ .battery-prep:not([hidden])) { justify-content: flex-start; padding-top: 36px; }
 }
-@media (max-width: 560px) { .prep-row { grid-template-columns: 1fr; } .battery-prep { bottom: 48px; } }
+/* 모바일: 시작 안내를 위로 올리고, 준비 칸은 상대·날씨만 아래에 둔다(아이템 설명은 게임 방법에 있다) */
+@media (max-width: 640px) {
+  .prep-row { grid-template-columns: 1fr; gap: 4px; }
+  .battery-prep { bottom: 10px; padding: 8px 10px; }
+  .battery-prep .prep-items { display: none; }
+  #arcadeOverlay:has(+ .battery-prep:not([hidden])) { justify-content: flex-start; padding-top: 24px; }
+}
 
 /* ---------- 게임 방법 · 튜토리얼 창 ---------- */
 .guide-open {
@@ -1384,7 +1393,7 @@ body.mobile-play #arcadeStage { margin-top: 0; }
 .guide-icon { font-size: 52px; line-height: 1.1; margin-bottom: 8px; animation: guide-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
 @keyframes guide-pop { from { transform: scale(0.6); opacity: 0; } }
 .guide-step h4 { margin: 0 0 8px; font-size: 17px; }
-.guide-step p { margin: 0 auto; max-width: 46ch; color: var(--fog); line-height: 1.65; font-size: 14px; }
+.guide-step p { margin: 0 auto; max-width: 46ch; color: var(--fog); line-height: 1.65; font-size: 14px; white-space: pre-line; }
 .guide-practice { margin-top: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .guide-word { font: 700 30px/1 var(--font-code, 'JetBrains Mono', monospace); letter-spacing: 2px; }
 .guide-word span { color: var(--fog); opacity: 0.6; }
@@ -1492,7 +1501,7 @@ body.mobile-play #arcadeStage { margin-top: 0; }
 }
 .coach-bubble[data-side='below']::before { top: -6px; border-right: 0; border-bottom: 0; }
 .coach-bubble[data-side='above']::before { bottom: -6px; border-left: 0; border-top: 0; }
-.coach-bubble:not([data-side])::before, .coach-bubble[data-side='none']::before { display: none; }
+.coach-bubble:not([data-side])::before, .coach-bubble[data-side='none']::before, .coach-bubble[data-side='beside']::before { display: none; }
 .coach-head {
   display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid #262d52;
   font: 500 11px/1 var(--font-code); color: var(--dim);

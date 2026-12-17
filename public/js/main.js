@@ -46,25 +46,25 @@ const MODE_CONFIG = Object.freeze({
   practice: { label: '연습', arcade: false },
   throw: {
     label: '휴대폰 던지기', arcade: true, title: 'phone-throw.exe', resultTitle: 'GAME OVER',
-    hint: '로봇 발밑 낱말을 다 치면 휴대폰 발사 · 🔋 건전지로 생명 회복', Renderer: ThrowRenderer,
+    hint: '로봇 발밑 낱말을 끝까지 치면 휴대폰이 날아간다.', Renderer: ThrowRenderer,
     // 좁은 세로 화면: 레인 3개, 토큰 14자 이하(라벨이 열 너비를 넘지 않게)
     createEngine: options => new ThrowEngine({
       ...options, lanes: options.narrow ? 3 : 4, maxTokenLength: options.narrow ? 14 : 22, specials: true
     })
   },
   battery: {
-    label: '배터리 구조 SOS', arcade: true, title: 'battery-rescue.sh', resultTitle: 'BATTERY REPORT',
-    hint: '지나가는 셀 낱말로 충전 · 방전봇 탑 낱말로 공격', Renderer: BatteryRenderer,
+    label: '배터리 구조', arcade: true, title: 'battery-rescue.sh', resultTitle: 'BATTERY REPORT',
+    hint: '셀 낱말로 충전하고, 방전봇 탑 낱말로 뺏는다.', Renderer: BatteryRenderer,
     createEngine: options => new BatteryEngine({ ...options, maxTokenLength: options.narrow ? 14 : 18, ...batteryMatchOptions() })
   },
   defense: {
     label: '컴퓨터 디펜스', arcade: true, title: 'firewall.sys', resultTitle: 'SYSTEM HACKED',
-    hint: '낱말을 쳐서 코인 벌기 · 상점을 눌러 타워 설치 · 타워·컴퓨터를 눌러 강화', Renderer: DefenseRenderer,
+    hint: '낱말로 코인을 벌어 타워를 세운다.', Renderer: DefenseRenderer,
     createEngine: options => new DefenseEngine({ ...options, maxTokenLength: options.narrow ? 12 : 16, randomMap: true, cards: true })
   },
   rhythm: {
     label: '코딩 리듬', arcade: true, title: 'beat-compiler.wav', resultTitle: 'STAGE CLEAR',
-    hint: '떨어지는 글자가 판정선에 닿을 때 친다', Renderer: RhythmRenderer,
+    hint: '떨어지는 글자가 판정선에 닿을 때 친다.', Renderer: RhythmRenderer,
     // 오디오 시계로 박자를 맞춘다(소리를 꺼 두면 성능 시계)
     createEngine: options => new RhythmEngine({ ...options, getAudioContext: () => sound.context })
   }
@@ -99,7 +99,7 @@ function stageRectFromCanvas(rect) {
   return { left: rect.left + canvas.left - stage.left, top: rect.top + canvas.top - stage.top, width: rect.width, height: rect.height };
 }
 
-const COACH_ELEMENTS = { dock: () => ui.elements.inputBar, songs: () => document.getElementById('songSelect') };
+const COACH_ELEMENTS = { dock: () => ui.elements.inputBar, songs: () => document.querySelector('#songSelect:not([hidden]) .song-list') };
 function coachContext() {
   const engine = run.engine;
   const element = name => {
@@ -195,7 +195,7 @@ function isRankedRun(mode = boardMode()) {
 }
 const UNRANKED_NOTE = mode => (mode === 'rhythm'
   ? '랭킹은 EXPERT만 등록된다. 포인트·개인 기록은 쌓인다.'
-  : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? 'Lv.4'}(Lv.4)만 등록된다. 포인트·개인 기록은 쌓인다.`);
+  : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? 'Lv.4'}만 등록된다. 포인트·개인 기록은 쌓인다.`);
 // 랭킹은 언어마다 따로다: 제목에 언어도 붙인다
 const boardLabel = (mode = boardMode(), level = boardLevel(mode), language = settings.languageKey) => {
   const parts = [BOARD_LABELS[mode] ?? mode, LANGUAGES[language]?.label ?? language];
@@ -1341,7 +1341,7 @@ function updateBatteryPrep() {
     Object.assign(document.createElement('div'), { className: 'prep-text' })
   );
   rival.lastChild.append(
-    Object.assign(document.createElement('b'), { textContent: `상대 ${batteryPrep.ladder % PERSONA_ORDER.length + 1}/${PERSONA_ORDER.length}${round > 1 ? ` (${round}회차)` : ''} · ${persona.name}` }),
+    Object.assign(document.createElement('b'), { textContent: `${persona.name} (상대 ${batteryPrep.ladder % PERSONA_ORDER.length + 1}/${PERSONA_ORDER.length}${round > 1 ? `, ${round}회차` : ''})` }),
     Object.assign(document.createElement('small'), { textContent: persona.blurb })
   );
   const weather = WEATHERS[batteryPrep.weather];
@@ -1353,7 +1353,7 @@ function updateBatteryPrep() {
     Object.assign(document.createElement('div'), { className: 'prep-text' })
   );
   weatherCard.lastChild.append(
-    Object.assign(document.createElement('b'), { textContent: `날씨 · ${weather.name}` }),
+    Object.assign(document.createElement('b'), { textContent: `날씨: ${weather.name}` }),
     Object.assign(document.createElement('small'), { textContent: weather.blurb })
   );
   document.getElementById('prepItems')?.replaceChildren(...batteryItemGuide());
@@ -2506,7 +2506,7 @@ function applyMode() {
   document.getElementById('rhythmHint').hidden = settings.mode !== 'rhythm';
   document.getElementById('defenseHint').hidden = settings.mode !== 'defense';
   document.body.dataset.mode = settings.mode;
-  document.getElementById('arcadeOverlayHint').textContent = arcade ? `${modeConfig().hint} · ${settings.mode === 'rhythm' ? '글자 키를 치면 시작' : '첫 글자를 치면 시작'}` : '';
+  document.getElementById('arcadeOverlayHint').textContent = arcade ? `${modeConfig().hint} ${settings.mode === 'rhythm' ? '글자 키를 치면 시작한다.' : '첫 글자를 치면 시작한다.'}` : '';
   applyKeyboardVisibility();
   renderInputBar();
   requestAnimationFrame(fitArcadeCanvas);

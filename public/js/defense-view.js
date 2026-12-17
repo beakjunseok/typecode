@@ -4480,6 +4480,22 @@ export class DefenseRenderer {
       context.stroke();
       const middle = top + SHOP_HEIGHT / 2;
       context.textBaseline = 'middle';
+      // 아주 좁은 칸(휴대폰 세로): 이름은 빼고 번호·아이콘·가격만 겹치지 않게 가운데 정렬
+      if (cellWidth < 64) {
+        context.textAlign = 'left';
+        context.font = canvasFont(9, 'code', 700);
+        context.fillStyle = SCENE.fog;
+        context.fillText(entry.hotkey, left + 7, top + 13);
+        context.textAlign = 'center';
+        context.font = canvasFont(15, 'ui', 500);
+        context.fillText(SHOP_ICONS[entry.item], left + cellWidth / 2, middle - 5);
+        context.font = canvasFont(10, 'ui', 600);
+        context.fillStyle = affordable ? SCENE.coin : SCENE.fog;
+        context.fillText(Number.isFinite(price) ? String(price) : '—', left + cellWidth / 2, middle + 12);
+        context.textAlign = 'left';
+        context.globalAlpha = 1;
+        continue;
+      }
       context.textAlign = 'left';
       context.font = canvasFont(10, 'code', 700);
       context.fillStyle = SCENE.fog;

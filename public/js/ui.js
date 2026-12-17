@@ -166,7 +166,10 @@ export function createUi(root = document) {
     elements.boardTitle.replaceChildren(document.createTextNode(isLive ? '전체 순위' : '이번 주 순위'));
     if (modeLabel) elements.boardTitle.append(element('small', 'board-meta', modeLabel));
     elements.boardTitle.title = isLive ? '구글 로그인 사용자마다 최고 기록 1개 · 신기록을 세우면 바뀐다' : `${week} · 이 기기에만 저장된 기록`;
-    elements.boardBadge.textContent = isLive ? '실시간' : '이 기기만';
+    const loadedAt = new Date();
+    elements.boardBadge.textContent = isLive
+      ? `${String(loadedAt.getHours()).padStart(2, '0')}:${String(loadedAt.getMinutes()).padStart(2, '0')} 기준`
+      : '이 기기만';
     elements.boardBadge.className = `badge ${isLive ? 'live' : 'local'}`;
     if (!entries.length) {
       elements.boardBody.replaceChildren(element('p', 'empty', isLive

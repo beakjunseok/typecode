@@ -7,13 +7,13 @@
 // look: 기본 캐릭터(레벨 1~4 디자인) 위에 덮을 색, taunts: 상황별 도발 대사(무작위 하나)
 export const PERSONAS = Object.freeze({
   rusher: Object.freeze({
-    name: '돌격봇', icon: '⚔', blurb: '셀만 뺏는다 — 아이템은 거의 안 봄',
+    name: '돌격봇', icon: '⚔', blurb: '셀만 뺏는다. 아이템은 거의 안 본다',
     ai: Object.freeze({ attack: 0.92, speed: 1, think: 0.8 }),
     look: Object.freeze({ base: 2, body: '#8a2a2a', bodyDark: '#4a1010', trim: '#ff6b4a', glow: '#ff6b4a' }),
     taunts: Object.freeze({ start: ['돌격 앞으로!', '네 배터리 내 거야!'], attack: ['한 칸 더!', '빼앗는 게 제일 빨라'], hurt: ['어딜 감히?!'], win: ['방전 완료!'], lose: ['후퇴… 후퇴다…'] })
   }),
   guardian: Object.freeze({
-    name: '수비봇', icon: '🛡', blurb: '아이템만 노린다 — 지나가는 걸 먼저 쳐야 한다',
+    name: '수비봇', icon: '🛡', blurb: '아이템만 노린다. 지나가는 걸 먼저 쳐야 한다',
     ai: Object.freeze({ attack: 0.06, speed: 1.05, think: 0.9 }),
     look: Object.freeze({ base: 1, body: '#2e5b4a', bodyDark: '#163027', trim: '#7fffc4', glow: '#7fffc4' }),
     taunts: Object.freeze({ start: ['아이템은 내가 다 줍지'], take: ['이것도 내 거', '줍줍'], hurt: ['앗, 내 셀…'], win: ['차곡차곡 모은 승리'], lose: ['다음엔 더 모을 거야'] })
@@ -65,7 +65,7 @@ export const BASE_ITEM = 'cell';
 // ---------- 바다 날씨 5종 ----------
 export const WEATHERS = Object.freeze({
   calm: Object.freeze({ name: '잔잔함', icon: '🌤', blurb: '평소 바다' }),
-  waves: Object.freeze({ name: '파도', icon: '🌊', blurb: '10초마다 큰 파도 — 두 탑이 크게 가라앉는다', every: 10, seconds: 1, sink: 0.4 }),
+  waves: Object.freeze({ name: '파도', icon: '🌊', blurb: '10초마다 큰 파도. 두 탑이 크게 가라앉는다', every: 10, seconds: 1, sink: 0.4 }),
   storm: Object.freeze({ name: '폭풍', icon: '⛈', blurb: '아이템이 2배로 많지만 빨리 지나간다', itemRate: 2, itemSpeed: 1.45 }),
   current: Object.freeze({ name: '해류', icon: '🌀', blurb: '아이템이 모두 방전봇 쪽에서 온다', direction: -1, itemSpeed: 1.2 }),
   ebb: Object.freeze({ name: '썰물', icon: '🏖', blurb: '가라앉는 속도가 느리다', sink: 0.6 })
