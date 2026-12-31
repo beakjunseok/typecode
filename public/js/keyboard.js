@@ -1,7 +1,7 @@
 // 화면 키보드: 다음에 칠 키(주황 점)와 필요한 Shift(반대 손), 손가락 구역, 누름 피드백을 보여준다.
 // 스킨(키캡 3단 배색·케이스·소재)과 LED(평상시 무늬 + 터치 반응)를 입힐 수 있다. 코드 토큰은 ASCII라 US ANSI 배열을 쓴다.
-import { skinArt } from './skin-art.js';
-import { SKIN_BOARDS } from './skin-boards.js';
+import { LAYOUT } from './keyboard-layout.js';
+import { keyColors, mix } from './skin-paint.js';
 import { createLedState } from './keyboard-led.js';
 import { getSkin, MATERIALS } from './keyboard-skins.js';
 
@@ -17,20 +17,7 @@ const FINGERS = Object.freeze({
   TH: { label: '엄지', hand: 'both', color: '#c792ea' }
 });
 
-// [기본 글자, Shift 글자, 손가락, 너비(1=기본 키)]
-const LAYOUT = [
-  [['`', '~', 'LP'], ['1', '!', 'LP'], ['2', '@', 'LR'], ['3', '#', 'LM'], ['4', '$', 'LI'], ['5', '%', 'LI'], ['6', '^', 'RI'],
-    ['7', '&', 'RI'], ['8', '*', 'RM'], ['9', '(', 'RR'], ['0', ')', 'RP'], ['-', '_', 'RP'], ['=', '+', 'RP'], ['Backspace', null, 'RP', 2]],
-  [['Tab', null, 'LP', 1.5], ['q', 'Q', 'LP'], ['w', 'W', 'LR'], ['e', 'E', 'LM'], ['r', 'R', 'LI'], ['t', 'T', 'LI'], ['y', 'Y', 'RI'],
-    ['u', 'U', 'RI'], ['i', 'I', 'RM'], ['o', 'O', 'RR'], ['p', 'P', 'RP'], ['[', '{', 'RP'], [']', '}', 'RP'], ['\\', '|', 'RP', 1.5]],
-  [['Caps', null, 'LP', 1.75], ['a', 'A', 'LP'], ['s', 'S', 'LR'], ['d', 'D', 'LM'], ['f', 'F', 'LI'], ['g', 'G', 'LI'], ['h', 'H', 'RI'],
-    ['j', 'J', 'RI'], ['k', 'K', 'RM'], ['l', 'L', 'RR'], [';', ':', 'RP'], ["'", '"', 'RP'], ['Enter', null, 'RP', 2.25]],
-  [['ShiftLeft', null, 'LP', 2.25], ['z', 'Z', 'LP'], ['x', 'X', 'LR'], ['c', 'C', 'LM'], ['v', 'V', 'LI'], ['b', 'B', 'LI'], ['n', 'N', 'RI'],
-    ['m', 'M', 'RI'], [',', '<', 'RM'], ['.', '>', 'RR'], ['/', '?', 'RP'], ['ShiftRight', null, 'RP', 2.75]],
-  [['Space', null, 'TH', 6.25]]
-];
-
-const DISPLAY_NAMES = { Backspace: '⌫ Back', Tab: 'Tab', Caps: 'Caps', Enter: 'Enter', ShiftLeft: 'Shift', ShiftRight: 'Shift', Space: '' };
+const DISPLAY_NAMES = { Backspace: '←', Tab: 'Tab', Caps: 'Caps', Enter: 'Enter', ShiftLeft: 'Shift', ShiftRight: 'Shift', Space: '', CtrlLeft: 'Ctrl', CtrlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', MetaLeft: 'Win', MetaRight: 'Fn', Menu: 'Menu' };
 const HOME_KEYS = new Set(['f', 'j']);
 const PRESS_FLASH_MS = 160;
 
@@ -71,6 +58,7 @@ export function createKeyboard(container, { compact = false, interactive = false
   if (!container) return createNullKeyboard();
   const keyElements = new Map();
   const ledKeys = [];
+  const keyFacts = new Map();
   let nextKeyIds = [];
   let offset = 0;
 
@@ -82,7 +70,7 @@ export function createKeyboard(container, { compact = false, interactive = false
     offset = 0;
     for (const [base, shifted, finger, width = 1] of row) {
       const key = document.createElement('div');
-      const role = ACCENT_KEYS.has(base) ? ' accent' : base.length > 1 ? ' mod' : '';
+      const role = ACCENT_KEYS.has(base) ? ' accent' : base.length > 1 && base !== 'Space' ? ' mod' : '';
       key.className = `key${base.length > 1 ? ' wide' : ''}${role}${HOME_KEYS.has(base) ? ' home' : ''}`;
       key.dataset.key = base;
       key.dataset.finger = finger;
@@ -111,44 +99,16 @@ export function createKeyboard(container, { compact = false, interactive = false
       // LED 좌표: 키 가운데의 가로 위치(키 단위)와 줄 번호
       key.ledIndex = ledKeys.length;
       ledKeys.push({ index: ledKeys.length, x: offset + width / 2, y: rowIndex, mod: base.length > 1, element: key });
+      keyFacts.set(base, { id: base, x: offset, y: rowIndex, width, role: role.trim() || 'alpha' });
       offset += width;
     }
     board.appendChild(rowElement);
   });
   const fingerHint = document.createElement('div');
   fingerHint.className = 'kb-hint';
-  // 떠 있는 키보드 무대: 스킨 카드 그림처럼 떠서 둥실거리고, 뒤로 LED 색 오라가 번진다(.kb-float)
-  const floating = document.createElement('div');
-  floating.className = 'kb-float';
-  // 그림과 맞춘 장식(루비·블랙홀·이진수 파편 등). 스킨별 CSS가 모양을 정한다
-  const decoration = document.createElement('div');
-  decoration.className = 'kb-deco';
-  decoration.setAttribute('aria-hidden', 'true');
-  floating.append(decoration, board);
-  container.classList.add('kb-stage');
-  container.replaceChildren(...(compact ? [floating] : [floating, fingerHint]));
+  container.replaceChildren(...(compact ? [board] : [board, fingerHint]));
 
   // ---------- 스킨·LED ----------
-  // CSS 색(#rgb, #rrggbb, rgb())이 밝은가(상대 휘도 0.55 이상). 못 읽으면 어둡다고 본다
-  function isLightColor(value) {
-    const text = String(value ?? '').trim();
-    let channels = null;
-    const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-    if (hex) {
-      const digits = hex[1].length === 3 ? [...hex[1]].map(digit => digit + digit).join('') : hex[1];
-      channels = [0, 2, 4].map(offset => parseInt(digits.slice(offset, offset + 2), 16));
-    } else {
-      const rgb = text.match(/^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/i);
-      if (rgb) channels = rgb.slice(1, 4).map(Number);
-    }
-    if (!channels) return false;
-    const [red, green, blue] = channels.map(channel => {
-      const unit = channel / 255;
-      return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue >= 0.55;
-  }
-
   const led = createLedState(ledKeys);
   const colors = [];
   let ledConfig = getSkin(null).led;
@@ -160,7 +120,6 @@ export function createKeyboard(container, { compact = false, interactive = false
   let lastFrameAt = 0;
   const clock = () => (globalThis.performance?.now() ?? Date.now()) / 1000;
 
-  const boardCache = { element: board };
   // 마지막으로 쓴 값을 항목(키)마다 기억해 두고 바뀐 것만 쓴다. O(1)
   function setIfChanged(target, name, value) {
     target.lastLed ??= {};
@@ -178,11 +137,6 @@ export function createKeyboard(container, { compact = false, interactive = false
       setIfChanged(key, '--led', ledCss(color));
       setIfChanged(key, '--led-a', (color.a * ledGlow).toFixed(2));
       if (shine) setIfChanged(key, '--led-text', color.a > 0.08 ? ledCss({ ...color, l: Math.max(color.l, 66) }) : '');
-    }
-    const space = colors[ledKeys.length - 1];
-    if (space) {
-      setIfChanged(boardCache, '--under', ledCss(space));
-      setIfChanged(boardCache, '--under-a', space.a.toFixed(2));
     }
   }
 
@@ -204,120 +158,25 @@ export function createKeyboard(container, { compact = false, interactive = false
     frameId = globalThis.requestAnimationFrame(loop);
   }
 
-  // 무대 꾸미기: 오라 색(LED 팔레트, 무지개면 원뿔 그라데이션), 등급(효과 세기), 카드 그림이 있으면 흐린 배경으로
-  function applyStage(skin) {
-    const palette = skin.led.palette;
-    const aura = palette === 'rainbow'
-      ? 'conic-gradient(from 0deg, #ff4d6d, #ffe066, #39ff88, #36e2ff, #a855f7, #ff4d6d)'
-      : palette.length > 1
-        ? `linear-gradient(120deg, ${palette.map(([hue, saturation, lightness]) => `hsl(${hue} ${saturation}% ${lightness}%)`).join(', ')})`
-        : `hsl(${palette[0][0]} ${palette[0][1]}% ${palette[0][2]}%)`;
-    floating.style.setProperty('--kb-aura', skin.led.pattern === 'off' ? 'rgba(255, 255, 255, 0.25)' : aura);
-    floating.dataset.rarity = skin.rarity;
-    floating.dataset.skin = skin.id;
-    const art = skinArt(skin.id);
-    if (art) container.style.setProperty('--kb-art', `url('${art}')`);
-    else container.style.removeProperty('--kb-art');
-    container.dataset.rarity = skin.rarity;
-    container.dataset.skin = skin.id;
-  }
-
-  // 정면 일러스트가 있는 스킨: 그림 한 장을 판으로 깔고, 키마다 같은 그림에서 제 자리만 잘라 보여 준다.
-  // 그래서 가만히 있을 땐 그림과 똑같고, 누르면 그 키캡만 내려간다. 좌표는 그림 대비 비율. O(키 수)
-  // 밝은 키캡 표시: 바탕색이 밝은 키는 LED를 '곱하기'로 물들인다(밝게 더하기는 흰 키캡에서 안 보임).
-  // 일반 스킨은 키 종류(글자·기능·강조)별 바탕색 밝기로 정하고, 그림 스킨은 그림의 밝은 키 목록(lightKeys)을 쓴다. O(키 수)
-  let lightRoles = { alpha: false, mod: false, accent: false };
-  function markLightKeysFromColors(colors) {
-    lightRoles = { alpha: isLightColor(colors.alphaBg), mod: isLightColor(colors.modBg), accent: isLightColor(colors.accentBg) };
-    for (const element of keyElements.values()) {
-      const role = element.classList.contains('accent') ? 'accent' : element.classList.contains('mod') ? 'mod' : 'alpha';
-      element.classList.toggle('led-light', lightRoles[role]);
-    }
-  }
-
-  function clearBoardArt() {
-    board.classList.remove('art-board');
-    board.style.removeProperty('--board');
-    board.style.removeProperty('--board-ratio');
-    board.style.removeProperty('--board-scale');
-    for (const element of keyElements.values()) {
-      element.classList.remove('art-light');
-      const role = element.classList.contains('accent') ? 'accent' : element.classList.contains('mod') ? 'mod' : 'alpha';
-      element.classList.toggle('led-light', lightRoles[role]);
-      for (const name of ['--kx', '--ky', '--kw', '--kh', '--art-legend', '--art-legend-dim', '--art-legend-shadow']) element.style.removeProperty(name);
-    }
-  }
-
-  // 그림 스킨의 키별 글씨 색(legendColors: { 키: '#rrggbb' }). 밝은 글씨는 어두운 그림자, 어두운 글씨는 밝은 그림자
-  function paintLegendColor(element, color) {
-    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) return;
-    const light = isLightColor(color);
-    element.style.setProperty('--art-legend', color);
-    element.style.setProperty('--art-legend-dim', `color-mix(in srgb, ${color} 68%, transparent)`);
-    element.style.setProperty('--art-legend-shadow', light ? '0 1px 2px rgba(0, 0, 0, 0.85), 0 0 6px rgba(0, 0, 0, 0.5)' : '0 1px 0 rgba(255, 255, 255, 0.55)');
-  }
-
-  function paintBoardArt(art) {
-    board.style.setProperty('--board', `url('${art.image}')`);
-    board.style.setProperty('--board-ratio', String(art.ratio));
-    board.style.setProperty('--board-scale', String(Number(art.scale) > 0 ? art.scale : 1.04));
-    const lightKeys = new Set(Array.isArray(art.lightKeys) ? art.lightKeys : []);
+  // 키캡마다 바탕(윗면)·옆벽·글자색을 넣는다. 배색 규칙은 skin-paint.js. O(키 수)
+  function paintKeycaps(skin) {
     for (const [keyId, element] of keyElements) {
-      element.classList.toggle('art-light', lightKeys.has(keyId));
-      element.classList.toggle('led-light', lightKeys.has(keyId));
-      paintLegendColor(element, art.legendColors?.[keyId]);
-      const box = art.keys[keyId];
-      if (!Array.isArray(box) || box.length !== 4) continue;
-      const [x, y, w, h] = box;
-      element.style.setProperty('--kx', String(x));
-      element.style.setProperty('--ky', String(y));
-      element.style.setProperty('--kw', String(w));
-      element.style.setProperty('--kh', String(h));
+      const { background, legend } = keyColors(skin, keyFacts.get(keyId));
+      element.style.setProperty('--cap', background);
+      element.style.setProperty('--cap-side', mix(background, '#000000', 0.3));
+      element.style.setProperty('--legend', legend);
     }
-    board.classList.add('art-board');
-  }
-
-  // 정면 일러스트가 있는 스킨: 그림 한 장을 판으로 깔고, 키마다 같은 그림에서 제 자리만 잘라 보여 준다.
-  // 그림을 다 받은 뒤에만 바꾼다. 못 받으면(네트워크·옛 캐시) 키캡이 투명해지지 않게 CSS 키보드를 그대로 둔다. O(키 수)
-  let boardArtToken = 0;
-  let currentSkin = null;
-  // 서버 덮어쓰기(키 좌표·글씨 색)를 받은 뒤 지금 스킨 그림을 다시 깐다
-  function refreshArt() {
-    if (currentSkin) applyBoardArt(currentSkin);
-  }
-
-  function applyBoardArt(skin) {
-    currentSkin = skin;
-    const art = SKIN_BOARDS[skin.id];
-    const token = ++boardArtToken;
-    clearBoardArt();
-    if (!art || typeof Image === 'undefined') return;
-    const probe = new Image();
-    probe.onload = () => { if (token === boardArtToken) paintBoardArt(art); };
-    probe.onerror = () => { if (token === boardArtToken) clearBoardArt(); };
-    probe.src = art.image;
   }
 
   // 스킨(아이디 또는 스킨 객체)을 입힌다. override = { pattern, reactive } 로 LED만 바꿀 수 있다
   function setSkin(skinOrId, override = null) {
     const skin = typeof skinOrId === 'string' || !skinOrId ? getSkin(skinOrId) : skinOrId;
     const material = MATERIALS[skin.material] ?? MATERIALS.pbt;
-    const { colors: palette } = skin;
-    const style = board.style;
-    style.setProperty('--kc-alpha-bg', palette.alphaBg);
-    style.setProperty('--kc-alpha-fg', palette.alphaFg);
-    style.setProperty('--kc-mod-bg', palette.modBg);
-    style.setProperty('--kc-mod-fg', palette.modFg);
-    style.setProperty('--kc-accent-bg', palette.accentBg);
-    style.setProperty('--kc-accent-fg', palette.accentFg);
-    style.setProperty('--case-bg', palette.case);
+    board.style.setProperty('--case', skin.colors.case);
+    board.style.setProperty('--case-side', mix(skin.colors.case, '#000000', 0.35));
     board.dataset.material = skin.material;
-    board.dataset.rarity = skin.rarity;
     board.dataset.skin = skin.id;
-    applyStage(skin);
-    markLightKeysFromColors(palette);
-    applyBoardArt(skin);
-    board.classList.toggle('underglow', skin.underglow);
+    paintKeycaps(skin);
     // 무늬를 직접 골랐으면(덮어쓰기) 약하게 빛나는 소재에서도 무늬가 보이게 최소 0.8
     ledGlow = override?.pattern ? Math.max(0.8, material.glow) : material.glow;
     shine = Boolean(material.shine);
@@ -369,7 +228,7 @@ export function createKeyboard(container, { compact = false, interactive = false
       nextKeyIds.push(shiftId);
       hint += ` + ${shiftId === 'ShiftLeft' ? '왼쪽' : '오른쪽'} Shift`;
     }
-    fingerHint.textContent = character === 'Backspace' ? '오타를 지운다 · 오른손 새끼 ⌫' : `다음 키 ${character === ' ' ? 'Space' : character} · ${hint}`;
+    fingerHint.textContent = character === 'Backspace' ? '← 키로 틀린 글자를 지운다' : hint;
     fingerHint.style.setProperty('--finger', FINGERS[info.finger].color);
   }
 
@@ -432,9 +291,9 @@ export function createKeyboard(container, { compact = false, interactive = false
   const setAudioSource = source => { audioSource = typeof source === 'function' ? source : null; };
 
   setSkin(null);
-  return { setNext, press, flashZone, showZones, setVisible, setSkin, setEnergy, setAudioSource, refreshArt, element: board };
+  return { setNext, press, flashZone, showZones, setVisible, setSkin, setEnergy, setAudioSource, element: board };
 }
 
 function createNullKeyboard() {
-  return { setNext() {}, press() {}, flashZone() {}, showZones() {}, setVisible() {}, setSkin() {}, setEnergy() {}, setAudioSource() {}, refreshArt() {}, element: null };
+  return { setNext() {}, press() {}, flashZone() {}, showZones() {}, setVisible() {}, setSkin() {}, setEnergy() {}, setAudioSource() {}, element: null };
 }

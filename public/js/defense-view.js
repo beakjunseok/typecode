@@ -991,7 +991,7 @@ export class DefenseRenderer {
     context.font = canvasFont(10, 'ui', 700);
     context.textAlign = 'center';
     context.textBaseline = 'bottom';
-    context.fillText('INBOUND', entry.x, entry.y - 2);
+    context.fillText('입구', entry.x, entry.y - 2);
   }
 
   // 설치 모드 안내 줄(HUD 아래)

@@ -626,7 +626,7 @@ export class BatteryRenderer {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillStyle = danger ? `rgba(255, 141, 156, ${0.5 + 0.4 * pulse})` : 'rgba(156, 195, 255, 0.42)';
-    context.fillText(danger ? '방전 직전! 셀을 충전한다' : '0% · 방전의 바다', width / 2, height - 14);
+    context.fillText(danger ? '방전 직전! 셀을 충전한다' : '0%', width / 2, height - 14);
     context.textAlign = 'start';
   }
 
@@ -1180,9 +1180,11 @@ export class BatteryRenderer {
 
     this.drawGauge(context, 12, middle, ratio('me'), SIDE_STYLE.me.label, false);
     context.fillStyle = SCENE.fog;
-    context.fillText('나', 46, middle);
+    context.font = canvasFont(12, 'ui', 700);
+    context.fillText('나', 47, middle);
+    context.font = canvasFont(12);
     context.fillStyle = SIDE_STYLE.me.label;
-    context.fillText(`${Math.round(ratio('me') * 100)}%`, 64, middle);
+    context.fillText(`${Math.round(ratio('me') * 100)}%`, 68, middle);
 
     const rivalName = isPvp(engine) ? rivalLabel(engine).slice(0, 8) : engine.persona ? `${PERSONAS[engine.persona].icon} ${PERSONAS[engine.persona].name}` : drainBotFor(engine.level).name;
     this.drawGauge(context, width - 40, middle, ratio('rival'), SIDE_STYLE.rival.label, true);
@@ -1194,7 +1196,7 @@ export class BatteryRenderer {
     context.fillText(percentText, width - 52 - context.measureText(rivalName).width, middle);
 
     const weather = WEATHERS[engine.weather];
-    const center = isPvp(engine) ? `ROUND ${engine.round} · ${engine.wins.mine}:${engine.wins.theirs}` : engine.persona ? `${weather?.icon ?? ''} ${weather?.name ?? ''}` : `STAGE ${engine.stage}`;
+    const center = isPvp(engine) ? `${engine.round}판 ${engine.wins.mine}:${engine.wins.theirs}` : engine.persona ? `${weather?.icon ?? ''} ${weather?.name ?? ''}` : `STAGE ${engine.stage}`;
     context.textAlign = 'center';
     const pillWidth = context.measureText(center).width + 22;
     context.fillStyle = 'rgba(28, 34, 64, 0.95)';

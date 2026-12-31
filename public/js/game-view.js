@@ -2,12 +2,12 @@
 // 2D 컨텍스트가 없는 환경(테스트용 가상 DOM 등)에서는 모든 그리기가 아무 일도 하지 않는다.
 import { TOKEN_KINDS } from './tokens.js';
 
-export const LABEL_FONT = "600 14px 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
+export const LABEL_FONT = "600 14px 'Icons', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
 // 캔버스 글꼴 역할: display = Galmuri11 픽셀 글꼴(12px 격자라 12의 배수에서 또렷함), ui = Pretendard, code = JetBrains Mono
 export const CANVAS_FONTS = Object.freeze({
-  display: "'Galmuri11', 'Pretendard Variable', ui-monospace, monospace",
-  ui: "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif",
-  code: "'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace"
+  display: "'Icons', 'Galmuri11', 'Pretendard Variable', ui-monospace, monospace",
+  ui: "'Icons', 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif",
+  code: "'Icons', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace"
 });
 export const canvasFont = (size, family = 'display', weight = 400) => `${weight} ${size}px ${CANVAS_FONTS[family]}`;
 
@@ -201,7 +201,7 @@ export function setFirstLetterHint(on) {
 }
 
 // 목표 머리 위 토큰 라벨: 조준 중이면 테두리 강조, 글자는 맞음(종류 색)/틀림(빨강)/다음(밑줄)/대기.
-export const LABEL_FONT_COMPACT = "600 12px 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
+export const LABEL_FONT_COMPACT = "600 12px 'Icons', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
 
 export function drawTokenLabel(context, centerX, bottomY, entity, states, { active, accent, dimmed = false, compact = false, attacker = null }) {
   const text = entity.token.text;

@@ -127,7 +127,15 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
     const gap = SPOT_PADDING + 12;
     let top;
     let side = 'none';
+    const roomRight = rect ? stageWidth - (rect.left + rect.width + gap) - 8 : 0;
+    const roomLeft = rect ? rect.left - gap - 8 : 0;
     if (!rect) top = Math.max(8, (stageHeight - bubbleHeight) / 2);
+    else if (!rect.element && Math.max(roomLeft, roomRight) >= bubbleWidth) {
+      // 움직이는 대상은 위아래에 다른 것이 겹치기 쉬워 넓은 옆자리에 먼저 둔다
+      top = Math.max(8, Math.min(stageHeight - bubbleHeight - 8, rect.top + rect.height / 2 - bubbleHeight / 2));
+      left = roomRight >= roomLeft ? rect.left + rect.width + gap : rect.left - gap - bubbleWidth;
+      side = 'beside';
+    }
     else if (rect.top + rect.height + gap + bubbleHeight <= stageHeight - 8) { top = rect.top + rect.height + gap; side = 'below'; }
     else if (rect.top - gap - bubbleHeight >= 8) { top = rect.top - gap - bubbleHeight; side = 'above'; }
     else {

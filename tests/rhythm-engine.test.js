@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RhythmEngine, RHYTHM_RULES, BeatClock, judgeTiming, laneOfCharacter, matchesNote, RHYTHM_MAX_POINTS_PER_CHARACTER } from '../public/js/rhythm-engine.js';
-import { RHYTHM_SONGS, RHYTHM_DIFFICULTIES, DIFFICULTY_ORDER, getSong, noteToMidi, parseMelody } from '../public/js/rhythm-songs.js';
+import { RHYTHM_SONGS, RHYTHM_DIFFICULTIES, DIFFICULTY_ORDER, SONG_BY_ID, getSong, noteToMidi, parseMelody } from '../public/js/rhythm-songs.js';
 import { stepSong, stepDifficulty, songLength } from '../public/js/song-select.js';
-import { getTokenPool } from '../public/js/tokens.js';
+import { getTokenPool, LANGUAGE_KEYS } from '../public/js/tokens.js';
+import { playSong, PLAYERS } from '../scripts/balance/rhythm-sim.mjs';
 
 const seeded = seed => {
   let value = seed;
@@ -121,7 +122,7 @@ test('글자마다 타이밍 판정, 일찍 누른 키는 무시, 범위 안 다
   assert.equal(engine.wrongKeystrokes, 0, '시작 키는 오타가 아님');
   assert.equal(engine.input(engine.notes[0].character, state.ms).reason, 'too_early', '리드인 중 키는 무시');
 
-  const offsets = [0, 0.02, -0.08, 0.13, 0.2];
+  const offsets = [0, 0.02, -0.08, 0.13, 0.2].map(offset => offset * RHYTHM_WINDOW_SCALES.normal);
   const expected = ['perfect', 'perfect', 'great', 'good', 'bad'];
   offsets.forEach((offset, index) => {
     const result = playNote(engine, engine.notes[index], offset, state);
@@ -234,7 +235,7 @@ test('오프셋: +80ms면 80ms 늦게 친 것이 PERFECT', () => {
   const result = playNote(engine, engine.notes[0], 0.08, state);
   assert.equal(result.judgement, 'perfect');
   const plain = startEngine({});
-  assert.equal(playNote(plain.engine, plain.engine.notes[0], 0.08, plain.state).judgement, 'great');
+  assert.equal(playNote(plain.engine, plain.engine.notes[0], 0.1, plain.state).judgement, 'great');
 });
 
 test('자동 연주: 전부 PERFECT로 끝나지만 클리어 마크·입력은 없다', () => {
@@ -261,7 +262,7 @@ test('서든데스: MISS 하나면 실패 / 노페일: HP 0이어도 끝까지, 
 
 test('퍼펙트 온리: GREAT가 나오면 실패', () => {
   const { engine, state } = startEngine({ rhythmOptions: { perfectOnly: true } });
-  playNote(engine, engine.notes[0], 0.08, state);
+  playNote(engine, engine.notes[0], 0.1, state);
   assert.equal(engine.outcome, 'failed');
 });
 
@@ -280,7 +281,7 @@ test('피버: PERFECT가 이어지면 레벨이 오르고 배율이 붙으며, M
   advanceTo(perfect.engine, perfect.engine.endTime + 1, perfect.state);
   assert.equal(perfect.engine.summary().clearMark, 'AP');
   const combo = startEngine({});
-  combo.engine.notes.forEach((note, index) => playNote(combo.engine, note, index === 3 ? 0.08 : 0, combo.state));
+  combo.engine.notes.forEach((note, index) => playNote(combo.engine, note, index === 3 ? 0.1 : 0, combo.state));
   advanceTo(combo.engine, combo.engine.endTime + 1, combo.state);
   const summary = combo.engine.summary();
   assert.equal(summary.clearMark, 'FC');
@@ -304,10 +305,10 @@ test('원이 오기 전에 누르면 다음 글자여도 오타, 곡 시작 전(
   assert.equal(engine.wrongKeystrokes, 2);
   assert.equal(engine.emptyPoors, 2, '공POOR로 센다');
   assert.equal(note.state, 'pending', '노트는 그대로');
-  advanceTo(engine, note.hitTime - 0.2, state);
+  advanceTo(engine, note.hitTime - 0.2 * RHYTHM_WINDOW_SCALES.normal, state);
   const early = engine.input(note.character, state.ms);
   assert.equal(early.correct, true, '판정 범위 안이면 맞음');
-  assert.equal(early.judgement, 'bad', '±0.15초보다 이르면 BAD');
+  assert.equal(early.judgement, 'bad', 'GOOD 범위보다 이르면 BAD');
 });
 
 test('롱노트: 길게 끄는 음은 막대가 되고, 꼬리까지 누르면 성공·일찍 떼면 끊김·떼는 신호가 없으면 자동 성공', () => {
@@ -372,7 +373,7 @@ function playAll(engine, state, offsetOf = () => 0) {
   return engine.summary();
 }
 
-test('노멀 게이지: 22에서 시작, 중간에 떨어지지 않고 끝에서 75% 이상이면 클리어', () => {
+test('노멀 게이지: 중간에 떨어지지 않고 끝에서 기준선 이상이면 클리어', () => {
   const missAll = startEngine({});
   assert.equal(missAll.engine.health, RHYTHM_GAUGES.normal.start);
   advanceTo(missAll.engine, missAll.engine.endTime * 0.6, missAll.state);
@@ -385,21 +386,21 @@ test('노멀 게이지: 22에서 시작, 중간에 떨어지지 않고 끝에서
   const good = startEngine({});
   const summary = playAll(good.engine, good.state, index => (index % 4 === 0 ? 0.15 : 0));
   assert.equal(summary.outcome, 'cleared');
-  assert.ok(summary.gaugeEnd >= 75);
+  assert.ok(summary.gaugeEnd >= RHYTHM_GAUGES.normal.clearAt);
 });
 
-test('하드 게이지: 0이 되면 바로 실패 · 이지는 기준선 60%', () => {
+test('하드 게이지: 0이 되면 바로 실패 · 이지는 기준선이 더 낮다', () => {
   const hard = startEngine({ rhythmOptions: { gauge: 'hard' } });
   assert.equal(hard.engine.health, 100);
   advanceTo(hard.engine, hard.engine.endTime + 1, hard.state);
   assert.equal(hard.engine.outcome, 'failed');
   assert.ok(hard.engine.gameTime < hard.engine.endTime, '곡 중간에 끝남');
   const easy = startEngine({ rhythmOptions: { gauge: 'easy' } });
-  assert.equal(easy.engine.gauge.clearAt, 60);
-  const summary = playAll(easy.engine, easy.state, index => (index % 3 === 0 ? 0.08 : 0));
+  assert.ok(easy.engine.gauge.clearAt < RHYTHM_GAUGES.normal.clearAt);
+  const summary = playAll(easy.engine, easy.state, index => (index % 3 === 0 ? 0.1 : 0));
   assert.equal(summary.clearLamp, 'FC');
   const easyClear = startEngine({ rhythmOptions: { gauge: 'easy' } });
-  const plain = playAll(easyClear.engine, easyClear.state, index => (index === 2 ? 0.5 : 0));
+  const plain = playAll(easyClear.engine, easyClear.state, index => (index === 2 ? 0.7 : 0));
   assert.equal(plain.clearLamp, 'EASY', 'MISS가 있으면 게이지 종류의 램프');
 });
 
@@ -437,7 +438,7 @@ test('롱노트 꼬리: 일찍 뗀 정도로 판정, 너무 이르면 끊김', (
   assert.equal(judgeRelease(0.15), 'great');
   assert.equal(judgeRelease(0.25), 'good');
   assert.equal(judgeRelease(0.4), null);
-  const { engine, state } = startEngine({});
+  const { engine, state } = startEngine({ difficulty: 'hard' });
   const hold = engine.notes.find(note => note.holdEnd);
   assert.ok(hold, '롱노트가 있는 곡');
   for (const note of engine.notes) {
@@ -504,4 +505,43 @@ test('AI 음원 곡: 글자는 템포 지도(박마다 음원 시각) + 실제 �
     assert.ok(event, `${song.id}: 마지막 글자도 음원의 그 소리 시각에`);
     assert.ok(engine.endTime - audioStart <= song.audio.seconds + RHYTHM_RULES.outroSeconds + 2, `${song.id}: 곡 끝`);
   }
+});
+
+test('난이도: EASY·NORMAL은 영문자 낱말만, 막대와 동시 노트는 뒤 난이도에서 나온다(언어 12종)', () => {
+  for (const language of LANGUAGE_KEYS) {
+    for (const difficulty of ['easy', 'normal']) {
+      const engine = create({ tokenPool: getTokenPool(language), songId: 'canon', difficulty });
+      assert.ok(engine.notes.every(note => /[a-z]/i.test(note.character)), `${language}/${difficulty} 기호 없음`);
+      assert.ok(engine.notes.every(note => !note.chord), `${language}/${difficulty} 동시 노트 없음`);
+    }
+    assert.equal(create({ tokenPool: getTokenPool(language), songId: 'canon', difficulty: 'easy' }).holdCount, 0);
+  }
+});
+
+test('실수가 번지지 않는다: 하나를 놓쳐도 다음 노트를 제때 치면 맞은 것으로 센다', () => {
+  const closePair = engine => engine.notes.findIndex((note, at) => at > 3 && at + 1 < engine.notes.length && !note.chord && !note.holdEnd && !engine.notes[at + 1].chord
+    && engine.notes[at + 1].character !== note.character && engine.notes[at + 1].hitTime - note.hitTime < 0.3);
+  const songId = [...SONG_BY_ID.keys()].find(id => closePair(startEngine({ difficulty: 'expert', songId: id }).engine) > 0);
+  assert.ok(songId, '간격이 좁은 두 노트가 있는 곡');
+  const { engine, state } = startEngine({ difficulty: 'expert', songId });
+  const index = closePair(engine);
+  engine.notes.slice(0, index).forEach(note => playNote(engine, note, 0, state));
+  const next = engine.notes[index + 1];
+  const result = playNote(engine, next, 0, state);
+  assert.equal(result.judgement, 'perfect');
+  assert.equal(engine.notes[index].judgement, 'miss');
+  assert.equal(engine.counts.miss, 1);
+});
+
+test('밸런스: 사람 모델로 재면 초보는 EASY·NORMAL을 깨고, EXPERT는 빠른 사람의 몫이다', () => {
+  const clearRate = (player, difficulty) => {
+    const runs = ['ode-to-joy', 'canon', 'can-can', 'turkish-march', 'twinkle', 'fur-elise'].filter(id => SONG_BY_ID.has(id))
+      .flatMap(songId => [1, 2, 3].map(seed => playSong({ songId, difficulty, player: PLAYERS[player], seed })));
+    return runs.filter(engine => engine.outcome === 'cleared').length / runs.length;
+  };
+  assert.ok(clearRate('초보(150타)', 'easy') >= 0.95);
+  assert.ok(clearRate('초보(150타)', 'normal') >= 0.85);
+  assert.ok(clearRate('보통(250타)', 'hard') >= 0.85);
+  assert.ok(clearRate('초보(150타)', 'expert') <= 0.4);
+  assert.ok(clearRate('빠름(400타)', 'expert') >= 0.9);
 });

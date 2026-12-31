@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="코드 문법 토큰을 하나씩 치는 개발자용 타자연습 게임. 구글 로그인 전체 랭킹.">
-<meta name="theme-color" content="#0e1222">
-<title>TYPE//CODE — 코드 문법 타자연습</title>
+<meta name="description" content="코드 낱말을 치는 타자 게임. 연습과 게임 네 가지.">
+<meta name="theme-color" content="#e3e7ea">
+<title>TYPE//CODE 타자 게임</title>
 <link rel="preload" href="/fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/shell.css">
 <script type="module" src="/js/main.js"></script>
 </head>
 <body>
@@ -33,48 +34,59 @@
   <symbol id="i-bot" viewBox="0 0 16 16"><rect x="2.75" y="5" width="10.5" height="8" rx="1.5"/><path d="M8 2.2V5M6 8.6h.1M10 8.6h.1M6.5 11h3"/></symbol>
   <symbol id="i-users" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.2"/><path d="M1.8 13.5c0-2.4 1.9-4 4.2-4s4.2 1.6 4.2 4"/><circle cx="11.6" cy="6" r="1.7"/><path d="M11.8 9.6c1.6.1 2.7 1.5 2.7 3.4"/></symbol>
   <symbol id="i-timer" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.25"/><path d="M8 9V6.4M6.3 1.8h3.4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M9.5 3L4.5 8l5 5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 16 16"><path d="M2 13.5h12M4 11V7.5M8 11V3M12 11V5.5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></symbol>
+  <symbol id="i-music-off" viewBox="0 0 16 16"><path d="M6 12.5V3.5l7.5-1.5v9"/><circle cx="4.3" cy="12.5" r="1.7"/><circle cx="11.8" cy="11" r="1.7"/><path d="M1.5 1.5l13 13"/></symbol>
 </svg>
 <div class="app" id="app">
   <header>
-    <div class="brand-row">
-      <div class="logo" aria-label="TYPE//CODE"><svg class="logo-mark" viewBox="0 0 32 36" aria-hidden="true"><defs><linearGradient id="logoScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cf0ff"/><stop offset="1" stop-color="#17a3cf"/></linearGradient></defs><rect x="3" y="2" width="26" height="32" rx="7" fill="#141c33" stroke="#aae1ff" stroke-opacity=".45" stroke-width="1.5"/><rect x="6.5" y="6" width="19" height="24" rx="4" fill="url(#logoScreen)"/><path d="M7 27.5 Q16 31 25 25" stroke="#0e1630" stroke-opacity=".28" stroke-width="3" fill="none"/><rect x="9" y="8.5" width="7" height="2" rx="1" fill="#4df0a6"/><ellipse cx="12.4" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><ellipse cx="19.6" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><circle cx="13.2" cy="16" r="1" fill="#fff"/><circle cx="20.4" cy="16" r="1" fill="#fff"/><path d="M13 22.2 Q16 25 19 22.2" stroke="#05111a" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>TYPE<span>//</span>CODE<i class="logo-caret" aria-hidden="true"></i></div>
-      <div class="account" id="accountArea" aria-label="랭킹 계정"></div>
-      <div class="mode-tabs" role="tablist" aria-label="연습 또는 게임">
-        <button type="button" class="keycap" data-section="practice" role="tab"><span class="keycap-icon"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg></span>연습</button>
-        <button type="button" class="keycap" data-section="game" role="tab"><span class="keycap-icon"><svg class="ico" aria-hidden="true"><use href="#i-gamepad"/></svg></span>게임</button>
-      </div>
-    </div>
-    <nav class="game-tabs" id="gameTabs" aria-label="게임 고르기" hidden>
-      <button type="button" class="game-tab" data-mode="throw"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>휴대폰 던지기</button>
-      <button type="button" class="game-tab" data-mode="battery"><svg class="ico" aria-hidden="true"><use href="#i-battery"/></svg>배터리 구조</button>
-      <button type="button" class="game-tab" data-mode="rhythm"><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg>코딩 리듬</button>
-      <button type="button" class="game-tab" data-mode="defense"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>컴퓨터 디펜스</button>
-    </nav>
-    <div class="controls">
-      <select id="languageSelect" aria-label="언어 선택"></select>
-      <select id="levelSelect" aria-label="난이도" hidden></select>
-      <div class="segmented" id="durationGroup" role="group" aria-label="제한 시간">
-        <button type="button" data-seconds="30">30s</button>
-        <button type="button" data-seconds="60">60s</button>
-        <button type="button" data-seconds="120">120s</button>
-        <button type="button" data-variant="timeattack" title="시간 연장: 20초로 시작, 토큰을 맞출 때마다 시간 추가"><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg>연장</button>
-      </div>
-      <div class="segmented" id="batteryVariantGroup" role="group" aria-label="대전 상대" hidden>
-        <button type="button" data-battery-variant="ai" title="방전봇(AI)과 대결"><svg class="ico" aria-hidden="true"><use href="#i-bot"/></svg>AI</button>
-        <button type="button" data-battery-variant="pvp" title="친구와 1:1 대결(방 코드)"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg>PvP</button>
-      </div>
-      <div class="icon-buttons">
-        <button type="button" class="points-total" id="pointsTotal" title="보유 뽑기 포인트 · 눌러서 뽑기">0P</button>
-        <button type="button" class="icon" id="soundToggle" aria-pressed="true" title="효과음" aria-label="효과음"><svg class="ico" aria-hidden="true"><use href="#i-sound"/></svg></button>
-        <button type="button" class="icon" id="bgmToggle" aria-pressed="true" title="배경음악" aria-label="배경음악"><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg></button>
-        <button type="button" class="icon" id="guideButton" title="게임 방법" aria-label="게임 방법"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg></button>
-        <button type="button" class="icon gacha-button" id="gachaButton" title="오늘의 키보드 뽑기" aria-label="오늘의 키보드 뽑기"><svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg></button>
-        <button type="button" class="icon" id="collectionButton" title="키보드 도감" aria-label="키보드 도감"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg></button>
-        <button type="button" class="icon" id="keyboardToggle" aria-pressed="true" title="화면 키보드" aria-label="화면 키보드"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
-        <button type="button" class="icon" id="restartButton" title="재시작 (Esc)" aria-label="재시작"><svg class="ico" aria-hidden="true"><use href="#i-restart"/></svg></button>
-      </div>
-    </div>
+    <button type="button" class="tool back" id="homeButton" hidden><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>처음으로</button>
+    <div class="logo" aria-label="TYPE//CODE"><svg class="logo-mark" viewBox="0 0 32 36" aria-hidden="true"><defs><linearGradient id="logoScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cf0ff"/><stop offset="1" stop-color="#17a3cf"/></linearGradient></defs><rect x="3" y="2" width="26" height="32" rx="7" fill="#141c33" stroke="#aae1ff" stroke-opacity=".45" stroke-width="1.5"/><rect x="6.5" y="6" width="19" height="24" rx="4" fill="url(#logoScreen)"/><path d="M7 27.5 Q16 31 25 25" stroke="#0e1630" stroke-opacity=".28" stroke-width="3" fill="none"/><rect x="9" y="8.5" width="7" height="2" rx="1" fill="#4df0a6"/><ellipse cx="12.4" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><ellipse cx="19.6" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><circle cx="13.2" cy="16" r="1" fill="#fff"/><circle cx="20.4" cy="16" r="1" fill="#fff"/><path d="M13 22.2 Q16 25 19 22.2" stroke="#05111a" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>TYPE<span>//</span>CODE</div>
+    <div class="account" id="accountArea" aria-label="랭킹 계정"></div>
   </header>
+  <main class="home" id="home" hidden>
+    <div class="game-caps">
+      <button type="button" class="game-cap" data-enter="practice"><span class="cap-key" aria-hidden="true">1</span><span class="cap-demo"><svg viewBox="0 0 220 96" aria-hidden="true"><g class="demo-word"><text x="38" y="38">c</text><text x="86" y="38">o</text><text x="134" y="38">d</text><text x="182" y="38">e</text></g>
+<g class="demo-keys"><g><rect class="side" x="16" y="52" width="44" height="40" rx="6"/><g class="top"><rect x="20" y="52" width="36" height="32" rx="5"/><text x="38" y="74">C</text></g></g><g><rect class="side" x="64" y="52" width="44" height="40" rx="6"/><g class="top"><rect x="68" y="52" width="36" height="32" rx="5"/><text x="86" y="74">O</text></g></g><g><rect class="side" x="112" y="52" width="44" height="40" rx="6"/><g class="top"><rect x="116" y="52" width="36" height="32" rx="5"/><text x="134" y="74">D</text></g></g><g><rect class="side" x="160" y="52" width="44" height="40" rx="6"/><g class="top"><rect x="164" y="52" width="36" height="32" rx="5"/><text x="182" y="74">E</text></g></g></g></svg></span><b>타자 연습</b><span class="cap-what">낱말을 그대로 친다</span></button>
+      <button type="button" class="game-cap" data-enter="throw"><span class="cap-key" aria-hidden="true">2</span><span class="cap-demo"><svg viewBox="0 0 220 96" aria-hidden="true"><g class="demo-robot"><path d="M172 14v-7"/><circle cx="172" cy="6" r="3"/><rect x="152" y="14" width="40" height="30" rx="5"/><rect class="eye" x="161" y="24" width="6" height="8"/><rect class="eye" x="177" y="24" width="6" height="8"/><rect class="plate" x="148" y="50" width="48" height="20" rx="4"/><text x="172" y="64">if</text></g>
+<g class="demo-phone"><rect x="-8" y="-14" width="16" height="28" rx="3"/><rect class="screen" x="-5" y="-10" width="10" height="17"/></g><path class="ground" d="M8 92h204"/></svg></span><b>휴대폰 던지기</b><span class="cap-what">쳐서 로봇을 맞힌다</span></button>
+      <button type="button" class="game-cap" data-enter="battery"><span class="cap-key" aria-hidden="true">3</span><span class="cap-demo"><svg viewBox="0 0 220 96" aria-hidden="true"><g class="demo-cells"><rect x="46" y="66" width="46" height="13" rx="3"/><rect x="46" y="50" width="46" height="13" rx="3"/><rect x="46" y="34" width="46" height="13" rx="3"/><rect x="46" y="18" width="46" height="13" rx="3"/></g><g class="demo-cells rival"><rect x="128" y="66" width="46" height="13" rx="3"/><rect x="128" y="50" width="46" height="13" rx="3"/></g><path class="wave" d="M-40 82q10-8 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0V100H-40z"/></svg></span><b>배터리 구조</b><span class="cap-what">쳐서 배터리를 쌓는다</span></button>
+      <button type="button" class="game-cap" data-enter="rhythm"><span class="cap-key" aria-hidden="true">4</span><span class="cap-demo"><svg viewBox="0 0 220 96" aria-hidden="true"><path class="lane" d="M50 4v88M90 4v88M130 4v88M170 4v88"/><path class="line" d="M30 72h160"/><g class="demo-note n1"><circle cx="70" cy="0" r="14"/><text x="70" y="5">f</text></g><g class="demo-note n2"><circle cx="150" cy="0" r="14"/><text x="150" y="5">o</text></g><g class="demo-note n3"><circle cx="110" cy="0" r="14"/><text x="110" y="5">r</text></g></svg></span><b>코딩 리듬</b><span class="cap-what">박자에 맞춰 친다</span></button>
+      <button type="button" class="game-cap" data-enter="defense"><span class="cap-key" aria-hidden="true">5</span><span class="cap-demo"><svg viewBox="0 0 220 96" aria-hidden="true"><path class="lane" d="M0 74h150"/><g class="demo-bugs"><circle cx="0" cy="74" r="8"/><circle cx="-34" cy="74" r="8"/></g><path class="shot" d="M78 56L62 74"/><g class="tower"><rect x="84" y="26" width="28" height="18" rx="4"/><path d="M90 40L78 56"/><rect x="92" y="44" width="12" height="16"/></g><g class="pc"><rect x="152" y="38" width="52" height="38" rx="4"/><rect class="screen" x="158" y="44" width="40" height="26"/><path d="M178 76v10M164 88h28"/></g></svg></span><b>컴퓨터 디펜스</b><span class="cap-what">코인을 벌어 막는다</span></button>
+    </div>
+    <div class="home-tools">
+      <button type="button" class="tool" id="handButton"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>내 기록</button>
+      <button type="button" class="tool gacha-button" id="gachaButton"><svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg>키보드 뽑기</button>
+      <button type="button" class="tool" id="collectionButton"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg>내 키보드</button>
+      <button type="button" class="points-total" id="pointsTotal" title="뽑기 포인트">0P</button>
+    </div>
+  </main>
+
+  <div class="play" id="play">
+  <div class="controls">
+    <h1 class="play-title" id="playTitle"></h1>
+    <label class="pick">언어<select id="languageSelect"></select></label>
+    <label class="pick" id="levelPick">난이도<select id="levelSelect"></select></label>
+    <div class="segmented" id="durationGroup" role="group" aria-label="연습 방식">
+      <button type="button" data-seconds="30">30초</button>
+      <button type="button" data-seconds="60">60초</button>
+      <button type="button" data-seconds="120">2분</button>
+      <button type="button" data-variant="timeattack">버티기</button>
+      <button type="button" data-variant="drill">약점 훈련</button>
+    </div>
+    <div class="segmented" id="batteryVariantGroup" role="group" aria-label="대전 상대" hidden>
+      <button type="button" data-battery-variant="ai">혼자</button>
+      <button type="button" data-battery-variant="pvp">친구랑</button>
+    </div>
+    <div class="icon-buttons">
+      <button type="button" class="tool" id="guideButton"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>방법</button>
+      <button type="button" class="tool" id="restartButton" title="Esc"><svg class="ico" aria-hidden="true"><use href="#i-restart"/></svg>다시</button>
+      <button type="button" class="tool" id="soundToggle" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-sound"/></svg>소리</button>
+      <button type="button" class="tool" id="bgmToggle" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg>음악</button>
+      <button type="button" class="tool" id="keyboardToggle" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg>키보드</button>
+    </div>
+  </div>
 
   <div class="timer-bar" aria-hidden="true"><div class="timer-fill" id="timerFill"></div></div>
 
@@ -99,7 +111,12 @@
       </div>
       <div class="queue" id="queueView" aria-hidden="true"></div>
     </div>
-    <div class="overlay" id="focusOverlay">여기를 눌러 시작 준비<br><span>첫 키부터 타이머가 돈다</span><button type="button" class="guide-open" data-guide-open>게임 방법</button></div>
+    <div class="race" id="race" hidden>
+      <div class="race-lane"><i class="race-ghost" id="raceGhost"></i><i class="race-me" id="raceMe"></i></div>
+      <span id="raceGap"></span>
+    </div>
+    <div class="drill-targets" id="drillTargets" hidden></div>
+    <div class="overlay" id="focusOverlay"><b class="start-key">눌러서 시작</b></div>
   </section>
 
   <section class="stage arcade" id="arcadeStage" aria-label="게임 화면" hidden>
@@ -112,14 +129,14 @@
     <div class="pvp-lobby" id="pvpLobby" hidden>
       <div class="pvp-card">
         <h3>친구와 배터리 구조 대결</h3>
-        <p class="pvp-sub">1:1로 3판 중 2판을 먼저 이기면 승리다. 언어와 난이도는 방장이 정한다.</p>
+        <p class="pvp-sub">3판 2선승</p>
         <div data-view="menu">
           <label class="pvp-field">내 이름 <input id="pvpName" maxlength="16" placeholder="익명" autocomplete="off"></label>
           <button type="button" class="primary pvp-wide" id="pvpCreate">방 만들기</button>
-          <label class="pvp-check"><input type="checkbox" id="pvpListed" checked> 열린 방 목록에 내 방을 보인다</label>
+          <label class="pvp-check"><input type="checkbox" id="pvpListed" checked> 아무나 들어올 수 있게</label>
           <div class="pvp-rooms-head"><span>열린 방</span><button type="button" class="icon" id="pvpRefresh" aria-label="열린 방 새로고침" title="새로고침"><svg class="ico" aria-hidden="true"><use href="#i-restart"/></svg></button></div>
           <ul class="pvp-rooms" id="pvpRooms" aria-live="polite"></ul>
-          <div class="pvp-or">또는 친구 방 코드로 참가</div>
+          <div class="pvp-or">방 코드로 들어가기</div>
           <div class="pvp-join">
             <input id="pvpCodeInput" maxlength="4" placeholder="코드 4자리" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">
             <button type="button" id="pvpJoin" disabled>참가</button>
@@ -160,7 +177,7 @@
       <ol class="song-list" role="listbox" aria-label="곡 목록"></ol>
       <div class="song-detail" aria-live="polite"></div>
     </div>
-    <div class="overlay" id="arcadeOverlay">여기를 눌러 시작 준비<br><span id="arcadeOverlayHint">첫 글자를 치면 시작한다</span><button type="button" class="guide-open" data-guide-open>게임 방법</button><button type="button" class="guide-open coach-replay" id="coachReplay" hidden>따라 하기 다시 켜기</button></div>
+    <div class="overlay" id="arcadeOverlay"><b class="start-key">눌러서 시작</b><span id="arcadeOverlayHint"></span><button type="button" class="guide-open coach-replay" id="coachReplay" hidden>따라 하기 다시 켜기</button></div>
     <div class="battery-prep" id="batteryPrep" hidden>
       <p class="prep-line" id="prepRival"></p>
       <p class="prep-line" id="prepWeather"></p>
@@ -171,69 +188,20 @@
 
   <textarea id="hiddenInput" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="타자 입력"></textarea>
 
-  <div class="console" id="consoleView" aria-live="polite"></div>
+  <p class="toast" id="toast" role="status" hidden></p>
 
   <section class="board" aria-label="전체 랭킹">
     <div class="board-head"><h2 id="boardTitle">전체 순위</h2><span class="badge" id="boardBadge">…</span></div>
     <div id="boardBody"><p class="empty">랭킹 불러오는 중…</p></div>
   </section>
 
-  <details class="rules" id="practiceHint">
-    <summary>연습 규칙</summary>
-    <ul>
-      <li>토큰을 맞게 치면 다음 토큰으로 넘어간다.</li>
-      <li>틀린 글자는 <kbd>Backspace</kbd>로 지운다. <kbd>Ctrl</kbd>+<kbd>Backspace</kbd>는 토큰 전체.</li>
-      <li><kbd>Enter</kbd>는 건너뛰기다(틀림 처리). <kbd>Esc</kbd>는 처음부터 다시 한다.</li>
-      <li>오타 없이 이어 치면 콤보. 10개부터 ×1.5, 30개부터 ×2.0.</li>
-      <li>구글 로그인하면 최고 기록 1개가 전체 순위에 자동으로 올라간다.</li>
-    </ul>
-  </details>
-  <details class="rules" id="throwHint" hidden>
-    <summary>휴대폰 던지기 규칙</summary>
-    <ul>
-      <li>로봇 발밑 낱말을 끝까지 치면 휴대폰이 날아간다. 첫 글자로 조준한다.</li>
-      <li>로봇 50대를 처치하면 보스가 나온다. 보스가 쏘는 패드 낱말을 쳐서 막는다.</li>
-      <li>로봇이 빨간 선을 넘으면 건전지가 1칸 닳는다. 3칸을 다 잃으면 진다.</li>
-      <li>💻 노트북은 한 번에 여러 개를 던진다. 🔋 건전지는 생명을 채운다.</li>
-      <li><kbd>Enter</kbd>로 조준을 풀고 다른 로봇을 노린다.</li>
-    </ul>
-  </details>
-  <details class="rules" id="defenseHint" hidden>
-    <summary>컴퓨터 디펜스 규칙</summary>
-    <ul>
-      <li>오른쪽 낱말을 치면 코인을 번다. 긴 낱말일수록 많이 번다.</li>
-      <li>상점(<kbd>1</kbd>~<kbd>7</kbd>)에서 타워를 고르고 빈 곳을 눌러 세운다. <kbd>Esc</kbd>로 취소.</li>
-      <li>세운 타워를 누르면 강화된다(최대 Lv.3). 컴퓨터를 누르면 컴퓨터가 강화된다.</li>
-      <li>4웨이브부터 드론이 온다. EMP포와 요격포만 맞힌다.</li>
-      <li>5웨이브마다 보스가 나온다. 25웨이브를 막으면 승리다.</li>
-    </ul>
-  </details>
-  <details class="rules" id="rhythmHint" hidden>
-    <summary>리듬 규칙</summary>
-    <ul>
-      <li>곡은 <kbd>↑</kbd><kbd>↓</kbd>, 난이도는 <kbd>←</kbd><kbd>→</kbd>로 고른다. 글자 키를 치면 시작한다.</li>
-      <li>원이 판정선에 닿는 순간 그 글자를 친다. 빠르거나 늦으면 GREAT·GOOD·BAD, 놓치면 MISS.</li>
-      <li>선으로 이어진 두 원은 동시에 친다. 꼬리 달린 노트는 꼬리 끝까지 누른 채 둔다.</li>
-      <li>대문자와 Shift 기호는 Shift 없이 쳐도 된다.</li>
-      <li>NORMAL은 곡이 끝날 때 게이지 75% 이상이면 클리어다.</li>
-      <li>수록곡은 저작권이 끝난 클래식과 민요, 직접 만든 곡, AI 음원이다. 출처는 곡 정보에 있다.</li>
-    </ul>
-  </details>
-  <details class="rules" id="batteryHint" hidden>
-    <summary>배터리 구조 규칙</summary>
-    <ul>
-      <li>두 탑은 계속 방전된다. 먼저 8칸을 채우거나 상대를 0칸으로 만들면 승리다.</li>
-      <li>상대 탑 꼭대기 낱말을 치면 반 칸을 뺏는다. 상대도 내 낱말을 노린다(빨간 밑줄).</li>
-      <li>아이템 낱말을 치면 충전된다. 저전력·발열·화면 꺼짐 같은 효과도 있다.</li>
-      <li>PvP는 방 코드로 친구와 1:1로 겨룬다. 순위에는 올라가지 않는다.</li>
-    </ul>
-  </details>
+  <details class="dev-log" hidden><summary>개발자 로그</summary><div class="console" id="consoleView"></div></details>
+  </div>
 </div>
 
 <div class="modal" id="resultModal" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
     <button type="button" class="modal-close" id="resultClose" aria-label="닫기" title="닫기">✕</button>
-    <div class="result-art" aria-hidden="true"></div>
     <h3 id="resultTitle">BUILD FINISHED</h3>
     <p class="sub" id="resultSub"></p>
     <div class="result-grid">
@@ -247,22 +215,30 @@
       <svg class="chart" id="wpmChart" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true"></svg>
     </div>
     <div class="result-section">
-      <div class="section-head"><span>자주 틀린 토큰</span></div>
+      <div class="section-head"><span>자주 틀린 낱말</span></div>
       <div class="chips" id="weakTokens"></div>
     </div>
+    <div class="result-section" id="handSection" hidden></div>
     <p class="result-points" id="resultPoints" hidden></p>
     <p class="pvp-result-note" id="pvpResultNote" hidden>PvP 결과는 랭킹에 올라가지 않는다</p>
     <label class="balance-consent" id="balanceConsent" hidden>
       <input type="checkbox" id="balanceConsentInput" checked>
-      <span>이 판의 아이템·카드 사용과 결과를 익명으로 보내 밸런스 조정에 쓰기 <small>(이름·입력 내용은 안 보냄)</small></span>
+      <span>이 판 결과를 익명으로 보내 난이도 조정에 쓴다</span>
     </label>
     <form id="saveForm">
       <p class="status" id="saveStatus" role="status"></p>
       <div class="actions">
-        <button type="button" id="retryButton">다시 하기</button>
-        <button type="submit" class="primary" id="saveButton">랭킹 등록</button>
+        <button type="button" class="primary" id="retryButton">다시 하기</button>
+        <button type="submit" id="saveButton">랭킹 등록</button>
       </div>
     </form>
+  </div>
+</div>
+<div class="modal" id="handModal" hidden>
+  <div class="card hand-card" role="dialog" aria-modal="true" aria-labelledby="handTitle">
+    <button type="button" class="modal-close" id="handClose" aria-label="닫기" title="닫기">✕</button>
+    <h3 id="handTitle">내 기록</h3>
+    <div id="handBody"></div>
   </div>
 </div>
 <div class="modal" id="accountModal" hidden>
@@ -283,12 +259,8 @@
   <div class="card guide-card" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
     <button type="button" class="modal-close" id="guideClose" aria-label="닫기" title="닫기 (Esc)">✕</button>
     <h3 id="guideTitle">게임 방법</h3>
-    <div class="guide-tabs" role="tablist">
-      <button type="button" role="tab" data-guide-tab="tutorial" aria-selected="true">한 단계씩</button>
-      <button type="button" role="tab" data-guide-tab="summary" aria-selected="false">조작키</button>
-    </div>
-    <div class="guide-panel" data-guide-panel="tutorial"></div>
-    <div class="guide-panel guide-summary" data-guide-panel="summary" hidden></div>
+    <div id="guideBody"></div>
+    <div class="actions"><button type="button" class="primary" id="guideStart">확인</button></div>
   </div>
 </div>
 <div class="modal gacha-modal" id="gachaModal" hidden>
@@ -297,9 +269,7 @@
     <h3 id="gachaTitle">오늘의 키보드 뽑기</h3>
     <p class="sub" id="gachaSub"></p>
     <div class="gacha-stage" id="gachaStage" data-phase="idle">
-      <div class="gacha-rays" aria-hidden="true"></div>
       <canvas class="gacha-canvas" id="gachaCanvas" aria-hidden="true"></canvas>
-      <img class="gacha-burst-art" src="/art/gacha-burst.webp" alt="" aria-hidden="true" decoding="async">
       <div class="gacha-capsule" id="gachaCapsule" aria-hidden="true">
         <span class="cap-shadow"></span>
         <span class="cap-body"><span class="cap-top"><span class="cap-mark">?</span></span></span>
@@ -307,14 +277,13 @@
       <div class="gacha-result" id="gachaResult" role="status" hidden>
         <div class="gacha-rarity" id="gachaRarity"></div>
         <div class="gacha-name" id="gachaName"></div>
-        <figure class="skin-art gacha-art" id="gachaArt" hidden><img alt="" decoding="async"></figure>
         <div class="gacha-preview" id="gachaPreview"></div>
         <div class="gacha-note" id="gachaNote"></div>
       </div>
       <div class="gacha-multi" id="gachaMultiGrid" hidden></div>
       <button type="button" class="gacha-back" id="gachaBack" hidden>10개 결과로</button>
       <div class="gacha-flash" aria-hidden="true"></div>
-      <p class="gacha-tap">눌러서 뽑기</p>
+      <p class="gacha-tap"></p>
     </div>
     <div class="gacha-pity" id="gachaPity"></div>
     <p class="gacha-points" id="gachaPoints"></p>
@@ -328,11 +297,12 @@
       <button type="button" id="gachaSkip" hidden>건너뛰기</button>
       <button type="button" id="gachaEquip" hidden>바로 장착</button>
     </div>
-    <details class="gacha-odds"><summary>등급별 확률 · 천장</summary>
+    <details class="gacha-odds"><summary>확률 보기</summary>
       <table id="gachaOdds"></table>
-      <p>무료 뽑기는 하루 한 번이다. 포인트 뽑기는 1회 100P, 10회 900P다.</p>
-      <p>포인트는 게임마다 시간당 비슷하게 쌓인다. 이기거나 어려운 난이도면 더 받는다. 한 판에 최대 5000P다.</p>
-      <p>10회 안에 희귀가, 30회 안에 영웅이, 60회 안에 전설이 반드시 나온다.</p>
+      <p>10회 뽑기에는 희귀 이상이 꼭 하나 들어 있다.</p>
+      <p>이기거나 어려운 난이도를 하면 포인트를 더 받는다.</p>
+      <p>10회 안에 희귀가, 30회 안에 영웅이, 60회 안에 전설이 꼭 나온다.</p>
+      <p id="gachaLegendary"></p>
     </details>
   </div>
 </div>
@@ -343,7 +313,6 @@
     <h3 id="collectionTitle">키보드 도감</h3>
     <p class="sub" id="collectionSub"></p>
     <div class="collection-detail">
-      <figure class="skin-art collection-art" id="collectionArt" hidden><img alt="" decoding="async"></figure>
       <div class="collection-preview" id="collectionPreview"></div>
       <div class="collection-info">
         <div class="collection-rarity" id="collectionRarity"></div>

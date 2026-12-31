@@ -40,14 +40,14 @@ export const JUDGEMENTS = Object.freeze(['perfect', 'great', 'good', 'bad', 'mis
 // hard: 100에서 시작해 0이 되면 바로 실패(회복은 작고 고정). 노페일이면 0이어도 계속
 // empty: 공POOR(원이 오기 전·다른 글자) — 콤보는 그대로, 게이지만 조금
 export const RHYTHM_GAUGES = Object.freeze({
-  easy: Object.freeze({ label: 'EASY', color: '#39ff88', start: 22, floor: 2, clearAt: 60, survival: false, recoveryTotal: 200, bad: -1.2, miss: -3.6, empty: -0.6 }),
-  normal: Object.freeze({ label: 'NORMAL', color: '#36e2ff', start: 22, floor: 2, clearAt: 75, survival: false, recoveryTotal: 160, bad: -2, miss: -6, empty: -1 }),
-  hard: Object.freeze({ label: 'HARD', color: '#ff4d6d', start: 100, floor: 0, clearAt: 0, survival: true, perfect: 0.16, great: 0.16, good: 0, bad: -5, miss: -9, empty: -2 })
+  easy: Object.freeze({ label: '쉬움', color: '#39ff88', start: 50, floor: 2, clearAt: 50, survival: false, recoveryTotal: 200, bad: -0.6, miss: -2, empty: 0 }),
+  normal: Object.freeze({ label: '보통', color: '#36e2ff', start: 40, floor: 2, clearAt: 60, survival: false, recoveryTotal: 160, bad: -1, miss: -3.5, empty: -0.3 }),
+  hard: Object.freeze({ label: '한 번에', color: '#ff4d6d', start: 100, floor: 0, clearAt: 0, survival: true, perfect: 0.16, great: 0.16, good: 0, bad: -5, miss: -9, empty: -2 })
 });
 export const GAUGE_ORDER = Object.freeze(Object.keys(RHYTHM_GAUGES));
 
 // 난이도별 판정 창 배율(쉬울수록 넓게). missAfter도 같이 늘고 준다
-export const RHYTHM_WINDOW_SCALES = Object.freeze({ easy: 1.25, normal: 1, hard: 0.9, expert: 0.8 });
+export const RHYTHM_WINDOW_SCALES = Object.freeze({ easy: 1.8, normal: 1.4, hard: 1.1, expert: 0.8 });
 // 롱노트 꼬리(떼는 순간) 판정: 꼬리보다 이만큼 일찍 떼도 그 판정. 그보다 일찍이면 끊김. 끝까지 누르고 있으면 PERFECT
 export const HOLD_RELEASE_WINDOWS = Object.freeze({ perfect: 0.1, great: 0.18, good: 0.26 });
 
@@ -108,6 +108,13 @@ const SHIFTED_TO_BASE = Object.freeze({ '~': '`', '!': '1', '@': '2', '#': '3', 
 export const matchesNote = (typed, expected) => typed === expected
   || (expected !== expected.toLowerCase() && typed === expected.toLowerCase())
   || SHIFTED_TO_BASE[expected] === typed;
+
+// 쉬운 난이도용 낱말: 영문자로만 된 것. 언어에 너무 적으면 원래 목록을 그대로 쓴다. O(n)
+const MINIMUM_LETTER_TOKENS = 8;
+export function lettersOnlyTokens(tokenPool, maxLength) {
+  const letters = (tokenPool ?? []).filter(token => /^[a-z]+$/i.test(token.text));
+  return letters.filter(token => token.text.length >= 2 && token.text.length <= maxLength).length >= MINIMUM_LETTER_TOKENS ? letters : tokenPool;
+}
 
 // 타이밍 판정. scale = 난이도별 판정 창 배율(RHYTHM_WINDOW_SCALES)
 export function judgeTiming(deltaSeconds, scale = 1) {
@@ -174,7 +181,8 @@ export class RhythmEngine extends TargetGameEngine {
     const song = getSong(songId);
     const difficultyKey = RHYTHM_DIFFICULTIES[difficulty] ? difficulty : 'normal';
     const chart = RHYTHM_DIFFICULTIES[difficultyKey];
-    super({ ...options, level: 2, mode: 'rhythm', maxTokenLength: chart.maxLength });
+    const tokenPool = chart.lettersOnly ? lettersOnlyTokens(options.tokenPool, chart.maxLength) : options.tokenPool;
+    super({ ...options, tokenPool, level: 2, mode: 'rhythm', maxTokenLength: chart.maxLength });
     this.song = song;
     this.difficultyKey = difficultyKey;
     this.chart = chart;
@@ -322,11 +330,12 @@ export class RhythmEngine extends TargetGameEngine {
   // 길게 끄는 음을 롱노트로: 꼬리 = min(음 길이, 다음 노트 - gapAfter, maxSeconds). minSeconds보다 짧으면 일반 노트. O(노트 수)
   markHolds(notes) {
     const { minBeats, minSeconds, maxSeconds, gapAfter } = RHYTHM_RULES.hold;
+    const allowed = this.chart.holds !== false;
     for (let index = 0; index < notes.length; index++) {
       const note = notes[index];
       note.holdEnd = null;
       note.holdState = null;
-      if (!(note.dur >= minBeats) || note.character === ' ' || note.chord) continue;
+      if (!allowed || !(note.dur >= minBeats) || note.character === ' ' || note.chord) continue;
       const next = notes[index + 1];
       const room = (next ? next.hitTime : Infinity) - gapAfter;
       const end = Math.min(note.hitTime + note.dur * this.beatSeconds, room, note.hitTime + maxSeconds);
@@ -352,7 +361,7 @@ export class RhythmEngine extends TargetGameEngine {
   // 분당 칠 글자 수 → 1~15 난이도 숫자(곡 목록 표시용)
   levelNumber() {
     const minutes = Math.max(0.1, (this.endTime - this.leadInBeats * this.beatSeconds) / 60);
-    return Math.max(1, Math.min(15, Math.round(this.notes.length / minutes / 16)));
+    return Math.max(1, Math.min(15, Math.round((this.notes.length / minutes / 16) * (this.difficultyKey === 'easy' ? 0.7 : 1))));
   }
 
   // ---------- 시간 ----------
@@ -555,8 +564,27 @@ export class RhythmEngine extends TargetGameEngine {
     // 원이 판정 범위(±missAfter) 밖에 있을 때 누르면, 다음 글자든 아니든 공POOR. 범위 안에서는 다음 글자만 맞다
     // 동시 노트는 두 글자 중 아무거나 먼저 쳐도 된다
     const target = [head, head.chordWith].find(note => note && note.state === 'pending' && matchesNote(character, note.character));
-    if (ahead > this.missAfter || !target) return this.wrongKey(head, character);
-    return this.hit(target);
+    if (ahead <= this.missAfter && target) return this.hit(target);
+    const following = this.followingNote(head, character);
+    if (!following) return this.wrongKey(head, character);
+    // 앞 노트를 놓치고 다음 노트를 제때 쳤다: 놓친 것만 MISS로 넘기고 이 노트는 인정한다(실수 하나가 줄줄이 번지지 않게)
+    for (let missed = this.headNote(); missed && missed.hitTime < following.hitTime; missed = this.headNote()) {
+      this.resolveMiss(missed);
+      if (this.status !== 'running') return { accepted: true, correct: false, reason: 'finished' };
+    }
+    return this.hit(following);
+  }
+
+  // 이미 지나간 노트들 뒤에서, 지금 GOOD 이상으로 칠 수 있는 같은 글자의 노트. 없으면 null. O(판정 범위 안 노트 수)
+  followingNote(head, character) {
+    const time = this.gameTime - this.offset;
+    const reach = RHYTHM_RULES.windows.good * this.windowScale;
+    if (head.hitTime >= time) return null;
+    for (let index = this.headIndex; index < this.notes.length && this.notes[index].hitTime <= time + reach; index++) {
+      const note = this.notes[index];
+      if (note.hitTime > head.hitTime && note.state === 'pending' && time - note.hitTime <= reach && matchesNote(character, note.character)) return note;
+    }
+    return null;
   }
 
   // 공POOR(IIDX): 원이 오기 전에 누르거나 다른 글자. 콤보·피버·점수·풀콤보는 그대로, 게이지만 조금 준다.

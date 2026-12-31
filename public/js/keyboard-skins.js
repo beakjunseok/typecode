@@ -52,7 +52,7 @@ const ledPalette = colors => colors === 'rainbow' ? 'rainbow' : colors.map(hex =
 
 // [id, 이름, 등급, 설명, 글자키 바탕, 글자키 글자, 기능키 바탕, 기능키 글자, 포인트 바탕, 포인트 글자, 케이스, 소재, LED 무늬, 터치 반응, LED 색, 추가]
 const ROWS = [
-  ['base', '블랙 RGB', 'common', '처음 받는 기본 키보드. 검은 키캡 아래로 무지개가 흐른다', '#1e2133', '#d8e0ff', '#161927', '#9aa4c8', '#232846', '#ffffff', '#0e1120', 'shine', 'wave', 'simple', 'rainbow'],
+  ['base', '첫 키보드', 'common', '처음 받는 흰 키보드', '#fbfbf9', '#1f2428', '#4b555d', '#ffffff', '#d93f28', '#ffffff', '#c3ccd2', 'pbt', 'off', 'simple', ['#ffc62e']],
 
   ['null-pointer', '널 포인터', 'common', '검정 키에 크림빛 글자. 케이스 가장자리에 하늘색 빛', '#171718', '#e8d6a0', '#1d1e20', '#cbb98a', '#2a2b2d', '#e8d6a0', '#0d0d0f', 'pbt', 'static', 'simple', ['#7fe6ff']],
   ['white-paper', '화이트 페이퍼', 'common', '검정 글자 흰 키. 불을 끈 종이처럼 담백하게', '#f7f2ea', '#171718', '#e2ddd2', '#303030', '#c5c7ca', '#171718', '#dcdcd8', 'pbt', 'off', 'none', ['#ffffff']],
@@ -123,9 +123,9 @@ export const SKIN_BY_ID = new Map(SKINS.map(skin => [skin.id, skin]));
 export const COLLECTIBLE_SKINS = Object.freeze(SKINS.filter(skin => skin.id !== DEFAULT_SKIN_ID));
 export const getSkin = id => SKIN_BY_ID.get(id) ?? SKIN_BY_ID.get(DEFAULT_SKIN_ID);
 
-// 가진 스킨들이 쓰는 LED 무늬·터치 반응 = 내 키보드에 고를 수 있는 LED 모드(꺼짐·없음은 항상)
+// 가진 스킨들이 쓰는 LED 무늬·터치 반응 = 내 키보드에 고를 수 있는 LED 모드(꺼짐·물결·없음은 항상)
 export function unlockedLedModes(ownedIds) {
-  const patterns = new Set(['off']);
+  const patterns = new Set(['off', 'wave']);
   const reactives = new Set(['none']);
   for (const id of ownedIds) {
     const skin = SKIN_BY_ID.get(id);

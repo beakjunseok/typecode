@@ -2107,7 +2107,7 @@ export class ThrowRenderer {
     // 가운데: 목표까지 처치 수
     context.textAlign = 'center';
     context.fillStyle = engine.winAt != null ? '#4df0a6' : engine.bossPhase ? '#ff5d73' : '#e6e9f5';
-    const progress = engine.bossPhase ? '👑 FINAL WAVE' : `🤖 ${Math.min(engine.totalKills(), THROW_RULES.goalKills)} / ${THROW_RULES.goalKills}`;
+    const progress = engine.bossPhase ? '👑 보스' : `🤖 ${Math.min(engine.totalKills(), engine.goalKills)} / ${engine.goalKills}`;
     context.fillText(progress, width / 2, HUD_HEIGHT / 2);
     const laptop = engine.laptopRemaining();
     context.textAlign = 'right';

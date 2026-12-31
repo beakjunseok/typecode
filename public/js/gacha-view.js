@@ -1,6 +1,5 @@
 // 키보드 뽑기 화면(연출·효과음)과 키보드 도감. 규칙은 gacha.js, 스킨은 keyboard-skins.js, 그리기는 keyboard.js.
-import { skinArt } from './skin-art.js';
-import { SKIN_BOARDS } from './skin-boards.js';
+import { skinPicture } from './skin-paint.js';
 import { createKeyboard } from './keyboard.js';
 import { SKINS, COLLECTIBLE_SKINS, RARITIES, RARITY_ORDER, getSkin, unlockedLedModes, skinsWithLedMode, MATERIALS } from './keyboard-skins.js';
 import { AMBIENT_NAMES, REACTIVE_NAMES, LED_LABELS } from './keyboard-led.js';
@@ -150,7 +149,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     gachaCanvas: byId('gachaCanvas'), gachaCapsule: byId('gachaCapsule'), gachaResult: byId('gachaResult'), gachaRarity: byId('gachaRarity'),
     gachaPreview: byId('gachaPreview'), gachaName: byId('gachaName'), gachaNote: byId('gachaNote'), gachaPity: byId('gachaPity'),
     gachaDraw: byId('gachaDraw'), gachaSkip: byId('gachaSkip'), gachaEquip: byId('gachaEquip'), gachaToCollection: byId('gachaToCollection'),
-    gachaOdds: byId('gachaOdds'), gachaSingle: byId('gachaSingle'), gachaMulti: byId('gachaMulti'),
+    gachaOdds: byId('gachaOdds'), gachaLegendary: byId('gachaLegendary'), gachaSingle: byId('gachaSingle'), gachaMulti: byId('gachaMulti'),
     gachaMultiGrid: byId('gachaMultiGrid'), gachaBack: byId('gachaBack'), gachaPoints: byId('gachaPoints'),
     collectionModal: byId('collectionModal'), collectionClose: byId('collectionClose'), collectionSub: byId('collectionSub'),
     collectionPreview: byId('collectionPreview'), collectionRarity: byId('collectionRarity'), collectionName: byId('collectionName'),
@@ -195,7 +194,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaButton.classList.toggle('has-draw', available);
     const affordable = state.points >= COSTS.single;
     elements.gachaButton.classList.toggle('has-draw', available || affordable);
-    elements.gachaButton.title = `${available ? '오늘의 무료 뽑기가 있다!' : `키보드 뽑기 — 무료 뽑기까지 ${untilMidnight()}`} · 포인트 ${state.points}P`;
+    elements.gachaButton.title = `${available ? '무료 뽑기 가능' : `무료 뽑기까지 ${untilMidnight()}`}`;
     elements.collectionButton.title = `키보드 도감 (${state.owned.length - 1}/${COLLECTIBLE_SKINS.length})`;
   }
 
@@ -204,7 +203,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     const rows = RARITY_ORDER.map(rarity => {
       const info = RARITIES[rarity];
       const count = COLLECTIBLE_SKINS.filter(skin => skin.rarity === rarity).length;
-      return `<tr style="--rarity:${info.color}"><td class="odds-name">${STARS(info.stars)} ${info.label}</td><td>${(info.rate * 100).toFixed(1)}%</td><td>${count}종</td><td>중복 시 조각 ${info.refund}</td></tr>`;
+      return `<tr style="--rarity:${info.color}"><td class="odds-name">${STARS(info.stars)} ${info.label}</td><td>${(info.rate * 100).toFixed(1)}%</td><td>${count}종</td><td>또 나오면 조각 ${info.refund}개</td></tr>`;
     });
     elements.gachaOdds.innerHTML = `<tbody>${rows.join('')}</tbody>`;
   }
@@ -216,14 +215,15 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaSingle.disabled = state.points < COSTS.single || Boolean(drawing);
     elements.gachaSingle.innerHTML = `1회 <small>${COSTS.single}P</small>`;
     elements.gachaMulti.disabled = state.points < COSTS.multi || Boolean(drawing);
-    elements.gachaMulti.innerHTML = `10회 <small>${COSTS.multi}P · 희귀 이상 1개 보장</small>`;
-    elements.gachaPoints.innerHTML = `보유 포인트 <b>${state.points}P</b> · 게임을 하면 쌓인다`;
-    elements.gachaSub.textContent = available ? '하루 한 번은 무료다. 그다음은 포인트로 뽑는다' : '오늘의 무료 뽑기는 끝났다. 포인트로 더 뽑는다';
+    elements.gachaMulti.innerHTML = `10회 <small>${COSTS.multi}P</small>`;
+    elements.gachaPoints.innerHTML = `보유 포인트 <b>${state.points}P</b>`;
+    elements.gachaSub.textContent = available ? '하루 한 번 무료' : '게임을 하면 포인트가 쌓인다';
+    elements.gachaLegendary.textContent = `지금 전설이 나올 확률은 ${(legendaryChance(state) * 100).toFixed(1)}%다. 안 나올수록 오른다.`;
     const left = (limit, count) => Math.max(1, limit - count);
     elements.gachaPity.innerHTML = [
-      `<span style="--rarity:${RARITIES.rare.color}">희귀 이상 확정까지 <b>${left(PITY.rare, state.pity.rare)}</b>회</span>`,
-      `<span style="--rarity:${RARITIES.epic.color}">영웅 이상 <b>${left(PITY.epic, state.pity.epic)}</b>회</span>`,
-      `<span style="--rarity:${RARITIES.legendary.color}">전설 <b>${left(PITY.legendary, state.pity.legendary)}</b>회 · 지금 확률 ${(legendaryChance(state) * 100).toFixed(1)}%</span>`,
+      `<span style="--rarity:${RARITIES.rare.color}">희귀까지 <b>${left(PITY.rare, state.pity.rare)}</b>회</span>`,
+      `<span style="--rarity:${RARITIES.epic.color}">영웅까지 <b>${left(PITY.epic, state.pity.epic)}</b>회</span>`,
+      `<span style="--rarity:${RARITIES.legendary.color}">전설까지 <b>${left(PITY.legendary, state.pity.legendary)}</b>회</span>`,
       `<span>키캡 조각 <b>${state.fragments}</b></span>`
     ].join('');
   }
@@ -248,9 +248,8 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaName.textContent = result.skin.name;
     elements.gachaNote.innerHTML = result.duplicate
       ? `이미 있는 키보드 · 키캡 조각 <b>+${result.refund}</b>`
-      : `<span class="new-badge">NEW</span> ${MATERIALS[result.skin.material].label} 키캡에 ${LED_LABELS[result.skin.led.pattern]} LED`;
+      : `<span class="new-badge">새 키보드</span> ${MATERIALS[result.skin.material].label} 키캡`;
     revealKeyboard.setSkin(result.skin);
-    showArt(document.getElementById('gachaArt'), result.skin, true);
     elements.gachaResult.hidden = false;
     elements.gachaEquip.hidden = result.duplicate && state.equipped === result.skin.id;
     elements.gachaEquip.disabled = state.equipped === result.skin.id;
@@ -337,10 +336,10 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
       const info = RARITIES[entry.rarity];
       const { colors } = entry.skin;
       return `<button type="button" class="multi-card rank-${RARITY_ORDER.indexOf(entry.rarity)}" data-index="${index}" style="--rarity:${info.color};--case:${colors.case};--alpha:${colors.alphaBg};--mod:${colors.modBg};--accent:${colors.accentBg};--delay:${instant ? 0 : index * 110}ms" aria-label="${entry.skin.name} (${info.label})">
-        ${swatch(entry.skin)}${skinArt(entry.skin.id) ? '' : '</span>'}
+        ${skinPicture(entry.skin)}
         <span class="tile-stars">${'★'.repeat(info.stars)}</span>
         <span class="tile-name">${entry.skin.name}</span>
-        ${entry.duplicate ? `<span class="multi-dup">+${entry.refund} 조각</span>` : '<span class="new-badge">NEW</span>'}
+        ${entry.duplicate ? `<span class="multi-dup">+${entry.refund} 조각</span>` : '<span class="new-badge">새 키보드</span>'}
       </button>`;
     }).join('');
     elements.gachaMultiGrid.hidden = false;
@@ -382,48 +381,17 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     }).join('');
   }
 
-  // 스킨 카드 그림: 있으면 보이고, 아직 없는 키보드(미보유)는 어둡게 실루엣만
-  function showArt(figure, skin, owned) {
-    if (!figure) return;
-    const source = skinArt(skin.id);
-    figure.hidden = !source;
-    if (!source) return;
-    const image = figure.querySelector('img');
-    if (image.getAttribute('src') !== source) image.src = source;
-    image.alt = `${skin.name} 카드 그림`;
-    figure.classList.toggle('locked', !owned);
-    figure.style.setProperty('--rarity', RARITIES[skin.rarity].color);
-  }
-
-  // 견본 칸: 그림이 있으면 그림 썸네일, 없으면 키캡 색 견본(여는 태그만, 닫는 쪽은 부르는 곳에서)
-  // 목록 썸네일: 정면 키보드 그림(가로로 길어 칸에 딱 맞다)을 먼저, 없으면 카드 그림, 둘 다 없으면 색 견본
-  function swatch(skin) {
-    const board = SKIN_BOARDS[skin.id]?.image;
-    const source = board ?? skinArt(skin.id);
-    return source
-      ? `<span class="swatch art${board ? ' board' : ''}" aria-hidden="true" style="background-image:url('${source}')"></span>`
-      : '<span class="swatch" aria-hidden="true"><i class="a"></i><i class="a"></i><i class="m"></i><i class="x"></i>';
-  }
-
   function tile(skin) {
     const owned = state.owned.includes(skin.id);
     const info = RARITIES[skin.rarity];
     const { colors } = skin;
     const classes = ['skin-tile', owned ? 'owned' : 'locked', skin.id === selectedId ? 'selected' : '', skin.id === state.equipped ? 'equipped' : ''].filter(Boolean).join(' ');
     return `<button type="button" class="${classes}" data-skin="${skin.id}" style="--rarity:${info.color};--case:${colors.case};--alpha:${colors.alphaBg};--mod:${colors.modBg};--accent:${colors.accentBg};--fg:${colors.alphaFg}" aria-label="${skin.name} (${info.label}${owned ? '' : ', 미보유'})">
-      ${swatch(skin)}${skinArt(skin.id) ? '' : `<i class="led" style="--led:${ledDot(skin)}"></i></span>`}
+      ${skinPicture(skin)}
       <span class="tile-stars">${'★'.repeat(info.stars)}</span>
       <span class="tile-name">${skin.name}</span>
       ${skin.id === state.equipped ? '<span class="tile-tag">장착 중</span>' : owned ? '' : '<span class="tile-lock" aria-hidden="true">🔒</span>'}
     </button>`;
-  }
-
-  function ledDot(skin) {
-    const palette = skin.led.palette;
-    if (skin.led.pattern === 'off') return 'transparent';
-    if (palette === 'rainbow') return 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)';
-    const stops = palette.map(([hue, saturation, lightness]) => `hsl(${hue} ${saturation}% ${lightness}%)`);
-    return stops.length > 1 ? `linear-gradient(135deg, ${stops.join(', ')})` : stops[0];
   }
 
   function renderGrid() {
@@ -446,9 +414,8 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.collectionDesc.textContent = skin.description;
     const reactive = skin.led.reactive;
     const touch = !reactive || reactive === 'none' ? '' : reactive === 'simple' ? ' 누른 키가 빛난다.' : ` 누르면 ${LED_LABELS[reactive]}.`;
-    elements.collectionLed.textContent = `${MATERIALS[skin.material].label} 키캡에 ${LED_LABELS[skin.led.pattern]} LED.${touch}`;
+    elements.collectionLed.textContent = `${MATERIALS[skin.material].label} 키캡.${skin.led.pattern === 'off' ? '' : ` 불빛은 ${LED_LABELS[skin.led.pattern]}.`}${touch}`;
     previewKeyboard.setSkin(skin, equipped ? effectiveOverride() : null);
-    showArt(document.getElementById('collectionArt'), skin, owned);
     elements.collectionEquip.hidden = !owned;
     elements.collectionEquip.disabled = equipped;
     elements.collectionEquip.textContent = equipped ? '장착 중' : '장착하기';
@@ -474,7 +441,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
 
   function renderCollection() {
     const owned = state.owned.length - 1;
-    elements.collectionSub.textContent = `${COLLECTIBLE_SKINS.length}개 중 ${owned}개 모았다. 키캡 조각 ${state.fragments}개.`;
+    elements.collectionSub.textContent = `뽑은 키보드 ${owned}/${COLLECTIBLE_SKINS.length}   키캡 조각 ${state.fragments}`;
     renderFilters();
     renderGrid();
     renderDetail();

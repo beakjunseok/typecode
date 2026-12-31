@@ -113,6 +113,17 @@ const MAX_LAPTOP_SHOTS = Math.max(...ITEM_TIERS.laptop.shots);
 // 두 번째 노트북이 첫 번째보다 늦게 손을 떠나는 시간(초)
 const SECOND_SHOT_DELAY = 0.1;
 
+// 던지기만의 난이도(다른 게임과 따로). 사람 모델(scripts/balance/throw-sim.mjs)로 재서 정했다.
+// 순위에 오르는 Lv.4는 예전 값 그대로다. goalKills를 잡으면 보스가 온다
+export const THROW_LEVELS = Object.freeze({
+  1: Object.freeze({ speed: 0.3, spawn: 2.1, goalKills: 25, maxTokenLength: 7 }),
+  2: Object.freeze({ speed: 0.5, spawn: 1.6, goalKills: 35, maxTokenLength: 10 }),
+  3: Object.freeze({ speed: 0.75, spawn: 1.15, goalKills: 50, maxTokenLength: 14 }),
+  4: Object.freeze({ speed: 1.55, spawn: 0.68, goalKills: 50, maxTokenLength: 22 })
+});
+
+const MINIMUM_SHORT_TOKENS = 30;
+
 export const THROW_RULES = Object.freeze({
   lanes: 4,
   playerX: 0.09,
@@ -146,7 +157,14 @@ export const filterThrowTokens = filterArcadeTokens;
 
 export class ThrowEngine extends TargetGameEngine {
   constructor(options) {
-    super({ ...options, mode: 'throw' });
+    const { speed, spawn, goalKills, maxTokenLength } = THROW_LEVELS[options.level] ?? THROW_LEVELS[2];
+    // 쉬운 난이도는 짧은 낱말만. 짧은 낱말이 모자란 언어면 원래 길이를 쓴다
+    const requested = options.maxTokenLength ?? ARCADE_RULES.maxTokenLength;
+    const shorter = Math.min(requested, maxTokenLength);
+    const enough = filterArcadeTokens(options.tokenPool ?? [], shorter).length >= MINIMUM_SHORT_TOKENS;
+    super({ ...options, mode: 'throw', maxTokenLength: enough ? shorter : requested });
+    this.difficulty = { ...this.difficulty, speed, spawn };
+    this.goalKills = goalKills;
     this.lanes = Number.isInteger(options.lanes) && options.lanes >= 2 && options.lanes <= 6 ? options.lanes : THROW_RULES.lanes;
     this.robots = [];
     this.items = [];
@@ -387,7 +405,7 @@ export class ThrowEngine extends TargetGameEngine {
 
   // 목표 처치 수를 채우면 마지막 웨이브(보스전)가 시작된다. 일반 로봇은 더 나오지 않는다
   checkGoal() {
-    if (this.bossPhase || this.totalKills() < THROW_RULES.goalKills) return;
+    if (this.bossPhase || this.totalKills() < this.goalKills) return;
     // 보스는 셋 중 무작위(bossKind를 미리 정해 두면 그 보스)
     const kinds = Object.keys(BOSS_KINDS);
     this.bossKind ??= kinds[Math.floor(this.random() * kinds.length)];
@@ -813,6 +831,6 @@ export class ThrowEngine extends TargetGameEngine {
     const boss = this.boss();
     const bossDefeated = this.bossPhase === 'defeated';
     const bossDamage = bossDefeated ? 1 : boss && boss.maxHp > 0 ? Math.max(0, Math.min(1, 1 - boss.hp / boss.maxHp)) : 0;
-    return { kills: { ...this.kills }, totalKills: this.totalKills(), goalKills: THROW_RULES.goalKills, bossDefeated, bossDamage, outcome: this.outcome ?? 'overrun', bossKind: this.bossKind ?? null, itemLog: { ...this.itemLog } };
+    return { kills: { ...this.kills }, totalKills: this.totalKills(), goalKills: this.goalKills, bossDefeated, bossDamage, outcome: this.outcome ?? 'overrun', bossKind: this.bossKind ?? null, itemLog: { ...this.itemLog } };
   }
 }

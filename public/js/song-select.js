@@ -20,13 +20,14 @@ export function stepSpeed(speed, delta) {
   return RHYTHM_SPEEDS[Math.min(RHYTHM_SPEEDS.length - 1, Math.max(0, index + delta))];
 }
 
+export const DIFFICULTY_NAMES = Object.freeze({ easy: '쉬움', normal: '보통', hard: '어려움', expert: '최고' });
 const RANK_ORDER = Object.freeze(['S', 'A', 'B', 'C', 'D', 'F']);
 
 // 클리어 램프 이름(목록 배지 · 자세히). 예전 기록은 mark(FC/AP)만 있으므로 그것을 램프로 쓴다
 export const LAMP_LABELS = Object.freeze({ FAILED: 'FAILED', ASSIST: 'ASSIST', EASY: 'EASY CLEAR', CLEAR: 'CLEAR', HARD: 'HARD CLEAR', FC: 'FULL COMBO', AP: 'ALL PERFECT' });
 const GAUGE_HINTS = Object.freeze({
-  easy: '끝날 때 60% 이상이면 클리어. 덜 깎인다',
-  normal: '22%에서 시작한다. 끝날 때 75% 이상이면 클리어',
+  easy: '끝날 때 절반 넘게 차 있으면 성공',
+  normal: '끝날 때 60% 넘게 차 있으면 성공',
   hard: '100%에서 시작한다. 0이 되면 바로 실패'
 });
 export const lampOfRecord = record => record?.lamp ?? record?.mark ?? null;
@@ -81,7 +82,7 @@ function renderList(list, { songId, difficulty, levelOf, bestOf }) {
     text.append(element('span', 'song-title', song.title), element('span', 'song-composer', song.composer));
     const level = element('span', 'song-level', String(levelOf(song.id, difficulty)));
     level.style.color = RHYTHM_DIFFICULTIES[difficulty].color;
-    level.title = `${RHYTHM_DIFFICULTIES[difficulty].label} 레벨`;
+    level.title = `${DIFFICULTY_NAMES[difficulty]} 레벨`;
     if (song.ai) text.querySelector('.song-title').append(element('span', 'ai-badge', 'AI'));
     if (CHORD_ACCENT_SONGS.has(song.id)) text.querySelector('.song-title').append(element('span', 'ai-badge chord-badge', '동시'));
     const rank = bestRankOfSong(song.id, bestOf);
@@ -94,12 +95,14 @@ function renderList(list, { songId, difficulty, levelOf, bestOf }) {
   list.querySelector('.selected')?.scrollIntoView?.({ block: 'nearest' });
 }
 
-function renderDetail(detail, { songId, difficulty, focused, levelOf, bestOf, options, suggestedOffsetMs }) {
+function renderDetail(detail, { songId, difficulty, levelOf, bestOf, options, suggestedOffsetMs }) {
   const song = getSong(songId);
+  // 다시 그려도 펼쳐 둔 설정은 그대로 둔다
+  const optionsOpen = detail.querySelector('.song-more')?.open ?? false;
   const title = element('h3', 'song-detail-title', song.title);
-  const meta = element('p', 'song-detail-meta', `${song.composer}${song.died ? ` (†${song.died})` : ''}`);
+  const meta = element('p', 'song-detail-meta', `${song.composer}`);
   const facts = element('dl', 'song-facts');
-  for (const [label, value] of [['BPM', song.bpm], ['길이', songLength(song)], ['박자', `${song.beatsPerBar}/4`]]) {
+  for (const [label, value] of [['길이', songLength(song)], ['빠르기', song.bpm]]) {
     const item = element('div');
     item.append(element('dt', '', label), element('dd', '', String(value)));
     facts.append(item);
@@ -115,7 +118,7 @@ function renderDetail(detail, { songId, difficulty, focused, levelOf, bestOf, op
     chip.style.setProperty('--chip', config.color);
     chip.setAttribute('role', 'radio');
     chip.setAttribute('aria-checked', String(key === difficulty));
-    chip.append(element('span', 'chip-label', config.label), element('span', 'chip-level', String(levelOf(song.id, key))));
+    chip.append(element('span', 'chip-label', DIFFICULTY_NAMES[key]), element('span', 'chip-level', String(levelOf(song.id, key))));
     chips.append(chip);
   }
   const best = bestOf(song.id, difficulty);
@@ -126,7 +129,7 @@ function renderDetail(detail, { songId, difficulty, focused, levelOf, bestOf, op
     const lamp = lampOfRecord(best);
     if (lamp) record.append(lampBadge(lamp, false));
   } else {
-    record.textContent = '이 난이도는 아직 기록이 없다';
+    record.textContent = '';
   }
   const credit = element('p', 'song-source');
   const sourceText = song.ai ? `AI로 만든 곡 · ${song.license}` : song.license ? `악보 출처 · ${song.license}` : song.died === null && /작곡/.test(song.source ?? '') ? 'TYPE//CODE 오리지널 · 이 프로젝트에서 직접 작곡' : '저작권이 끝난 선율을 직접 채보';
@@ -139,11 +142,15 @@ function renderDetail(detail, { songId, difficulty, focused, levelOf, bestOf, op
   } else {
     credit.textContent = sourceText;
   }
-  const start = element('p', 'song-start', focused ? '글자 키를 치면 시작한다' : '여기를 눌러 시작 준비');
-  const keys = element('p', 'song-keys', '↑↓ 곡 바꾸기 · ←→ 난이도');
+  const start = element('button', 'song-start primary', '시작');
+  start.type = 'button';
+  start.dataset.start = '';
+  const more = element('details', 'song-more');
+  more.open = optionsOpen;
+  more.append(element('summary', '', '설정'), renderOptions({ options, suggestedOffsetMs }), credit);
   if (song.ai) title.append(element('span', 'ai-badge', 'AI 생성'));
   if (CHORD_ACCENT_SONGS.has(song.id)) title.append(element('span', 'ai-badge chord-badge', '동시 입력 많음'));
-  detail.replaceChildren(title, meta, facts, chips, record, credit, renderOptions({ options, suggestedOffsetMs }), start, keys);
+  detail.replaceChildren(title, meta, facts, chips, record, start, more);
 }
 
 // 옵션: 낙하 속도 · 입력 보정(오프셋) · 모드 토글

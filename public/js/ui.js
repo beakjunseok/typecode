@@ -30,7 +30,7 @@ export function createUi(root = document) {
     accuracyValue: byId('accuracyValue'), comboValue: byId('comboValue'), multiplierStat: byId('multiplierStat'),
     multiplierValue: byId('multiplierValue'), scoreValue: byId('scoreValue'),
     stage: byId('stage'), arcadeStage: byId('arcadeStage'), arcadeCanvas: byId('arcadeCanvas'), arcadeTitle: byId('arcadeTitle'),
-    arcadeHint: byId('arcadeHint'), arcadeOverlay: byId('arcadeOverlay'), songSelect: byId('songSelect'), modeButtons: root.querySelectorAll('[data-mode]'), sectionButtons: root.querySelectorAll('[data-section]'), gameTabs: byId('gameTabs'),
+    arcadeHint: byId('arcadeHint'), arcadeOverlay: byId('arcadeOverlay'), songSelect: byId('songSelect'),
     durationGroup: byId('durationGroup'), levelSelect: byId('levelSelect'), keyboardSection: byId('keyboardSection'), keyboardToggle: byId('keyboardToggle'),
     inputBar: byId('inputBar'), inputTyped: byId('inputTyped'), inputWrong: byId('inputWrong'), inputRest: byId('inputRest'),
     inputTarget: byId('inputTarget'),
@@ -65,35 +65,31 @@ export function createUi(root = document) {
     const { text, kind } = engine.current;
     const color = kindColor(kind);
     const states = engine.getCharacterStates();
+    const aimed = engine.aimedPositions?.() ?? null;
     const correctCount = states.filter(state => state === 'correct').length;
     const sameToken = engine.tokenNumber === lastTokenNumber;
     const poppedIndex = sameToken && correctCount > lastCorrectCount ? states.lastIndexOf('correct') : -1;
     lastCorrectCount = correctCount;
     lastTokenNumber = engine.tokenNumber;
     const spans = [...text].map((character, index) => {
-      const span = element('span', `ch ${states[index]}${character === ' ' ? ' space' : ''}${index === poppedIndex ? ' pop' : ''}`, character === ' ' ? '·' : character);
-      if (states[index] === 'correct') span.style.color = color;
+      const span = element('span', `ch ${states[index]}${character === ' ' ? ' space' : ''}${index === poppedIndex ? ' pop' : ''}${aimed?.has(index) ? ' aimed' : ''}`, character === ' ' ? '·' : character);
       return span;
     });
     elements.currentView.replaceChildren(...spans);
     elements.currentView.style.setProperty('--kind-color', color);
     elements.kindLabel.textContent = TOKEN_KINDS[kind]?.label ?? kind;
-    elements.kindLabel.style.color = color;
   }
 
   function renderQueueAndHistory(engine) {
     elements.queueView.replaceChildren(...engine.queue.map(token => {
-      const span = element('span', null, token.text);
-      span.style.color = kindColor(token.kind);
-      return span;
+      return element('span', null, token.text);
     }));
     elements.historyView.replaceChildren(...engine.history.map(token => {
       const span = element('span', `past ${token.clean ? 'clean' : 'dirty'}${token.skipped ? ' skipped' : ''}`, token.text);
       if (token.skipped) span.title = 'Enter로 건너뜀';
-      if (token.clean) span.style.color = kindColor(token.kind);
       return span;
     }));
-    elements.tokenCounter.textContent = `token #${engine.tokenNumber}`;
+    elements.tokenCounter.textContent = `${engine.tokenNumber}번째 낱말`;
   }
 
   // 토큰이 바뀔 때만 큐·기록을 다시 그리고, 글자 입력 때는 현재 토큰만 다시 그린다.
@@ -121,11 +117,11 @@ export function createUi(root = document) {
     const tier = snapshot.tierProgress.index;
     const arcade = snapshot.elapsedSeconds !== undefined;
     const timeAttack = snapshot.mode === 'timeattack';
-    setText(elements.timeLabel, arcade ? '버틴 시간' : timeAttack ? '남은 시간 ⏳' : '남은 시간');
+    setText(elements.timeLabel, arcade ? '버틴 시간' : '남은 시간');
     // 시간 연장 모드는 소수 한 자리(시간이 조금씩 늘어나는 게 보이도록)
     setText(elements.timeValue, arcade ? `${Math.floor(snapshot.elapsedSeconds)}s`
       : timeAttack ? snapshot.remainingExact.toFixed(1) : snapshot.remainingSeconds);
-    elements.timeStat.classList.toggle('low', arcade ? snapshot.lives === 1 && snapshot.status === 'running'
+    elements.timeStat.classList.toggle('low', arcade ? document.body.dataset.mode === 'throw' && snapshot.lives === 1 && snapshot.status === 'running'
       : snapshot.status === 'running' && snapshot.remainingSeconds <= 5);
     const barRatio = arcade ? (snapshot.powerSeconds ? snapshot.powerRemaining / snapshot.powerSeconds : 0) : snapshot.remainingRatio;
     setTransform(elements.timerFill, `scaleX(${Math.max(0, Math.min(1, barRatio)).toFixed(3)})`);
@@ -135,9 +131,9 @@ export function createUi(root = document) {
     setText(elements.multiplierValue, `×${snapshot.multiplier.toFixed(1)}`);
     setText(elements.scoreValue, snapshot.score.toLocaleString());
     setTransform(elements.comboFill, `scaleX(${Number(snapshot.tierProgress.ratio).toFixed(3)})`);
-    setText(elements.comboHint, snapshot.tierProgress.nextMultiplier
-      ? `×${snapshot.tierProgress.nextMultiplier.toFixed(1)}까지 클린 토큰 ${snapshot.tierProgress.remaining}개`
-      : 'MAX ×2.0');
+    setText(elements.comboHint, snapshot.status === 'ready' ? '노란 줄이 그어진 글자부터 친다' : snapshot.tierProgress.nextMultiplier
+      ? `${snapshot.tierProgress.remaining}개 더 맞히면 점수 ${snapshot.tierProgress.nextMultiplier}배`
+      : '점수 2배');
     setTier(tier);
   }
 
@@ -237,15 +233,13 @@ export function createUi(root = document) {
     }
     elements.weakTokens.replaceChildren(...weakTokens.map(token => {
       const chip = element('span', 'chip', `${token.text}  ×${token.misses}`);
-      chip.style.borderColor = kindColor(token.kind);
-      chip.style.color = kindColor(token.kind);
       return chip;
     }));
   }
 
   // saveable: false면 랭킹 등록 폼을 숨긴다(PvP 결과)
   // mood: 'win'이면 축하 그림, 'lose'면 좌절 그림을 결과창 위에 깐다
-  function showResult(summary, { languageKey, title = 'BUILD FINISHED', subtitle = null, saveable = true, unsavedNote = null, mood = 'win' }) {
+  function showResult(summary, { languageKey, title = '끝!', subtitle = null, saveable = true, unsavedNote = null, mood = 'win' }) {
     elements.resultModal.dataset.mood = mood === 'lose' ? 'lose' : 'win';
     elements.resultModal.dataset.game = summary?.mode ?? '';
     elements.saveButton.hidden = !saveable;
@@ -255,17 +249,17 @@ export function createUi(root = document) {
     elements.pvpResultNote.textContent = unsavedNote ?? elements.pvpResultNote.dataset.defaultText;
     elements.resultTitle.textContent = title;
     elements.resultSub.textContent = subtitle ??
-      `${languageLabel(languageKey)} · ${summary.durationSeconds}s · 토큰 ${summary.completedTokens}개 (클린 ${summary.cleanTokens})${summary.skippedTokens ? ` · 건너뜀 ${summary.skippedTokens}` : ''}`;
+      `${languageLabel(languageKey)} ${summary.durationSeconds}초. 낱말 ${summary.completedTokens}개 중 ${summary.cleanTokens}개를 안 틀리고 쳤다.`;
     elements.resultScore.textContent = summary.score.toLocaleString();
     elements.resultWpm.textContent = summary.charactersPerMinute ?? summary.wordsPerMinute * 5;
-    elements.resultWpmSub.textContent = `· ${summary.wordsPerMinute} WPM`;
+    elements.resultWpmSub.textContent = `${summary.wordsPerMinute} WPM`;
     elements.resultAccuracy.textContent = `${summary.accuracy}%`;
     elements.resultCombo.textContent = summary.maxCombo;
     renderWpmChart(summary.wordsPerMinuteTimeline.map(value => value * 5));
     renderWeakTokens(summary.weakTokens);
     elements.saveButton.textContent = '랭킹 등록';
     elements.saveButton.disabled = summary.score <= 0;
-    setSaveStatus(summary.score <= 0 ? '완성한 토큰이 없어 등록할 기록이 없다.' : '');
+    setSaveStatus(summary.score <= 0 ? '끝까지 친 낱말이 없다.' : '');
     elements.resultModal.hidden = false;
   }
 

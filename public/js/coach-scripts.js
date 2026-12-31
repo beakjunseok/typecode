@@ -1,7 +1,7 @@
 // 따라 하기 튜토리얼 대본: 처음 하는 게임에서 실제 판을 멈추고(hold) 지금 화면의 진짜 낱말·버튼을 비추며 할 일을 알려 준다.
 // 단계 하나 = { id, hold, skipIf(ctx), find(ctx) → 기준점 | null, text(anchor) → 문장 조각, done(type, payload, anchor, ctx) → 끝났나,
 //               click(눌러서 넘기는 설명), autoSeconds(저절로 넘김), skipAfter(이 시간(게임 초) 안에 안 나오면 건너뜀), back(기준점을 잃으면 돌아갈 단계) }
-// 기준점(anchor): { key: 캔버스 위치 키 | element: 'dock'·'songs' 이름, ...문장에 쓸 값 }
+// 기준점(anchor): { key: 캔버스 위치 키 | element: 'dock'·'song-start' 이름, ...문장에 쓸 값 }
 // 문장 조각: 문자열 또는 { key: '눌러야 할 글자' }(키캡 모양으로 강조)
 // ctx(매 프레임 main이 만들어 줌): { engine, targets(), rect(key), has(element) }
 
@@ -58,7 +58,7 @@ export const COACH_SCRIPTS = Object.freeze({
   ],
   battery: [
     startStep(''),
-    aimStep('attack-aim', entity => entity.kind === 'rival-cell', () => ['오른쪽 방전봇 탑 꼭대기 낱말을 치면 셀을 뺏는다.']),
+    aimStep('attack-aim', entity => entity.kind === 'rival-cell', () => ['오른쪽 탑 꼭대기 낱말을 치면 셀을 뺏는다.']),
     finishStep('attack', () => '0.5칸을 뺏어 온다.', ['throw']),
     aimStep('item-aim', entity => entity.kind === 'item', () => ['바다 위 아이템은 먼저 친 쪽이 가져간다.'], { skipAfter: 30 }),
     finishStep('item', () => '먼저 다 치면 내 것이다.', ['throw', 'item']),
@@ -103,8 +103,8 @@ export const COACH_SCRIPTS = Object.freeze({
   rhythm: [
     {
       id: 'start', hold: false,
-      find: ctx => (ctx.engine.status === 'ready' && ctx.has('songs') ? { element: 'songs' } : null),
-      text: () => (isTouch() ? ['곡을 고르고 위쪽 「여기를 눌러 시작 준비」를 누른다.'] : ['곡을 고르고(↑↓) ', { key: '아무 글자' }, ' 키로 시작한다.']),
+      find: ctx => (ctx.engine.status === 'ready' && ctx.has('song-start') ? { element: 'song-start' } : null),
+      text: () => ['곡을 고르고 ', { key: '시작' }, ' 버튼을 누른다.'],
       done: type => type === 'start'
     },
     {

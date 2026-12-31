@@ -510,10 +510,10 @@ export class RhythmRenderer {
     context.fillStyle = '#8a98aa';
     context.textBaseline = 'top';
     context.textAlign = 'left';
-    context.fillText(`${gauge.label} ${Math.floor(snapshot.health)}% · EX ${snapshot.exRate.toFixed(2)}% · 낱말 ${snapshot.wordsCompleted}/${engine.words.length}`, 12, 22);
+    context.fillText(`${Math.floor(snapshot.health)}%`, 12, 22);
     context.textAlign = 'right';
     const chart = engine.chart;
-    context.fillText(`${engine.song.title} · ${Math.round(snapshot.progress * 100)}%`, width - 12, 22);
+    context.fillText(engine.song.title, width - 12, 22);
     context.fillStyle = chart.color;
     context.fillText(`${chart.label} ${engine.levelNumber()}`, width - 12, 36);
     context.fillStyle = 'rgba(255, 255, 255, 0.08)';

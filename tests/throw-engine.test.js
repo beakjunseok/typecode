@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { playThrow } from '../scripts/balance/throw-sim.mjs';
 import { ThrowEngine, ROBOT_TYPES, THROW_RULES, BOSS_RULES, BOSS_KINDS, FORMATIONS, MAX_POINTS_PER_CHARACTER, filterThrowTokens } from '../public/js/throw-engine.js';
 import { ARCADE_RULES } from '../public/js/target-game.js';
 import { getTokenPool } from '../public/js/tokens.js';
@@ -239,7 +240,7 @@ test('긴 플레이에서도 점수는 정타 × 글자당 상한 이하 (서버
 
 test('같은 줄의 로봇·아이템은 나올 때도, 빠른 로봇이 따라와도 서로 겹치지 않는다', () => {
   for (const seed of [2, 9, 21]) {
-    const engine = new ThrowEngine({ tokenPool: getTokenPool('javascript'), random: seeded(seed) });
+    const engine = new ThrowEngine({ tokenPool: getTokenPool('javascript'), random: seeded(seed), level: 4 });
     engine.start(0);
     engine.lives = Infinity;
     let now = 0;
@@ -622,4 +623,15 @@ test('첫 글자가 같은 낱말 둘: 다음 글자로 맞는 쪽으로 갈아�
   other.input('u', 1200);
   assert.equal(other.targetId, first.id);
   assert.equal(other.wrongKeystrokes, 2);
+});
+
+test('밸런스: 보통 사람은 Lv.1을 늘, Lv.2를 절반 넘게 깨고, Lv.3은 빠른 사람의 몫이다', () => {
+  const clearRate = (level, wordsPerMinute) => {
+    const games = Array.from({ length: 12 }, (_, index) => playThrow({ level, wordsPerMinute, seed: index + 1 }));
+    return games.filter(game => game.outcome === 'cleared').length / games.length;
+  };
+  assert.ok(clearRate(1, 50) >= 0.9);
+  assert.ok(clearRate(2, 50) >= 0.5);
+  assert.ok(clearRate(3, 50) <= 0.4);
+  assert.ok(clearRate(3, 80) >= 0.6);
 });

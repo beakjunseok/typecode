@@ -358,10 +358,12 @@ export const getSong = id => SONG_BY_ID.get(id) ?? SONG_BY_ID.get(DEFAULT_SONG_I
 
 // 난이도: 키를 칠 노트 사이 최소 간격(초), 낱말 사이 쉼(초), 낱말 최대 길이, 노트가 떨어지는 시간(초), 칠 수 있는 박 위치(1 = 정박만)
 export const RHYTHM_DIFFICULTIES = Object.freeze({
-  easy: Object.freeze({ label: 'EASY', color: '#39ff88', minGap: 0.8, wordRest: 1.4, maxLength: 4, fallSeconds: 2.6, grid: 1, chordChance: 0 }),
-  normal: Object.freeze({ label: 'NORMAL', color: '#36e2ff', minGap: 0.5, wordRest: 1.0, maxLength: 6, fallSeconds: 2.2, grid: 0.5, chordChance: 0.3 }),
-  hard: Object.freeze({ label: 'HARD', color: '#ffb547', minGap: 0.32, wordRest: 0.7, maxLength: 7, fallSeconds: 1.8, grid: 0.5, chordChance: 0.5 }),
-  expert: Object.freeze({ label: 'EXPERT', color: '#ff4d6d', minGap: 0.2, wordRest: 0.5, maxLength: 9, fallSeconds: 1.5, grid: 0.25, chordChance: 0.7 })
+  // 값은 scripts/balance/rhythm-sim.mjs(사람 모델)로 맞췄다. 노트마다 다른 글자라 4레인 게임보다 훨씬 성기게 놓는다.
+  // lettersOnly: 기호·숫자가 없는 낱말만(자리를 찾다가 박자를 놓치지 않게)
+  easy: Object.freeze({ label: '쉬움', color: '#39ff88', minGap: 1.05, wordRest: 1.8, maxLength: 5, fallSeconds: 3, grid: 1, chordChance: 0, lettersOnly: true, holds: false }),
+  normal: Object.freeze({ label: '보통', color: '#36e2ff', minGap: 0.72, wordRest: 1.3, maxLength: 6, fallSeconds: 2.6, grid: 0.5, chordChance: 0, lettersOnly: true, holds: true }),
+  hard: Object.freeze({ label: '어려움', color: '#ffb547', minGap: 0.45, wordRest: 0.9, maxLength: 7, fallSeconds: 2, grid: 0.5, chordChance: 0.3, holds: true }),
+  expert: Object.freeze({ label: '최고', color: '#ff4d6d', minGap: 0.2, wordRest: 0.5, maxLength: 9, fallSeconds: 1.5, grid: 0.25, chordChance: 0.7, holds: true })
 });
 export const DIFFICULTY_ORDER = Object.freeze(Object.keys(RHYTHM_DIFFICULTIES));
 
