@@ -2,6 +2,7 @@
 import { TypingEngine, DURATIONS, getTierIndex } from './engine.js';
 import { TimeAttackEngine, TIME_ATTACK_RULES } from './time-attack-engine.js';
 import { DrillEngine } from './drill-engine.js';
+import { skinPicture } from './skin-paint.js';
 import { addRun, applySamples, challengeGhost, createRecorder, ghostKey, normalizeProfile, weakPairs } from './skill-profile.js';
 import { createHandModal, renderDrillTargets, renderHandSection, renderRace } from './skill-view.js';
 import { LANGUAGES, getTokenPool } from './tokens.js';
@@ -2510,6 +2511,12 @@ function applyInviteLink() {
 function applyMode() {
   const arcade = isArcade();
   document.getElementById('playTitle').textContent = modeConfig().label;
+  document.querySelectorAll('[data-tab]').forEach(tab => {
+    const active = tab.dataset.tab === settings.mode;
+    tab.classList.toggle('active', active);
+    if (active) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+    if (active) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 60;
+  });
   ui.elements.stage.hidden = arcade;
   ui.elements.arcadeStage.hidden = !arcade;
   ui.elements.durationGroup.hidden = arcade;
@@ -2540,7 +2547,6 @@ function showScreen(name) {
   document.body.dataset.screen = name;
   document.getElementById('home').hidden = name !== 'home';
   document.getElementById('play').hidden = name !== 'play';
-  document.getElementById('homeButton').hidden = name !== 'play';
 }
 
 // 게임을 고르면 바로 칠 수 있게 입력 칸까지 잡는다(휴대폰 자판은 누른 그 순간에만 띄울 수 있다)
@@ -2560,10 +2566,24 @@ function enterMode(mode) {
   if (!isPvp()) focusTypingArea();
 }
 
-function showHome() {
-  if (!confirmLeavePvp()) return;
+// 치던 판이 있으면 그만둘지 묻는다
+function confirmLeaveRun() {
+  if (!confirmLeavePvp()) return false;
   const running = run.engine?.status === 'running' && !isPvp();
-  if (running && run.engine.correctKeystrokes > 0 && !window.confirm('지금 판을 그만둘까?')) return;
+  return !(running && run.engine.correctKeystrokes > 0) || window.confirm('지금 판을 그만둘까?');
+}
+
+// 위쪽 탭으로 다른 게임을 연다. 열린 탭을 다시 누르면 아무 일도 없다
+function openTab(mode) {
+  if (mode === settings.mode || !confirmLeaveRun()) return;
+  coach.stop();
+  lobby.hide();
+  stopRoomListPolling();
+  enterMode(mode);
+}
+
+function showHome() {
+  if (!confirmLeaveRun()) return;
   run.closingGame = true;
   ui.elements.hiddenInput.blur();
   resetGame();
@@ -2580,6 +2600,7 @@ function showHome() {
 
 function bindHome() {
   document.querySelectorAll('[data-enter]').forEach(button => button.addEventListener('click', () => enterMode(button.dataset.enter)));
+  document.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => openTab(tab.dataset.tab)));
   document.getElementById('homeButton').addEventListener('click', showHome);
   // 숫자 1~5로도 고른다(키캡에 적힌 번호)
   document.addEventListener('keydown', event => {
@@ -2783,7 +2804,10 @@ document.fonts?.load?.("12px 'Icons'", '🔋').catch(() => {});
 const collection = createKeyboardCollection({
   sound,
   preferences,
-  onSkinChange: (skin, ledOverride) => keyboard.setSkin(skin, ledOverride),
+  onSkinChange: (skin, ledOverride) => {
+    keyboard.setSkin(skin, ledOverride);
+    document.getElementById('myBoardPicture').innerHTML = skinPicture(skin);
+  },
   onOpen: () => ui.elements.hiddenInput.blur(),
   onClose: () => {
     if (document.body.dataset.screen === 'play' && run.engine?.status !== 'finished' && !isPvp()) focusTypingArea();
@@ -2793,7 +2817,7 @@ const collection = createKeyboardCollection({
 // 오른쪽 위 보유 포인트: 적립·뽑기로 바뀔 때마다 갱신, 누르면 뽑기 창
 function renderPointsTotal(points = collection.points()) {
   const element = document.getElementById('pointsTotal');
-  if (element) element.textContent = `${Number(points || 0).toLocaleString('ko-KR')}P`;
+  if (element) element.textContent = `${Number(points || 0).toLocaleString('ko-KR')}`;
 }
 document.addEventListener('typecode:points', event => renderPointsTotal(event.detail?.points));
 document.getElementById('pointsTotal')?.addEventListener('click', () => document.getElementById('gachaButton')?.click());

@@ -247,7 +247,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaRarity.textContent = `${STARS(info.stars)}  ${info.label}`;
     elements.gachaName.textContent = result.skin.name;
     elements.gachaNote.innerHTML = result.duplicate
-      ? `이미 있는 키보드 · 키캡 조각 <b>+${result.refund}</b>`
+      ? `이미 있는 키보드라 조각 <b>${result.refund}개</b>를 받았다`
       : `<span class="new-badge">새 키보드</span> ${MATERIALS[result.skin.material].label} 키캡`;
     revealKeyboard.setSkin(result.skin);
     elements.gachaResult.hidden = false;
@@ -346,7 +346,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     elements.gachaStage.style.setProperty('--rarity', RARITIES[results.reduce((top, entry) => RARITY_ORDER.indexOf(entry.rarity) > RARITY_ORDER.indexOf(top) ? entry.rarity : top, 'common')].color);
     const fresh = results.filter(entry => !entry.duplicate).length;
     const refund = results.reduce((sum, entry) => sum + entry.refund, 0);
-    elements.gachaMultiGrid.insertAdjacentHTML('beforeend', `<p class="multi-summary">새 키보드 <b>${fresh}</b>개 · 키캡 조각 <b>+${refund}</b> · 카드를 누르면 크게 보인다</p>`);
+    elements.gachaMultiGrid.insertAdjacentHTML('beforeend', `<p class="multi-summary">새 키보드 <b>${fresh}</b>개, 조각 <b>+${refund}</b></p>`);
     if (!instant) {
       results.forEach((entry, index) => {
         const rank = RARITY_ORDER.indexOf(entry.rarity);
@@ -390,7 +390,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
       ${skinPicture(skin)}
       <span class="tile-stars">${'★'.repeat(info.stars)}</span>
       <span class="tile-name">${skin.name}</span>
-      ${skin.id === state.equipped ? '<span class="tile-tag">장착 중</span>' : owned ? '' : '<span class="tile-lock" aria-hidden="true">🔒</span>'}
+      ${skin.id === state.equipped ? '<span class="tile-tag">장착 중</span>' : owned ? '' : `<span class="tile-price${state.fragments >= info.price ? ' enough' : ''}">조각 ${info.price}</span>`}
     </button>`;
   }
 
@@ -422,7 +422,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     const price = info.price;
     elements.collectionBuy.hidden = owned;
     elements.collectionBuy.disabled = state.fragments < price;
-    elements.collectionBuy.textContent = `키캡 조각 ${price}개로 얻기${state.fragments < price ? ` (${state.fragments}/${price})` : ''}`;
+    elements.collectionBuy.textContent = `조각 ${price}개로 사기${state.fragments < price ? ` (${state.fragments}개 있음)` : ''}`;
   }
 
   function renderLedSettings() {
@@ -441,7 +441,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
 
   function renderCollection() {
     const owned = state.owned.length - 1;
-    elements.collectionSub.textContent = `뽑은 키보드 ${owned}/${COLLECTIBLE_SKINS.length}   키캡 조각 ${state.fragments}`;
+    elements.collectionSub.textContent = `모은 키보드 ${owned}/${COLLECTIBLE_SKINS.length}. 가진 조각 ${state.fragments}개.\n같은 키보드가 또 나오면 조각을 받는다. 조각으로 원하는 키보드를 산다.`;
     renderFilters();
     renderGrid();
     renderDetail();

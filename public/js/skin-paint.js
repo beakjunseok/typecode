@@ -25,6 +25,7 @@ const center = key => key.x + key.width / 2;
 const byColumn = stops => key => blend(stops, center(key) / ROW_UNITS);
 const byRow = colors => key => colors[key.y];
 const fromCenter = stops => key => blend(stops, Math.hypot((center(key) - 7.5) / 7.5, (key.y - 2) / 2.2) / 1.3);
+const byRole = colors => key => colors[key.role] ?? null;
 const only = (letters, color) => key => (letters.includes(key.id) ? color : null);
 
 // 스킨별 배색: 키 → 바탕색(null이면 기본 3색)
@@ -36,13 +37,13 @@ const SCHEMES = Object.freeze({
   'anodized-violet': only(['q', 'w', 'e', 'a', 's', 'd', 'Escape'], '#5b3e8f'),
   'synth-laser': byRow(['#25134f', '#6b1f7a', '#c22a78', '#f2643d', '#f9a72b']),
   aurora: byColumn(['#0f3d3a', '#1d8f6f', '#57c98a', '#3f6fb5', '#5a3f97']),
-  'neon-district': key => ((Math.floor(center(key)) + key.y) % 4 < 2 ? '#fcee0a' : '#161616'),
-  'abyss-glow': fromCenter(['#5ff3ff', '#1a5f86', '#0d2340']),
-  'code-rain': key => ['#041207', '#0a2a12', '#041207', '#135a26', '#041207', '#0a2a12', '#1d9b3f'][(Math.floor(center(key)) * 3 + key.y * 5) % 7],
+  'neon-district': byRole({ alpha: '#fcee0a', mod: '#1b1b1f', accent: '#00d5e8' }),
+  'abyss-glow': key => (key.id === 'Space' || key.role === 'accent' ? '#5ff3ff' : key.role === 'mod' ? '#0a2038' : '#15476b'),
+  'code-rain': byRow(['#07200e', '#0c3a19', '#14602a', '#1f8f40', '#35c95f']),
   'prism-overdrive': key => blend(['#ffc4d8', '#ffe3b0', '#d6f3c0', '#b8e6f5', '#cdc6f7', '#f6c4ec'], (center(key) + key.y * 1.4) / (ROW_UNITS + 5.6)),
-  'gilded-artisan': key => (key.role === 'alpha' ? null : (Math.floor(center(key)) + key.y) % 2 ? '#d4af37' : '#b8862b'),
+  'gilded-artisan': byRole({ mod: '#d4af37', accent: '#b8862b' }),
   'event-horizon': fromCenter(['#0b0713', '#2b1c52', '#8f7bd0', '#e9ddff']),
-  'typecode-overclock': only(['t', 'y', 'p', 'e', 'c', 'o', 'd', '/'], '#ffb547')
+  'typecode-overclock': key => (key.role === 'alpha' && key.id !== 'Space' ? null : blend(['#22cfe6', '#7d6bff', '#ff4fc8'], center(key) / ROW_UNITS))
 });
 
 export function keyColors(skin, key) {

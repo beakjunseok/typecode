@@ -77,15 +77,25 @@ export function createUi(root = document) {
     });
     elements.currentView.replaceChildren(...spans);
     elements.currentView.style.setProperty('--kind-color', color);
+    elements.currentView.dataset.line = engine.tokenNumber;
     elements.kindLabel.textContent = TOKEN_KINDS[kind]?.label ?? kind;
   }
 
+  // 코드 한 줄: 줄 번호와 낱말 종류 색
+  function codeLine(className, token, lineNumber) {
+    const line = element('span', className, token.text);
+    line.dataset.line = lineNumber;
+    line.style.setProperty('--kind-color', kindColor(token.kind));
+    return line;
+  }
+
   function renderQueueAndHistory(engine) {
+    let line = engine.tokenNumber;
     elements.queueView.replaceChildren(...engine.queue.map(token => {
-      return element('span', null, token.text);
+      return codeLine('', token, ++line);
     }));
-    elements.historyView.replaceChildren(...engine.history.map(token => {
-      const span = element('span', `past ${token.clean ? 'clean' : 'dirty'}${token.skipped ? ' skipped' : ''}`, token.text);
+    elements.historyView.replaceChildren(...engine.history.map((token, index) => {
+      const span = codeLine(`past ${token.clean ? 'clean' : 'dirty'}${token.skipped ? ' skipped' : ''}`, token, engine.tokenNumber - engine.history.length + index);
       if (token.skipped) span.title = 'Enter로 건너뜀';
       return span;
     }));
@@ -131,7 +141,7 @@ export function createUi(root = document) {
     setText(elements.multiplierValue, `×${snapshot.multiplier.toFixed(1)}`);
     setText(elements.scoreValue, snapshot.score.toLocaleString());
     setTransform(elements.comboFill, `scaleX(${Number(snapshot.tierProgress.ratio).toFixed(3)})`);
-    setText(elements.comboHint, snapshot.status === 'ready' ? '노란 줄이 그어진 글자부터 친다' : snapshot.tierProgress.nextMultiplier
+    setText(elements.comboHint, snapshot.status === 'ready' ? '노란 칸의 글자를 친다' : snapshot.tierProgress.nextMultiplier
       ? `${snapshot.tierProgress.remaining}개 더 맞히면 점수 ${snapshot.tierProgress.nextMultiplier}배`
       : '점수 2배');
     setTier(tier);
@@ -326,7 +336,7 @@ export function createUi(root = document) {
     if (clean && combo > 0 && combo % 10 === 0) {
       const rect = elements.currentView.getBoundingClientRect();
       const banner = element('div', 'combo-burst', `${combo} COMBO`);
-      banner.style.left = `${rect.left + rect.width / 2}px`;
+      banner.style.left = `${rect.right - Math.min(150, rect.width * 0.22)}px`;
       banner.style.top = `${rect.top - 8}px`;
       banner.addEventListener('animationend', () => banner.remove(), { once: true });
       setTimeout(() => banner.remove(), 1600);
