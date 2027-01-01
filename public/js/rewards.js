@@ -3,19 +3,19 @@
 //   + 처음 클리어한 (모드·난이도)마다 한 번 첫 클리어 보너스
 // 플레이 시간 대비 공정하게: '평균적인 사람' 봇(scripts/balance/pace-sim.mjs)으로 잰 모드별 판 길이·게임 속 타수에 맞춰
 //   · 타자 기본: 게임 속 타수가 연습보다 낮은 모드는 typingFactor로 보정(연습 ≈ 155타 기준)
-//   · 진행·클리어 보너스: 보통 난이도에서 끝까지 깨는 데 드는 시간(minutes) × 분당 보너스(진행 12P, 클리어 8P)
-//   → 어떤 모드든 보통 난이도에서 분당 ≈ 50~75P, 난이도 배율은 분당 기준으로 0.6/1/1.6/2.4배
-// 참고: 난이도 배율 0.6/1.0/1.6/2.4 = Bloons TD 6 메타 화폐 비율(75:125:200:300).
+//   · 진행·클리어 보너스: 보통 난이도에서 끝까지 깨는 데 드는 시간(minutes) × 분당 보너스(진행 12P, 클리어 16P)
+//   · 난이도 배율은 깨야 다 받는다. 지면 간 만큼만(scaledMultiplier) → 못 깨는 난이도에서 일부러 죽는 것이 가장 잘 벌리던 문제를 막는다
+//   → 타수별 분당 포인트는 scripts/balance/reward-sim.mjs로 잰다
 //       진행 보너스 = 볼록 곡선 max × 진행도^1.5 (Tower Defense Simulator식: 지면 도달한 만큼, 뒤로 갈수록 더 크게).
 //       첫 클리어 보너스 = 반복 보상은 깎지 않고 처음 깼을 때만 크게(Plants vs. Zombies·Arknights식).
 // DOM·저장소를 모르는 순수 함수라 테스트로 검증한다.
 
 export const EARNING = Object.freeze({ charactersPerPoint: 3, comboStep: 10, comboPoints: 5, maxPerGame: 5000, minimumCharacters: 15 });
 // 분당 보너스(보통 난이도): 진행 최대, 클리어
-export const BONUS_PER_MINUTE = Object.freeze({ progress: 12, clear: 8 });
+export const BONUS_PER_MINUTE = Object.freeze({ progress: 12, clear: 16 });
 
 // 난이도 배율: 레벨(1~4)과 리듬 난이도 이름을 같은 4단으로 본다. 쉬운 난이도로 파밍하는 것보다 한 단계 위에 도전하는 편이 낫게
-export const DIFFICULTY_MULTIPLIERS = Object.freeze([0.6, 1, 1.6, 2.4]);
+export const DIFFICULTY_MULTIPLIERS = Object.freeze([0.8, 1, 1.6, 2.5]);
 const RHYTHM_DIFFICULTY_INDEX = Object.freeze({ easy: 0, normal: 1, hard: 2, expert: 3 });
 export const DIFFICULTY_NAMES = Object.freeze(['쉬움', '보통', '어려움', '매우 어려움']);
 
@@ -67,7 +67,10 @@ export function progressOf(summary) {
   }
   if (mode === 'battery') {
     if (summary.outcome === 'rescued' || summary.outcome === 'rival-sunk') return { progress: 1, cleared: true };
-    return { progress: clamp01((Number(summary.peakCells) || 0) / (Number(summary.goalCells) || 8)) * 0.9, cleared: false };
+    // 탑은 절반 높이에서 시작하므로 거기서 더 쌓은 만큼만 진행으로 본다
+    const goal = Number(summary.goalCells) || 8;
+    const start = goal / 2;
+    return { progress: clamp01(((Number(summary.peakCells) || 0) - start) / (goal - start)) * 0.9, cleared: false };
   }
   if (mode === 'battery-pvp') {
     if (summary.outcome === 'win') return { progress: 1, cleared: true };
@@ -90,6 +93,13 @@ export function progressOf(summary) {
   }
   if (mode === 'timeattack') return { progress: clamp01((Number(summary.survivedSeconds) || 0) / TIME_ATTACK_FULL_SECONDS), cleared: false };
   return { progress: 0, cleared: false };
+}
+
+// 실제로 곱할 난이도 배율. 보통보다 어려운 난이도의 덤은 깨면 전부, 지면 진행 곡선만큼만 받는다
+export function scaledMultiplier(index, progress, cleared) {
+  const full = DIFFICULTY_MULTIPLIERS[index];
+  if (cleared || full <= 1) return full;
+  return 1 + (full - 1) * progress ** PROGRESS_EXPONENT;
 }
 
 // 첫 클리어 키: 모드·난이도(리듬은 곡까지). 클리어하지 못했거나 어시스트면 null
@@ -118,7 +128,7 @@ export function rewardBreakdown(summary, { firstClears = [] } = {}) {
   const lampBonus = summary.mode === 'rhythm' && cleared ? RHYTHM_LAMP_BONUS[summary.clearLamp] ?? RHYTHM_LAMP_BONUS[summary.clearMark] ?? 0 : 0;
   const clearBonus = cleared ? rules.clear + lampBonus : 0;
   const index = difficultyIndex(summary);
-  const multiplier = DIFFICULTY_MULTIPLIERS[index] * (summary.assist ? ASSIST_FACTOR : 1);
+  const multiplier = scaledMultiplier(index, progress, cleared) * (summary.assist ? ASSIST_FACTOR : 1);
   const scaled = Math.min(EARNING.maxPerGame, Math.round((base + progressBonus + clearBonus) * multiplier));
   const key = firstClearKey(summary);
   const firstClearBonus = key && !firstClears.includes(key)

@@ -31,7 +31,7 @@ import { EARNING } from './gacha.js';
 import { DefenseEngine, DEFENSE_RULES, TOWER_TYPES, ATTACK_TYPES } from './defense-engine.js';
 import { cardById, CARD_RARITIES as CARD_RARITY_ORDER } from './defense-cards.js';
 import { DefenseRenderer } from './defense-view.js';
-import { rewardBreakdown } from './rewards.js';
+import { rewardBreakdown, DIFFICULTY_NAMES } from './rewards.js';
 import { requestSession, submitScore, submitBalanceReport, fetchBoard, localBoard, preferences } from './api.js';
 import { createAccount } from './account.js';
 import { createCoach, coachDone } from './coach.js';
@@ -809,7 +809,7 @@ function handleFinish(summary) {
     if (pointsLine) {
       pointsLine.hidden = false;
       pointsLine.innerHTML = earned
-        ? `뽑기 포인트 <b>+${earned}P</b>`
+        ? `뽑기 포인트 <b>+${earned}P</b>${reward.cleared && reward.multiplier > 1 ? ` <small>${DIFFICULTY_NAMES[reward.difficultyIndex]}을 깨서 ${reward.multiplier}배</small>` : ''}`
         : autoPlay ? '자동 연주는 포인트가 없다'
           : `글자를 ${EARNING.minimumCharacters}개 넘게 맞혀야 포인트를 받는다`;
     }

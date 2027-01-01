@@ -43,6 +43,9 @@ export const DEFENSE_RULES = Object.freeze({
   streamLength: 6,
   // 공격 체력은 웨이브가 hpEveryWaves개 오를 때마다 +1(타워만으로 막으므로 웨이브가 갈수록 단단해진다)
   hpEveryWaves: 3,
+  // 난이도별 뒷심: 마지막 웨이브에서 체력이 이만큼(배) 더 붙는다. 웨이브에 비례해 커져서 초반은 그대로다.
+  // 이게 없으면 타워가 쌓인 뒤로는 질 일이 없었다(defense-match-sim.mjs로 재서 정함). 순위에 오르는 레벨 4는 예전 그대로
+  lateHealth: Object.freeze({ 1: 2.5, 2: 1.2, 3: 0, 4: 0 }),
   // 단어 코인 = round((wordBase + 글자 수) × (1 + waveStep × (웨이브 - 1)) × 콤보 배율)
   wordCoins: Object.freeze({ wordBase: 2, waveStep: 0.25 }),
   comboCoinSteps: Object.freeze([[30, 2], [20, 1.5], [10, 1.2]]),
@@ -454,6 +457,11 @@ export class DefenseEngine extends TargetGameEngine {
     return unlocked[unlocked.length - 1][0];
   }
 
+  // 이 난이도·웨이브에서 적 체력에 곱하는 값(1웨이브 = 1배, 마지막 웨이브 = 1 + lateHealth)
+  lateHealthFactor() {
+    return 1 + (DEFENSE_RULES.lateHealth[this.level] ?? 0) * Math.min(1, (this.wave - 1) / (DEFENSE_RULES.waves - 1));
+  }
+
   // 지상 공격은 길 입구(또는 from의 길 위치)에서, 공중 공격은 위쪽(또는 from 자리)에서 컴퓨터로 곧장
   spawnBug(typeKey, from = null) {
     const type = BUG_TYPES[typeKey];
@@ -467,7 +475,8 @@ export class DefenseEngine extends TargetGameEngine {
       phase: 1, shieldUntil: 0, nextSummonAt: Infinity, nextLockAt: Infinity
     };
     bug.tier = type.boss ? 1 : enemyTier(this.wave);
-    bug.hp = bug.maxHp = type.boss ? bossHp(typeKey, this.wave) : Math.max(1, Math.round((type.hp + Math.floor((this.wave - 1) / DEFENSE_RULES.hpEveryWaves)) * ENEMY_TIERS[bug.tier].hp) - this.mods.enemyHpMinus);
+    bug.hp = bug.maxHp = type.boss ? Math.round(bossHp(typeKey, this.wave) * this.lateHealthFactor())
+      : Math.max(1, Math.round((type.hp + Math.floor((this.wave - 1) / DEFENSE_RULES.hpEveryWaves)) * ENEMY_TIERS[bug.tier].hp * this.lateHealthFactor()) - this.mods.enemyHpMinus);
     this.bugs.push(bug);
     this.waveSpawned++;
     this.emit('spawn', { bug });

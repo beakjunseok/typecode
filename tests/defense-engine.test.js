@@ -456,7 +456,7 @@ test('웨이브 10 이후 적 강화: 11웨이브부터 v2, 21웨이브부터 v3
   const v2 = engine.spawnBug('malware');
   assert.equal(v2.tier, 2);
   const base = BUG_TYPES.malware.hp + Math.floor(10 / DEFENSE_RULES.hpEveryWaves);
-  assert.equal(v2.maxHp, Math.round(base * ENEMY_TIERS[2].hp));
+  assert.equal(v2.maxHp, Math.round(base * ENEMY_TIERS[2].hp * engine.lateHealthFactor()));
   engine.wave = 21;
   const v3 = engine.spawnBug('packet');
   assert.equal(v3.tier, 3);
@@ -593,4 +593,12 @@ test('관통 레이저: 표적 쪽 일직선(광선 폭 안)의 지상 적을 �
   assert.ok(maxed.beam > towerStats('railgun', 1).beam * 1.5 && maxed.damage > 1, 'Lv.3 굵은 광선');
   assert.ok(TOWER_TYPES.railgun.price > TOWER_TYPES.antivirus.price && TOWER_TYPES.railgun.price < TOWER_TYPES.interceptor.price);
   assert.ok(1 / towerStats('railgun', 1).cooldown < 1 / towerStats('antivirus', 1).cooldown, '한 마리만 맞힐 땐 백신보다 느리다');
+});
+
+import { playDefense } from '../scripts/balance/defense-match-sim.mjs';
+test('밸런스: 난이도가 오를수록 덜 깨고, 보통은 초보가 늘 깨는 난이도가 아니다', () => {
+  const clearRate = (level, wordsPerMinute) => Array.from({ length: 16 }, (_, index) => playDefense({ level, wordsPerMinute, seed: index + 1 })).filter(engine => engine.wavesCleared >= DEFENSE_RULES.waves).length / 16;
+  const easy = clearRate(1, 50), normal = clearRate(2, 50), hard = clearRate(3, 50);
+  assert.ok(easy >= 0.8 && normal >= 0.5 && hard <= 0.65, [easy, normal, hard].join(' '));
+  assert.ok(clearRate(2, 25) <= 0.7);
 });
