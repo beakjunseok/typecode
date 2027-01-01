@@ -363,7 +363,7 @@ export const RHYTHM_DIFFICULTIES = Object.freeze({
   easy: Object.freeze({ label: '쉬움', color: '#39ff88', minGap: 1.05, wordRest: 1.8, maxLength: 5, fallSeconds: 3, grid: 1, chordChance: 0, lettersOnly: true, holds: false }),
   normal: Object.freeze({ label: '보통', color: '#36e2ff', minGap: 0.72, wordRest: 1.3, maxLength: 6, fallSeconds: 2.6, grid: 0.5, chordChance: 0, lettersOnly: true, holds: true }),
   hard: Object.freeze({ label: '어려움', color: '#ffb547', minGap: 0.45, wordRest: 0.9, maxLength: 7, fallSeconds: 2, grid: 0.5, chordChance: 0.3, holds: true }),
-  expert: Object.freeze({ label: '최고', color: '#ff4d6d', minGap: 0.2, wordRest: 0.5, maxLength: 9, fallSeconds: 1.5, grid: 0.25, chordChance: 0.7, holds: true })
+  expert: Object.freeze({ label: '매우 어려움', color: '#ff4d6d', minGap: 0.2, wordRest: 0.5, maxLength: 9, fallSeconds: 1.5, grid: 0.25, chordChance: 0.7, holds: true })
 });
 export const DIFFICULTY_ORDER = Object.freeze(Object.keys(RHYTHM_DIFFICULTIES));
 

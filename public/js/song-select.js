@@ -20,7 +20,7 @@ export function stepSpeed(speed, delta) {
   return RHYTHM_SPEEDS[Math.min(RHYTHM_SPEEDS.length - 1, Math.max(0, index + delta))];
 }
 
-export const DIFFICULTY_NAMES = Object.freeze({ easy: '쉬움', normal: '보통', hard: '어려움', expert: '최고' });
+export const DIFFICULTY_NAMES = Object.freeze({ easy: '쉬움', normal: '보통', hard: '어려움', expert: '매우 어려움' });
 const RANK_ORDER = Object.freeze(['S', 'A', 'B', 'C', 'D', 'F']);
 
 // 클리어 램프 이름(목록 배지 · 자세히). 예전 기록은 mark(FC/AP)만 있으므로 그것을 램프로 쓴다

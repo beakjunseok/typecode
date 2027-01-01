@@ -184,7 +184,7 @@ const isDrill = () => settings.mode === 'practice' && settings.practiceVariant =
 const boardMode = () => (isTimeAttack() ? 'timeattack' : settings.mode);
 // 휴대폰 던지기·배터리 구조는 난이도마다 랭킹이 따로다(그 외 모드는 null)
 const LEVELED_BOARDS = Object.freeze(['throw', 'battery', 'defense']);
-// 랭킹 등록은 가장 어려운 난이도만: 던지기·배터리·디펜스는 Lv.4(최상), 리듬은 EXPERT. 연습(시간 고정·연장)은 난이도가 없어 그대로
+// 랭킹 등록은 가장 어려운 난이도(매우 어려움)만. 연습(시간 고정·연장)은 난이도가 없어 그대로
 const RANKED_LEVEL = 4;
 const RANKED_RHYTHM_DIFFICULTY = 'expert';
 // 이번 판 난이도(세션에 서명되는 값)
@@ -199,8 +199,8 @@ function isRankedRun(mode = boardMode()) {
   return true;
 }
 const UNRANKED_NOTE = mode => (isDrill() ? '훈련은 순위에 올리지 않는다.' : mode === 'rhythm'
-  ? '랭킹은 EXPERT만 등록된다. 포인트와 개인 기록은 쌓인다.'
-  : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? 'Lv.4'}만 등록된다. 포인트와 개인 기록은 쌓인다.`);
+  ? '랭킹은 매우 어려움만 등록된다. 포인트와 개인 기록은 쌓인다.'
+  : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? '매우 어려움'}만 등록된다. 포인트와 개인 기록은 쌓인다.`);
 // 랭킹은 언어마다 따로다: 제목에 언어도 붙인다
 const boardLabel = (mode = boardMode(), level = boardLevel(mode), language = settings.languageKey) => {
   const head = `${BOARD_LABELS[mode] ?? mode} ${LANGUAGES[language]?.label ?? language}`;
@@ -2010,6 +2010,7 @@ function updateMobilePlay() {
     && run.engine?.status !== 'finished';
   if (playing === isMobilePlay()) return;
   document.body.classList.toggle('mobile-play', playing);
+  if (!playing) revealActiveTab();
   fitArcadeCanvas();
   if (playing) requestAnimationFrame(pinArcadeStage);
 }
@@ -2134,6 +2135,7 @@ function bindCloseGame() {
     ui.elements.hiddenInput.blur();
     if (confirmLeavePvp()) showPvpMenu();
     document.body.classList.remove('mobile-play');
+    revealActiveTab();
     fitArcadeCanvas();
     setTimeout(() => { run.closingGame = false; }, 300);
   });
@@ -2527,8 +2529,8 @@ function applyMode() {
     const active = tab.dataset.tab === settings.mode;
     tab.classList.toggle('active', active);
     if (active) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
-    if (active) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 60;
   });
+  revealActiveTab();
   ui.elements.stage.hidden = arcade;
   ui.elements.arcadeStage.hidden = !arcade;
   ui.elements.durationGroup.hidden = arcade;
@@ -2583,6 +2585,16 @@ function confirmLeaveRun() {
   if (!confirmLeavePvp()) return false;
   const running = run.engine?.status === 'running' && !isPvp();
   return !(running && run.engine.correctKeystrokes > 0) || window.confirm('지금 판을 그만둘까?');
+}
+
+// 좁은 화면에서 열린 탭이 보이게 탭 줄을 민다. 탭 줄이 숨어 있으면 못 재므로 다시 나타날 때도 부른다
+function revealActiveTab() {
+  requestAnimationFrame(() => {
+    const tab = document.querySelector('.tab.active');
+    if (!tab?.offsetWidth) return;
+    const strip = tab.parentElement;
+    strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - 60;
+  });
 }
 
 // 위쪽 탭으로 다른 게임을 연다. 열린 탭을 다시 누르면 아무 일도 없다

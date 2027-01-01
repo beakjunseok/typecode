@@ -17,7 +17,7 @@ export const BONUS_PER_MINUTE = Object.freeze({ progress: 12, clear: 8 });
 // 난이도 배율: 레벨(1~4)과 리듬 난이도 이름을 같은 4단으로 본다. 쉬운 난이도로 파밍하는 것보다 한 단계 위에 도전하는 편이 낫게
 export const DIFFICULTY_MULTIPLIERS = Object.freeze([0.6, 1, 1.6, 2.4]);
 const RHYTHM_DIFFICULTY_INDEX = Object.freeze({ easy: 0, normal: 1, hard: 2, expert: 3 });
-export const DIFFICULTY_NAMES = Object.freeze(['쉬움', '보통', '어려움', '최상']);
+export const DIFFICULTY_NAMES = Object.freeze(['쉬움', '보통', '어려움', '매우 어려움']);
 
 // 진행 곡선 지수(1이면 직선). 1.5: 절반까지 가면 최대의 35%, 4/5까지 가면 72%
 export const PROGRESS_EXPONENT = 1.5;

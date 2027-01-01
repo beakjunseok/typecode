@@ -80,10 +80,10 @@ export const RANKED_RHYTHM_DIFFICULTY = 'expert';
 export function assertRankedSession(mode, session) {
   const resolved = resolveMode(mode);
   if (MODES[resolved].leveled && Number(session.level) !== RANKED_LEVEL) {
-    throw new HttpError(403, 'unranked_level', '랭킹은 최상(Lv.4) 난이도만 등록할 수 있습니다');
+    throw new HttpError(403, 'unranked_level', '랭킹은 매우 어려움만 등록된다');
   }
   if (resolved === 'rhythm' && session.difficulty !== RANKED_RHYTHM_DIFFICULTY) {
-    throw new HttpError(403, 'unranked_level', '리듬 랭킹은 EXPERT 난이도만 등록할 수 있습니다');
+    throw new HttpError(403, 'unranked_level', '랭킹은 매우 어려움만 등록된다');
   }
 }
 

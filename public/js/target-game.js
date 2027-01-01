@@ -20,10 +20,10 @@ export const randomBetween = (random, [min, max]) => min + random() * (max - min
 
 // 난이도 1~4: 적 속도(가라앉는 속도)와 등장 간격 배율. 원작처럼 시작 전에 고른다.
 export const DIFFICULTY_LEVELS = Object.freeze({
-  1: Object.freeze({ label: 'Lv.1 입문', speed: 0.75, spawn: 1.3 }),
-  2: Object.freeze({ label: 'Lv.2 보통', speed: 1, spawn: 1 }),
-  3: Object.freeze({ label: 'Lv.3 숙련', speed: 1.25, spawn: 0.82 }),
-  4: Object.freeze({ label: 'Lv.4 장애 대응', speed: 1.55, spawn: 0.68 })
+  1: Object.freeze({ label: '쉬움', speed: 0.75, spawn: 1.3 }),
+  2: Object.freeze({ label: '보통', speed: 1, spawn: 1 }),
+  3: Object.freeze({ label: '어려움', speed: 1.25, spawn: 0.82 }),
+  4: Object.freeze({ label: '매우 어려움', speed: 1.55, spawn: 0.68 })
 });
 
 export class TargetGameEngine {

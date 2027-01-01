@@ -4,7 +4,7 @@ import { LANGUAGES } from './tokens.js';
 //      → rematch(경기 뒤: 한 판 더 / 나가기) / error
 const VIEWS = Object.freeze(['menu', 'hosting', 'joining', 'countdown', 'rematch', 'error']);
 const CODE_PATTERN = /[^ABCDEFGHJKMNPQRSTUVWXYZ23456789]/g;
-const LEVEL_SHORT = Object.freeze({ 1: 'Lv.1', 2: 'Lv.2', 3: 'Lv.3', 4: 'Lv.4' });
+const LEVEL_SHORT = Object.freeze({ 1: '쉬움', 2: '보통', 3: '어려움', 4: '매우 어려움' });
 
 export function createPvpLobby(root, { onCreate, onJoin, onCancel, onBack, onRematch, onLeave, onRefresh = () => {} }) {
   const byId = id => root.querySelector(`#${id}`);
