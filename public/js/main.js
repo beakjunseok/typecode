@@ -1301,6 +1301,10 @@ function handleBatteryModeEvent(type, payload) {
   switch (type) {
     case 'taunt':
       return true;
+    case 'attack-blocked':
+      sound.play('glassCrack');
+      ui.log('warn', `${rivalName()}이(가) 내 공격을 막았다`);
+      return true;
     case 'block':
       sound.play('powerUp');
       ui.log('ok', `${rivalName()}의 공격을 막았다. +0.5칸`);
@@ -2420,7 +2424,11 @@ function handlePvpMessage(message) {
       if (engine instanceof BatteryPvpHostEngine) engine.applyRemoteProgress(message);
       break;
     case 'claim':
-      if (engine instanceof BatteryPvpHostEngine) pvp.connection?.send(engine.applyRemoteClaim(message));
+      if (engine instanceof BatteryPvpHostEngine) {
+        // 탑 공격은 막을 틈이 지난 뒤 스냅샷으로 결과가 가므로 바로 보낼 답이 없을 수 있다
+        const result = engine.applyRemoteClaim(message);
+        if (result) pvp.connection?.send(result);
+      }
       break;
     case 'rematch':
       if (pvp.role === 'host') {

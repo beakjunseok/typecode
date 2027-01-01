@@ -97,6 +97,11 @@ export class BatteryRenderer {
   }
 
   onEvent(type, payload, engine) {
+    if (type === 'attack-blocked' && this.context) {
+      const rival = this.characterPosition('rival');
+      this.juice?.ring?.(rival.x, rival.y - 20, { color: '#ff5d73', radius: 80, life: 0.45, width: 5 });
+      this.juice?.popup?.(Math.min(rival.x, this.surface.width - 60), rival.y - 70, '막혔다!', { color: '#ff8a98', size: 20 });
+    }
     if (type === 'block' && this.context) {
       const me = this.characterPosition('me');
       this.juice?.ring?.(me.x, me.y - 20, { color: '#4df0a6', radius: 90, life: 0.45, width: 6 });
@@ -789,7 +794,7 @@ export class BatteryRenderer {
       context.font = canvasFont(12, 'ui', 700);
       context.fillStyle = '#ffe08a';
       context.textAlign = 'center';
-      context.fillText(`${cellText(stealAmount(engine.rivalWord.token.text))}칸 뺏기`, labelX, rival.y - 88 - rivalPop);
+      context.fillText(engine.attackPending ? '뺏는 중' : `${cellText(stealAmount(engine.rivalWord.token.text))}칸 뺏기`, labelX, rival.y - 88 - rivalPop);
       context.restore();
     }
     const me = this.characterPosition('me');

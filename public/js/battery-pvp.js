@@ -3,17 +3,22 @@
 //  · 손님: BatteryPvpGuestEngine — 타자 입력·조준·점수는 자기 기기에서 바로 처리하고, 탑·아이템·낱말은
 //    방장 스냅샷(초당 20회)을 좌우 반전해 받는다(각자 자기 탑이 왼쪽). 낱말을 다 치면 방장에게 '가져가기' 요청.
 // 같은 아이템을 둘이 거의 동시에 치면 방장 기기에 먼저 도착한 쪽이 가져간다.
+// 뺏기는 다 친 뒤 attackFlightSeconds가 지나야 닿는다. 그 전에 상대가 자기 탑의 그 낱말을 먼저 치면 막힌다(반 칸 충전).
 // 경기: 3판 2선승. 한 판 = 먼저 8칸(100%) 충전하거나 상대를 0%로 만든 쪽 승리. 판마다 조금씩 빨라진다.
 import { BatteryEngine, BATTERY_ITEMS, BATTERY_RULES, itemTier, stealAmount } from './battery-engine.js';
 import { isRarity } from './item-rarity.js';
 import { TargetGameEngine } from './target-game.js';
 
-export const PVP_PROTOCOL_VERSION = 1;
+export const PVP_PROTOCOL_VERSION = 2;
 export const PVP_RULES = Object.freeze({
   roundsToWin: 2,
   countdownSeconds: 3,
   stateIntervalMs: 50,
   disconnectSeconds: 6,
+  // 막을 틈. 봇끼리 붙여 정했다: 1초 이하면 실력이 비슷한 상대의 공격은 거의 못 막는다
+  attackFlightSeconds: 1.2,
+  // 치던 공격을 지워도 이 시간 안에 온 막기는 인정한다(통신 지연 배려)
+  blockGraceSeconds: 1,
   blackoutSeconds: BATTERY_RULES.blackoutSeconds
 });
 const MESSAGE_TYPES = new Set(['hello', 'countdown', 'state', 'claim', 'claim-result', 'progress', 'rematch', 'bye']);
@@ -38,7 +43,6 @@ const tokenOf = token => ({ text: String(token?.text ?? ''), kind: String(token?
 export class BatteryPvpHostEngine extends BatteryEngine {
   constructor({ opponentName = '상대', ...options }) {
     super(options);
-    this.canBlock = false; // 대전은 막기 없이 서로 뺏기만 한다
     this.mode = 'battery-pvp';
     this.role = 'host';
     this.opponentName = opponentName;
@@ -48,6 +52,28 @@ export class BatteryPvpHostEngine extends BatteryEngine {
     this.ai = { targetId: null, progress: 0, thinkUntil: Infinity, pausedUntil: 0 }; // 렌더러 호환: 손님 진행 상황
     this.outbox = [];                    // 다음 스냅샷에 실어 보낼 손님용 사건들
     this.remoteStats = { takes: 0, drains: 0 };
+    this.incoming = null;                // 손님이 다 친 공격: { claimId, text, landsAt }
+    this.outgoing = null;                // 내가 다 친 공격: { cells, landsAt }
+    this.lastAimAt = -Infinity;          // 내가 손님 탑 낱말을 마지막으로 치고 있던 때
+  }
+
+  // 손님이 내 탑 낱말을 치는 중이거나 다 쳐서 날아오는 중
+  get underAttack() {
+    return Boolean(this.incoming) || (this.ai?.targetId != null && this.ai.targetId === this.myWord?.id && this.ai.progress > 0);
+  }
+
+  get attackPending() {
+    return Boolean(this.outgoing);
+  }
+
+  targetables() {
+    const list = super.targetables();
+    return this.outgoing ? list.filter(entity => entity !== this.rivalWord) : list;
+  }
+
+  // 막을 낱말까지 모두 첫 글자가 다르게 뽑는다(두 사람 화면에 같은 낱말들이 보인다)
+  visibleLabeled() {
+    return [...this.items.filter(item => !item.consumed), this.rivalWord, this.myWord].filter(entity => entity?.token);
   }
 
   get rivalName() {
@@ -55,7 +81,63 @@ export class BatteryPvpHostEngine extends BatteryEngine {
   }
 
   // 방전봇 AI 없음: 상대 진행은 원격 메시지로만 바뀐다
-  stepAi() {}
+  stepAi() {
+    if (this.targetId === this.rivalWord.id && this.typed.length) this.lastAimAt = this.gameTime;
+    if (this.outgoing && this.gameTime >= this.outgoing.landsAt) this.landOutgoing();
+    if (this.status === 'running' && this.incoming && this.gameTime >= this.incoming.landsAt) this.landIncoming();
+  }
+
+  // 내 공격이 닿았다
+  landOutgoing() {
+    const { cells } = this.outgoing;
+    this.outgoing = null;
+    this.lastAimAt = -Infinity;
+    this.rivalWord.token = this.pickToken(this.rivalWord.id);
+    this.outbox.push({ type: 'host-drain', stolen: cells });
+    super.onProjectileLanded(this.rivalWord, { cells });
+  }
+
+  // 손님 공격이 닿았다. 결과는 다음 스냅샷에 실어 보낸다
+  landIncoming() {
+    const { claimId, text } = this.incoming;
+    this.incoming = null;
+    const amount = stealAmount(text);
+    const stolen = Math.min(amount, Math.max(0, this.me.cells));
+    this.me.cells -= amount;
+    this.rival.cells = Math.min(BATTERY_RULES.goalCells, this.rival.cells + stolen);
+    this.releaseTargetIf(this.myWord.id, 'stolen');
+    this.myWord.token = this.pickToken(this.myWord.id);
+    this.remoteStats.drains++;
+    this.emit('rival-attack', { cells: this.me.cells, stolen });
+    this.outbox.push({ type: 'claim-result', claimId, ok: true, kind: 'drain', stolen, bounty: BATTERY_RULES.drainBounty });
+    this.checkOutcome();
+  }
+
+  // 내가 막았다: 손님이 치던 것도, 날아오던 것도 없앤다
+  blockIncoming(target) {
+    if (this.incoming) this.outbox.push({ type: 'claim-result', claimId: this.incoming.claimId, ok: false, reason: 'blocked' });
+    this.incoming = null;
+    this.ai.targetId = null;
+    this.ai.progress = 0;
+    this.blocks++;
+    this.me.cells = Math.min(BATTERY_RULES.goalCells, this.me.cells + BATTERY_RULES.blockCells);
+    this.score += BATTERY_RULES.blockBounty;
+    this.outbox.push({ type: 'host-block' });
+    this.emit('block', { target });
+  }
+
+  onFire(target, projectile) {
+    if (target.kind === 'rival-cell') this.outgoing = { cells: stealAmount(target.token.text), landsAt: this.gameTime + PVP_RULES.attackFlightSeconds };
+    else if (target.kind === 'my-cell') this.blockIncoming(target);
+    else super.onFire(target, projectile);
+  }
+
+  // 탑 낱말은 공격이 닿거나 막힐 때까지 그대로 둔다(상대가 보고 막아야 하므로)
+  fire(target) {
+    const result = TargetGameEngine.prototype.fire.call(this, target);
+    if (target.kind === 'my-cell') this.myWord.token = this.pickToken(this.myWord.id);
+    return result;
+  }
 
   input(character, nowMs) {
     if (this.status === 'running' && this.gameTime < this.blockedUntil) return { accepted: false, reason: 'blocked' };
@@ -63,6 +145,7 @@ export class BatteryPvpHostEngine extends BatteryEngine {
   }
 
   aiProgressFor(entityId) {
+    if (this.incoming && entityId === this.myWord.id) return this.myWord.token.text.length;
     return this.ai.targetId === entityId ? this.ai.progress : 0;
   }
 
@@ -103,18 +186,24 @@ export class BatteryPvpHostEngine extends BatteryEngine {
       this.checkOutcome();
       return result;
     }
-    if (target.id !== this.myWord.id) return reject('gone');
-    const amount = stealAmount(text);
-    const stolen = Math.min(amount, Math.max(0, this.me.cells));
-    this.me.cells -= amount;
-    this.rival.cells = Math.min(BATTERY_RULES.goalCells, this.rival.cells + stolen);
-    this.myWord.token = this.drawWeightedToken();
-    if (this.targetId === this.myWord.id) this.releaseTargetIf(this.myWord.id, 'stolen');
-    this.remoteStats.drains++;
-    this.emit('rival-attack', { cells: this.me.cells, stolen });
-    this.outbox.push({ type: 'guest-drain', stolen });
+    if (target.id === this.rivalWord.id) return this.applyRemoteBlock(claimId, reject);
+    if (target.id !== this.myWord.id || this.incoming) return reject('gone');
+    // 아직 안 닿았다. 결과는 landIncoming·blockIncoming이 나중에 보낸다
+    this.incoming = { claimId, text, landsAt: this.gameTime + PVP_RULES.attackFlightSeconds };
+    return null;
+  }
+
+  // 손님이 자기 탑 낱말을 먼저 쳤다: 내가 치는 중이거나 날아가는 중일 때만 막은 것으로 친다
+  applyRemoteBlock(claimId, reject) {
+    if (!this.outgoing && this.gameTime - this.lastAimAt > PVP_RULES.blockGraceSeconds) return reject('gone');
+    this.outgoing = null;
+    this.lastAimAt = -Infinity;
+    this.releaseTargetIf(this.rivalWord.id, 'blocked');
+    this.rival.cells = Math.min(BATTERY_RULES.goalCells, this.rival.cells + BATTERY_RULES.blockCells);
+    this.rivalWord.token = this.pickToken(this.rivalWord.id);
+    this.emit('attack-blocked', {});
     this.checkOutcome();
-    return { t: 'claim-result', claimId, ok: true, kind: 'drain', stolen, bounty: BATTERY_RULES.drainBounty };
+    return { t: 'claim-result', claimId, ok: true, kind: 'block', bounty: BATTERY_RULES.blockBounty };
   }
 
   // 방장이 아이템·공격에 성공하면 손님 화면 연출용 사건을 남긴다
@@ -127,7 +216,7 @@ export class BatteryPvpHostEngine extends BatteryEngine {
       return;
     }
     if (entity.kind === 'item') this.outbox.push({ type: 'host-take', itemId: entity.id, item: entity.item });
-    else if (entity.kind === 'rival-cell') this.outbox.push({ type: 'host-drain', stolen: projectile?.cells });
+    else if (entity.kind === 'rival-cell') return; // 실제로 닿는 때는 landOutgoing
     super.onProjectileLanded(entity, projectile);
   }
 
@@ -165,6 +254,9 @@ export class BatteryPvpHostEngine extends BatteryEngine {
     this.clearBuffer();
     this.ai = { targetId: null, progress: 0, thinkUntil: Infinity, pausedUntil: 0 };
     this.blockedUntil = 0;
+    this.incoming = null;
+    this.outgoing = null;
+    this.lastAimAt = -Infinity;
     this.pauseUntil = this.gameTime + BATTERY_RULES.stageClearPause;
     this.nextItemAt = this.pauseUntil + 0.4;
     this.rivalWord.token = this.pickToken(this.rivalWord.id);
@@ -189,7 +281,7 @@ export class BatteryPvpHostEngine extends BatteryEngine {
       guest: copySide(this.rival),
       hostWord: { id: this.myWord.id, token: tokenOf(this.myWord.token) },
       guestWord: { id: this.rivalWord.id, token: tokenOf(this.rivalWord.token) },
-      hostTarget: { id: this.targetId, typed: this.typed.length },
+      hostTarget: this.outgoing ? { id: this.rivalWord.id, typed: this.rivalWord.token.text.length } : { id: this.targetId, typed: this.typed.length },
       hostBlockedUntil: this.blockedUntil,
       guestBlockedUntil: this.ai.pausedUntil,
       items: this.items.map(item => ({
@@ -245,7 +337,16 @@ export class BatteryPvpGuestEngine extends BatteryEngine {
   targetables() {
     const list = this.items.filter(item => !item.consumed && !this.pendingClaims.has(item.id));
     if (this.rivalWord.token && !this.pendingClaims.has(this.rivalWord.id)) list.push(this.rivalWord);
+    if (this.underAttack && !this.pendingClaims.has(this.myWord.id)) list.push(this.myWord);
     return list;
+  }
+
+  get underAttack() {
+    return this.ai?.targetId != null && this.ai.targetId === this.myWord?.id && this.ai.progress > 0;
+  }
+
+  get attackPending() {
+    return Boolean(this.pendingClaims?.has(this.rivalWord?.id));
   }
 
   // 방장이 시작해야 시작된다(첫 스냅샷). 화면 꺼짐 중에는 입력 막힘
@@ -305,11 +406,14 @@ export class BatteryPvpGuestEngine extends BatteryEngine {
         const item = this.items.find(candidate => candidate.id === targetId) ?? { id: targetId, item: message.item, x: 0.5, y: 0.4 };
         item.takenAt = this.gameTime;
         this.emit('item', { item });
+      } else if (message.kind === 'block') {
+        this.blocks++;
+        this.emit('block', { target: this.myWord });
       } else {
         this.drains++;
         this.emit('drain', { cells: this.rival.cells, stolen: Number(message.stolen) || BATTERY_RULES.stealCells });
       }
-    } else {
+    } else if (message.reason !== 'blocked') {
       if (pending.kind === 'item') this.stolen++;
       this.emit('claim-rejected', { reason: message.reason, text: pending.text });
     }
@@ -348,9 +452,13 @@ export class BatteryPvpGuestEngine extends BatteryEngine {
       });
       return item;
     });
-    if (this.targetId !== null && this.items.every(item => item.id !== this.targetId) && this.targetId !== this.rivalWord.id) {
+    if (this.targetId !== null && this.items.every(item => item.id !== this.targetId) && this.targetId !== this.rivalWord.id && this.targetId !== this.myWord.id) {
       this.releaseTargetIf(this.targetId, 'gone');
     }
+
+    // 공격 결과는 낱말이 바뀌어 대기 목록이 지워지기 전에 먼저 처리한다
+    const events = state.events ?? [];
+    for (const event of events) if (event.type === 'claim-result') this.applyClaimResult(event);
 
     // 낱말: 내가 칠 낱말 = 방장 탑 낱말, 내 탑 낱말 = 방장이 노리는 낱말
     this.updateWord(this.rivalWord, state.hostWord);
@@ -360,7 +468,9 @@ export class BatteryPvpGuestEngine extends BatteryEngine {
     this.ai.targetId = hostTarget;
     this.ai.progress = hostTarget === null ? 0 : state.hostTarget.typed;
 
-    for (const event of state.events ?? []) this.applyRemoteEvent(event);
+    for (const event of events) this.applyRemoteEvent(event);
+    // 낱말이 바뀌어 조준이 풀렸으면 방장도 알게 한다
+    this.reportProgress();
 
     if (state.status === 'finished' && this.status !== 'finished') {
       this.outcome = state.outcome === 'win' ? 'lose' : state.outcome === 'lose' ? 'win' : state.outcome;
@@ -389,6 +499,8 @@ export class BatteryPvpGuestEngine extends BatteryEngine {
       if (item) this.emit('rival-take', { item });
     } else if (event.type === 'host-drain') {
       this.emit('rival-attack', { cells: this.me.cells, stolen: Number(event.stolen) || BATTERY_RULES.stealCells });
+    } else if (event.type === 'host-block') {
+      this.emit('attack-blocked', {});
     } else if (event.type === 'round-end') {
       const mine = event.winner === 'guest';
       this.clearBuffer();

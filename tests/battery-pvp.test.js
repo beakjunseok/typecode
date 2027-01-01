@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BatteryPvpHostEngine, BatteryPvpGuestEngine, PVP_RULES, parsePvpMessage } from '../public/js/battery-pvp.js';
-import { BATTERY_RULES, BATTERY_ITEMS, itemTier } from '../public/js/battery-engine.js';
+import { BATTERY_RULES, BATTERY_ITEMS, itemTier, stealAmount } from '../public/js/battery-engine.js';
 
 const POOL = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november']
   .map(text => ({ text, kind: 'keyword' }));
@@ -26,7 +26,10 @@ function createMatch() {
     while (toHost.length) {
       const message = parsePvpMessage(JSON.stringify(toHost.shift()));
       if (message.t === 'progress') host.applyRemoteProgress(message);
-      if (message.t === 'claim') guest.applyClaimResult(parsePvpMessage(JSON.stringify(host.applyRemoteClaim(message))));
+      if (message.t === 'claim') {
+        const result = host.applyRemoteClaim(message);
+        if (result) guest.applyClaimResult(parsePvpMessage(JSON.stringify(result)));
+      }
     }
     guest.applyState(parsePvpMessage(JSON.stringify(host.stateMessage())), clock.now);
   };
@@ -107,21 +110,84 @@ test('방장이 먼저 가져간 아이템을 손님이 치고 있었으면 조�
   assert.equal(late.reason, 'taken');
 });
 
-test('손님이 방장 탑을 공격: 방장 −0.5칸·손님 +0.5칸, 방장 탑 낱말이 바뀌고 손님 화면에도 반영', () => {
-  const { host, guest, clock, sync, start, hostEvents, guestEvents } = createMatch();
+const SINK_ALLOWANCE = 0.12; // 공격이 날아가는 동안 저절로 가라앉는 몫
+
+test('손님이 방장 탑을 공격: 막을 틈이 지나면 낱말 길이만큼 뺏고 두 화면에 반영', () => {
+  const { host, guest, clock, sync, advance, start, hostEvents, guestEvents } = createMatch();
   start();
-  const hostBefore = host.me.cells;
-  const guestBefore = host.rival.cells;
-  typeText(guest, clock, guest.rivalWord.token.text);
+  const before = { host: host.me.cells, guest: host.rival.cells };
+  const word = guest.rivalWord.token.text;
+  typeText(guest, clock, word);
   assert.equal(guest.targetables().some(entity => entity.id === guest.rivalWord.id), false, '판정 대기 중엔 다시 조준 안 함');
   sync();
-  assert.equal(host.me.cells, hostBefore - BATTERY_RULES.stealCells);
-  assert.equal(host.rival.cells, guestBefore + BATTERY_RULES.stealCells);
+  assert.equal(host.me.cells, before.host, '아직 안 닿았다');
+  assert.ok(host.underAttack);
+  advance(PVP_RULES.attackFlightSeconds + 0.1);
+  assert.ok(Math.abs(before.host - host.me.cells - stealAmount(word)) < SINK_ALLOWANCE);
+  assert.ok(Math.abs(host.rival.cells - before.guest - stealAmount(word)) < SINK_ALLOWANCE);
   assert.ok(hostEvents.some(event => event.type === 'rival-attack'));
   assert.ok(guestEvents.some(event => event.type === 'drain'));
   assert.equal(guest.rivalWord.token.text, host.myWord.token.text);
   assert.equal(guest.pendingClaims.size, 0);
   assert.equal(guest.drains, 1);
+});
+
+test('막기: 손님이 노리는 낱말을 방장이 먼저 치면 안 뺏기고 반 칸 찬다', () => {
+  for (const finished of [false, true]) {
+    const { host, guest, clock, sync, advance, start, hostEvents, guestEvents } = createMatch();
+    start();
+    assert.equal(host.targetables().includes(host.myWord), false, '공격이 없으면 칠 수 없다');
+    const word = guest.rivalWord.token.text;
+    typeText(guest, clock, finished ? word : word.slice(0, 2));
+    sync();
+    assert.ok(host.targetables().includes(host.myWord));
+    const before = host.me.cells;
+    typeText(host, clock, word);
+    assert.ok(host.me.cells >= before + BATTERY_RULES.blockCells - 0.01);
+    advance(1);
+    assert.equal(host.blocks, 1);
+    assert.equal(guest.drains, 0);
+    assert.equal(guest.pendingClaims.size, 0);
+    assert.equal(guest.targetId, null);
+    assert.equal(host.underAttack, false, '풀린 조준이 방장에게도 전해진다');
+    assert.ok(!hostEvents.some(event => event.type === 'rival-attack'));
+    assert.ok(guestEvents.some(event => event.type === 'attack-blocked'));
+  }
+});
+
+test('막기: 방장이 노리는 낱말을 손님이 먼저 치면 손님이 반 칸 찬다', () => {
+  for (const finished of [false, true]) {
+    const { host, guest, clock, advance, start, hostEvents, guestEvents } = createMatch();
+    start();
+    const word = host.rivalWord.token.text;
+    typeText(host, clock, finished ? word : word.slice(0, 2));
+    advance(0.1);
+    assert.ok(guest.underAttack);
+    const before = host.rival.cells;
+    typeText(guest, clock, word);
+    advance(0.1);
+    assert.ok(host.rival.cells > before + BATTERY_RULES.blockCells - SINK_ALLOWANCE);
+    assert.equal(guest.blocks, 1);
+    assert.equal(host.targetId, null);
+    advance(1);
+    assert.equal(host.drains, 0);
+    assert.ok(hostEvents.some(event => event.type === 'attack-blocked'));
+    assert.ok(guestEvents.some(event => event.type === 'block'));
+  }
+});
+
+test('방장의 공격도 막을 틈이 지나야 닿고, 그동안은 다시 조준하지 못한다', () => {
+  const { host, guest, clock, advance, start, guestEvents } = createMatch();
+  start();
+  const word = host.rivalWord.token.text;
+  const before = host.rival.cells;
+  typeText(host, clock, word);
+  assert.equal(host.targetables().includes(host.rivalWord), false);
+  advance(PVP_RULES.attackFlightSeconds + 0.15);
+  assert.ok(Math.abs(before - host.rival.cells - stealAmount(word)) < SINK_ALLOWANCE);
+  assert.notEqual(host.rivalWord.token.text, word);
+  assert.equal(host.drains, 1);
+  assert.ok(guestEvents.some(event => event.type === 'rival-attack'));
 });
 
 test('낱말이 이미 바뀐 공격(늦게 도착)은 거절', () => {
@@ -130,7 +196,7 @@ test('낱말이 이미 바뀐 공격(늦게 도착)은 거절', () => {
   const result = host.applyRemoteClaim({ claimId: 1, targetId: host.myWord.id, text: 'definitely-not-the-word' });
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'gone');
-  assert.equal(host.applyRemoteClaim({ claimId: 2, targetId: host.rivalWord.id, text: host.rivalWord.token.text }).ok, false, '자기 탑 낱말은 못 침');
+  assert.equal(host.applyRemoteClaim({ claimId: 2, targetId: host.rivalWord.id, text: host.rivalWord.token.text }).ok, false, '공격이 없으면 자기 탑 낱말은 못 침');
 });
 
 test('화면 꺼짐: 가져간 쪽의 상대가 등급만큼(일반 4.4초) 못 친다(양쪽 모두)', () => {
