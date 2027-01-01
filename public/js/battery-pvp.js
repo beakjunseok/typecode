@@ -4,7 +4,7 @@
 //    방장 스냅샷(초당 20회)을 좌우 반전해 받는다(각자 자기 탑이 왼쪽). 낱말을 다 치면 방장에게 '가져가기' 요청.
 // 같은 아이템을 둘이 거의 동시에 치면 방장 기기에 먼저 도착한 쪽이 가져간다.
 // 경기: 3판 2선승. 한 판 = 먼저 8칸(100%) 충전하거나 상대를 0%로 만든 쪽 승리. 판마다 조금씩 빨라진다.
-import { BatteryEngine, BATTERY_ITEMS, BATTERY_RULES, itemTier } from './battery-engine.js';
+import { BatteryEngine, BATTERY_ITEMS, BATTERY_RULES, itemTier, stealAmount } from './battery-engine.js';
 import { isRarity } from './item-rarity.js';
 import { TargetGameEngine } from './target-game.js';
 
@@ -38,6 +38,7 @@ const tokenOf = token => ({ text: String(token?.text ?? ''), kind: String(token?
 export class BatteryPvpHostEngine extends BatteryEngine {
   constructor({ opponentName = '상대', ...options }) {
     super(options);
+    this.canBlock = false; // 대전은 막기 없이 서로 뺏기만 한다
     this.mode = 'battery-pvp';
     this.role = 'host';
     this.opponentName = opponentName;
@@ -103,8 +104,9 @@ export class BatteryPvpHostEngine extends BatteryEngine {
       return result;
     }
     if (target.id !== this.myWord.id) return reject('gone');
-    const stolen = Math.min(BATTERY_RULES.stealCells, Math.max(0, this.me.cells));
-    this.me.cells -= BATTERY_RULES.stealCells;
+    const amount = stealAmount(text);
+    const stolen = Math.min(amount, Math.max(0, this.me.cells));
+    this.me.cells -= amount;
     this.rival.cells = Math.min(BATTERY_RULES.goalCells, this.rival.cells + stolen);
     this.myWord.token = this.drawWeightedToken();
     if (this.targetId === this.myWord.id) this.releaseTargetIf(this.myWord.id, 'stolen');
@@ -112,21 +114,21 @@ export class BatteryPvpHostEngine extends BatteryEngine {
     this.emit('rival-attack', { cells: this.me.cells, stolen });
     this.outbox.push({ type: 'guest-drain', stolen });
     this.checkOutcome();
-    return { t: 'claim-result', claimId, ok: true, kind: 'drain', bounty: BATTERY_RULES.drainBounty };
+    return { t: 'claim-result', claimId, ok: true, kind: 'drain', stolen, bounty: BATTERY_RULES.drainBounty };
   }
 
   // 방장이 아이템·공격에 성공하면 손님 화면 연출용 사건을 남긴다
-  onProjectileLanded(entity) {
+  onProjectileLanded(entity, projectile) {
     if (this.status !== 'running') return;
     if (entity.kind === 'item' && entity.item === 'blackout') {
-      super.onProjectileLanded(entity);
+      super.onProjectileLanded(entity, projectile);
       this.ai.pausedUntil = this.gameTime + itemTier('blackout', entity.rarity, 'seconds', PVP_RULES.blackoutSeconds);
       this.outbox.push({ type: 'host-take', itemId: entity.id, item: entity.item });
       return;
     }
     if (entity.kind === 'item') this.outbox.push({ type: 'host-take', itemId: entity.id, item: entity.item });
-    else if (entity.kind === 'rival-cell') this.outbox.push({ type: 'host-drain' });
-    super.onProjectileLanded(entity);
+    else if (entity.kind === 'rival-cell') this.outbox.push({ type: 'host-drain', stolen: projectile?.cells });
+    super.onProjectileLanded(entity, projectile);
   }
 
   // 판 승패: 먼저 8칸 충전 또는 상대 0칸. 동시에 일어나면 방장 쪽 조건을 먼저 본다
@@ -207,6 +209,7 @@ export class BatteryPvpHostEngine extends BatteryEngine {
 export class BatteryPvpGuestEngine extends BatteryEngine {
   constructor({ opponentName = '상대', send = () => {}, ...options }) {
     super(options);
+    this.canBlock = false; // 대전은 막기 없이 서로 뺏기만 한다
     this.mode = 'battery-pvp';
     this.role = 'guest';
     this.opponentName = opponentName;
@@ -304,7 +307,7 @@ export class BatteryPvpGuestEngine extends BatteryEngine {
         this.emit('item', { item });
       } else {
         this.drains++;
-        this.emit('drain', { cells: this.rival.cells, stolen: BATTERY_RULES.stealCells });
+        this.emit('drain', { cells: this.rival.cells, stolen: Number(message.stolen) || BATTERY_RULES.stealCells });
       }
     } else {
       if (pending.kind === 'item') this.stolen++;
@@ -385,7 +388,7 @@ export class BatteryPvpGuestEngine extends BatteryEngine {
       }
       if (item) this.emit('rival-take', { item });
     } else if (event.type === 'host-drain') {
-      this.emit('rival-attack', { cells: this.me.cells, stolen: BATTERY_RULES.stealCells });
+      this.emit('rival-attack', { cells: this.me.cells, stolen: Number(event.stolen) || BATTERY_RULES.stealCells });
     } else if (event.type === 'round-end') {
       const mine = event.winner === 'guest';
       this.clearBuffer();

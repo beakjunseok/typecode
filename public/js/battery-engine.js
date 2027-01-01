@@ -1,8 +1,8 @@
 // '배터리 구조 SOS' — 원작 해상구조 SOS의 규칙을 배터리 테마로 옮긴 대결 모드.
 // 왼쪽 내 폰 vs 오른쪽 방전봇이 각자 배터리 셀 탑 위에 서 있고, 두 탑은 계속 방전(침몰)된다.
 // 서로 배터리를 뺏어가면서, 내 배터리가 줄어드는 걸 막는 게임이다.
-//  · 방전봇 탑 꼭대기 셀의 낱말을 치면 0.5칸을 '뺏는다'(상대 −0.5, 나 +0.5).
-//  · 방전봇(AI)도 내 탑의 낱말을 쳐서 똑같이 뺏어간다.
+//  · 방전봇 탑 꼭대기 셀의 낱말을 치면 셀을 '뺏는다'. 긴 낱말일수록 많이 뺏는다(stealAmount).
+//  · 방전봇(AI)도 내 탑의 낱말을 쳐서 똑같이 뺏어간다. 그 낱말을 내가 먼저 치면 막고, 방전봇은 잠깐 멍해진다.
 //  · 지나가는 아이템(셀 +0.5, 보조배터리 +1, 특수 효과)은 먼저 끝까지 친 쪽이 가져간다.
 //  · 8칸(100%)에 닿으면 충전 드론이 구조 → 스테이지 클리어. 0칸이 되면 바다에 빠져 패배.
 import { SCORING, MAX_MULTIPLIER } from './engine.js';
@@ -28,6 +28,13 @@ export const BATTERY_ITEMS = Object.freeze({
 // 원래 다섯 종(대전 모드는 이것만). 혼자 하기는 12종 전부가 무작위로 나온다
 export const CLASSIC_ITEMS = Object.freeze(['cell', 'powerbank', 'eco', 'heat', 'blackout']);
 export const ALL_ITEMS = Object.freeze(Object.keys(BATTERY_ITEMS));
+// 혼자 하기에서 난이도마다 나오는 아이템: 쉬운 난이도는 효과가 눈에 바로 보이는 것만
+const LEVEL_ITEMS = Object.freeze({
+  1: Object.freeze(['cell', 'powerbank', 'eco', 'blackout']),
+  2: Object.freeze([...CLASSIC_ITEMS, 'reflect', 'overclock', 'magnet']),
+  3: ALL_ITEMS,
+  4: ALL_ITEMS
+});
 // 셀 말고 특수 아이템 몫(가중치 합). 종류가 몇 개든 셀:특수 ≈ 0.5:0.5를 유지해 충전 속도가 덱 크기에 휘둘리지 않게 한다
 export const SPECIAL_ITEM_SHARE = 0.5;
 export const ITEM_EFFECTS = Object.freeze({
@@ -87,6 +94,12 @@ export const BATTERY_RULES = Object.freeze({
   startCells: 4,
   stealCells: 0.5,
   drainBounty: 10,
+  // 막기: 내 탑 낱말을 먼저 치면 얻는 셀·점수와 방전봇이 멍해지는 시간. 막을 틈이 있게 방전봇은 attackMinLength글자 이상으로 노린다
+  blockCells: 0.5,
+  blockBounty: 10,
+  blockStunSeconds: 1.5,
+  attackMinLength: 5,
+  attackWindupSeconds: 1,
   baseSinkPerSecond: 0.05,
   stageSinkStep: 0.1,
   blackoutSeconds: 3,
@@ -98,8 +111,8 @@ export const BATTERY_RULES = Object.freeze({
   stageClearPause: 1.6,
   winBonus: Object.freeze({ charged: 300, sunk: 150 }),
   winBonusPerCharacterCap: 10,
-  // 방전봇 타자 속도(글자/초, 레벨별). Lv.2 1.8 ≈ 분당 108타(생각하는 시간 포함 실제로는 더 느림)
-  aiCharactersPerSecond: Object.freeze({ 1: 1.3, 2: 1.8, 3: 2.5, 4: 3.3 }),
+  // 방전봇 타자 속도(글자/초, 레벨별). 보통 사람(250타)이 Lv.1은 늘, Lv.2는 대부분, Lv.3은 열에 일곱, Lv.4는 반쯤 이기게 쟀다(battery-match-sim.mjs)
+  aiCharactersPerSecond: Object.freeze({ 1: 1.1, 2: 2.5, 3: 4.3, 4: 6.3 }),
   aiStageSpeedStep: 0.12,
   aiThinkSeconds: [0.6, 1.4],
   aiAttackChance: 0.25,
@@ -108,9 +121,13 @@ export const BATTERY_RULES = Object.freeze({
   mercyFactor: 0.65
 });
 
+// 뺏는 양(칸): 낱말이 길수록 많다. 짧은 낱말은 생각하는 시간 때문에 글자당 시간이 더 들어, 같은 시간에 비슷하게 뺏도록 나눴다
+const STEAL_BY_LENGTH = Object.freeze([[3, 0.3], [7, 0.5], [11, 0.7], [Infinity, 0.9]]);
+export const stealAmount = text => STEAL_BY_LENGTH.find(([longest]) => text.length <= longest)[1];
+
 // 서버 점수 검증용 상한: 글자당 최대 배율 타격 점수 + 최대 아이템 보너스/최소 길이 + 스테이지 보너스 상한
 export const BATTERY_MAX_POINTS_PER_CHARACTER = SCORING.basePoints * MAX_MULTIPLIER
-  + Math.max(BATTERY_RULES.drainBounty, ...Object.values(BATTERY_ITEMS).map(item => item.bounty)) / ARCADE_RULES.minTokenLength
+  + Math.max(BATTERY_RULES.drainBounty, BATTERY_RULES.blockBounty, ...Object.values(BATTERY_ITEMS).map(item => item.bounty)) / ARCADE_RULES.minTokenLength
   + BATTERY_RULES.winBonusPerCharacterCap;
 
 const RIVAL_NAMES = Object.freeze({ 1: '꾸벅봇', 2: '방전봇', 3: '과열봇', 4: '블랙아웃봇' });
@@ -128,7 +145,9 @@ export class BatteryEngine extends TargetGameEngine {
     this.personaAi = this.persona ? PERSONAS[this.persona].ai : null;
     this.mirror = this.personaAi?.mirror ? (options.mirrorProfile ?? mirrorProfile(null)) : null;
     const deck = Array.isArray(options.deck) ? options.deck.filter(key => BATTERY_ITEMS[key] && key !== BASE_ITEM).slice(0, DECK_SIZE) : null;
-    this.itemPool = deck?.length ? [BASE_ITEM, ...deck] : this.persona ? [...ALL_ITEMS] : [...CLASSIC_ITEMS];
+    this.itemPool = deck?.length ? [BASE_ITEM, ...deck] : this.persona ? [...(LEVEL_ITEMS[this.level] ?? ALL_ITEMS)] : [...CLASSIC_ITEMS];
+    this.canBlock = true;
+    this.blocks = 0;
     this.weather = WEATHERS[options.weather] ? options.weather : 'calm';
     this.nextWaveAt = this.weather === 'waves' ? WEATHERS.waves.every : Infinity;
     this.waveUntil = 0;
@@ -161,7 +180,24 @@ export class BatteryEngine extends TargetGameEngine {
   targetables() {
     const list = this.items.filter(item => !item.consumed);
     if (this.gameTime >= this.hiddenUntil && this.rivalWord.token) list.push(this.rivalWord);
+    if (this.underAttack) list.push(this.myWord);
     return list;
+  }
+
+  // 방전봇이 지금 내 탑 낱말을 치고 있어서 막을 수 있는가
+  get underAttack() {
+    return Boolean(this.canBlock && this.ai?.targetId != null && this.ai.targetId === this.myWord?.id);
+  }
+
+  // 방전봇이 노릴 낱말: 막을 틈이 있는 길이, 화면의 다른 낱말과 첫 글자가 안 겹치게. 최대 8번 뽑는다
+  pickAttackToken() {
+    let longest = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const token = super.pickToken(this.myWord.id);
+      if (!longest || token.text.length > longest.text.length) longest = token;
+      if (token.text.length >= BATTERY_RULES.attackMinLength) return token;
+    }
+    return longest;
   }
 
   findEntity(id) {
@@ -172,6 +208,7 @@ export class BatteryEngine extends TargetGameEngine {
 
   // 곧 화면 밖으로 나갈 아이템부터, 상대 탑 낱말은 그 사이 중간 우선순위
   targetPriority(entity) {
+    if (entity.kind === 'my-cell') return 0.1;
     if (entity.kind !== 'item') return 0.5;
     return entity.direction > 0 ? 1 - entity.x : entity.x;
   }
@@ -456,8 +493,8 @@ export class BatteryEngine extends TargetGameEngine {
   }
 
   // 뺏기: attacker가 victim의 셀을 가져온다(오버클럭이면 2배). victim에게 반사 방패가 있으면 거꾸로 attacker가 뺏긴다
-  steal(attacker, victim) {
-    const amount = BATTERY_RULES.stealCells * (this.gameTime < attacker.overclockUntil ? ITEM_EFFECTS.overclockFactor : 1);
+  steal(attacker, victim, cells = BATTERY_RULES.stealCells) {
+    const amount = cells * (this.gameTime < attacker.overclockUntil ? ITEM_EFFECTS.overclockFactor : 1);
     // 백신 패치 면역 중이면 뺏기 자체가 막힌다
     if (this.gameTime < victim.immuneUntil) {
       this.emit('immune-block', { attacker: attacker === this.me ? 'me' : 'rival' });
@@ -542,6 +579,11 @@ export class BatteryEngine extends TargetGameEngine {
       this.ai.burst = 1;
       this.ai.targetId = this.chooseAiTarget();
       this.ai.progress = 0;
+      if (this.canBlock && this.ai.targetId === this.myWord.id) {
+        this.myWord.token = this.pickAttackToken();
+        // 치기 전에 노려보는 시간(음수 진행도). 내가 보고 막을 틈이다
+        this.ai.progress = -BATTERY_RULES.attackWindupSeconds * this.aiCharactersPerSecond();
+      }
       // 도박꾼: 가끔 이번 낱말만 아주 빠르게
       const burst = this.personaAi?.burst;
       if (burst && this.random() < burst.chance) {
@@ -574,17 +616,30 @@ export class BatteryEngine extends TargetGameEngine {
       else this.taunt('take', 0.35);
     } else {
       // 방전봇이 내 배터리를 뺏어간다(반사 방패가 있으면 되돌아간다)
-      const { stolen, reflected } = this.steal(this.rival, this.me);
+      const { stolen, reflected, blocked } = this.steal(this.rival, this.me, stealAmount(target.token.text));
+      this.releaseTargetIf(this.myWord.id, 'stolen');
       this.myWord.token = this.drawWeightedToken();
-      this.emit('rival-attack', { cells: this.me.cells, stolen, reflected });
-      if (!reflected) this.taunt('attack', 0.3);
+      // 방패·면역이 막았으면 뺏긴 게 없으니 맞은 연출도 없다(reflect·immune-block 사건이 따로 나간다)
+      if (!reflected && !blocked) {
+        this.emit('rival-attack', { cells: this.me.cells, stolen });
+        this.taunt('attack', 0.3);
+      }
     }
     this.resetAiTarget();
     this.checkOutcome();
   }
 
   // ---------- 발사 ----------
-  onFire(target) {
+  onFire(target, projectile) {
+    if (target.kind === 'rival-cell' && projectile) projectile.cells = stealAmount(target.token.text);
+    if (target.kind === 'my-cell') {
+      this.blocks++;
+      this.me.cells = Math.min(BATTERY_RULES.goalCells, this.me.cells + BATTERY_RULES.blockCells);
+      this.score += BATTERY_RULES.blockBounty;
+      this.resetAiTarget(BATTERY_RULES.blockStunSeconds + randomBetween(this.random, BATTERY_RULES.aiThinkSeconds) * (this.personaAi?.think ?? 1));
+      this.emit('block', { target });
+      this.taunt('hurt', 0.4);
+    }
     if (target.kind === 'item') {
       target.consumed = true;
       target.takenBy = 'me';
@@ -592,7 +647,7 @@ export class BatteryEngine extends TargetGameEngine {
     }
   }
 
-  onProjectileLanded(entity) {
+  onProjectileLanded(entity, projectile) {
     if (this.status !== 'running') return;
     if (entity.kind === 'item') {
       entity.takenAt = this.gameTime;
@@ -603,11 +658,13 @@ export class BatteryEngine extends TargetGameEngine {
       this.emit('item', { item: entity });
     } else if (entity.kind === 'rival-cell') {
       // 방전봇의 배터리를 뺏어온다(상대에게 반사 방패가 있으면 내가 뺏긴다)
-      const { stolen, reflected } = this.steal(this.me, this.rival);
-      this.drains++;
-      if (!reflected) this.score += BATTERY_RULES.drainBounty;
-      this.emit('drain', { cells: this.rival.cells, stolen, reflected });
-      if (!reflected) this.taunt('hurt', 0.25);
+      const { stolen, reflected, blocked } = this.steal(this.me, this.rival, projectile?.cells);
+      if (!reflected && !blocked) {
+        this.drains++;
+        this.score += BATTERY_RULES.drainBounty;
+        this.emit('drain', { cells: this.rival.cells, stolen });
+        this.taunt('hurt', 0.25);
+      }
     }
     this.checkOutcome();
   }
@@ -621,7 +678,7 @@ export class BatteryEngine extends TargetGameEngine {
 
   // 렌더링용: AI가 지금 치고 있는 낱말과 진행 글자 수
   aiProgressFor(entityId) {
-    return this.ai.targetId === entityId ? Math.floor(this.ai.progress) : 0;
+    return this.ai.targetId === entityId ? Math.max(0, Math.floor(this.ai.progress)) : 0;
   }
 
   snapshotExtras() {
@@ -647,6 +704,7 @@ export class BatteryEngine extends TargetGameEngine {
       collected: { ...this.collected },
       drains: this.drains,
       stolen: this.stolen,
+      blocks: this.blocks,
       persona: this.persona,
       weather: this.weather,
       deck: this.itemPool.filter(key => key !== BASE_ITEM),

@@ -58,10 +58,11 @@ export const COACH_SCRIPTS = Object.freeze({
   ],
   battery: [
     startStep(''),
-    aimStep('attack-aim', entity => entity.kind === 'rival-cell', () => ['오른쪽 탑 꼭대기 낱말을 치면 셀을 뺏는다.']),
-    finishStep('attack', () => '0.5칸을 뺏어 온다.', ['throw']),
+    aimStep('attack-aim', entity => entity.kind === 'rival-cell', () => ['오른쪽 탑 꼭대기 낱말을 치면 뺏는다. 길수록 많이 뺏는다.']),
+    finishStep('attack', () => '상대 배터리를 뺏어 온다.', ['throw']),
     aimStep('item-aim', entity => entity.kind === 'item', () => ['바다 위 아이템은 먼저 친 쪽이 가져간다.'], { skipAfter: 30 }),
     finishStep('item', () => '먼저 다 치면 내 것이다.', ['throw', 'item']),
+    aimStep('block-aim', entity => entity.kind === 'my-cell', () => ['상대가 내 탑을 노린다. 이 낱말을 먼저 치면 막는다.'], { skipAfter: 30 }),
     outroStep('내 탑을 8칸 채우면 승리다. 탑은 계속 가라앉는다.')
   ],
   defense: [

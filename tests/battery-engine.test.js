@@ -235,7 +235,7 @@ test('성격 6종: 모양·도발·아이템 모양이 모두 갖춰져 있다',
 });
 
 test('혼자 하기: 아이템 12종이 무작위로 나오고 셀은 절반쯤', () => {
-  const { engine } = setupMode({ persona: 'rusher' });
+  const { engine } = setupMode({ persona: 'rusher', level: 3 });
   const rolls = Array.from({ length: 4000 }, () => engine.chooseItemType());
   const seen = new Set(rolls);
   assert.equal(seen.size, Object.keys(BATTERY_ITEMS).length);
@@ -349,4 +349,52 @@ test('미러봇 프로필: 이상한 값은 안전한 범위로', () => {
   assert.ok(profile.attack >= 0 && profile.attack <= 1);
   const empty = mirrorProfile(null);
   assert.ok(empty.cps > 0);
+});
+
+import { stealAmount } from '../public/js/battery-engine.js';
+import { playMatch } from '../scripts/balance/battery-match-sim.mjs';
+
+test('막기: 방전봇이 노릴 때만 내 탑 낱말을 칠 수 있고, 먼저 치면 안 뺏기고 반 칸 찬다', () => {
+  const { engine, clock, events } = setupMode({ persona: 'rusher' });
+  noSpawns(engine);
+  freezeAi(engine);
+  assert.ok(!engine.targetables().includes(engine.myWord));
+  engine.ai.targetId = engine.myWord.id;
+  engine.ai.progress = 0;
+  assert.ok(engine.targetables().includes(engine.myWord));
+  engine.rivalWord.token = { text: 'zzz', kind: 'builtin' };
+  engine.myWord.token = { text: 'return', kind: 'keyword' };
+  const before = engine.me.cells;
+  typeText(engine, clock, 'return');
+  assert.equal(engine.blocks, 1);
+  assert.ok(engine.me.cells > before + 0.3);
+  assert.equal(engine.ai.targetId, null);
+  assert.ok(engine.ai.thinkUntil >= engine.gameTime + BATTERY_RULES.blockStunSeconds);
+  assert.ok(events.some(event => event.type === 'block'));
+  assert.ok(!events.some(event => event.type === 'rival-attack'));
+});
+
+test('긴 낱말일수록 많이 뺏는다', () => {
+  const amounts = ['if', 'return', 'function', 'encodeURIComponent'].map(stealAmount);
+  assert.deepEqual(amounts, [0.3, 0.5, 0.7, 0.9]);
+});
+
+test('방패로 막으면 뺏긴 연출 사건이 없다', () => {
+  const { engine, clock, events } = setupMode({ persona: 'rusher' });
+  noSpawns(engine);
+  engine.applyItem(engine.me, engine.rival, { item: 'reflect', rarity: 'common' });
+  engine.ai.targetId = engine.myWord.id;
+  engine.ai.progress = 100;
+  advance(engine, clock, 0.1);
+  assert.ok(events.some(event => event.type === 'reflect'));
+  assert.ok(!events.some(event => event.type === 'rival-attack'));
+});
+
+test('밸런스: 보통 사람이 난이도가 오를수록 덜 이긴다', () => {
+  const winRate = level => Array.from({ length: 40 }, (_, index) => playMatch({ level, wordsPerMinute: 50, seed: index + 1 })).filter(engine => engine.winAt != null).length / 40;
+  const [first, second, third, fourth] = [1, 2, 3, 4].map(winRate);
+  assert.ok(first >= 0.95, `Lv.1 ${first}`);
+  assert.ok(second >= 0.8, `Lv.2 ${second}`);
+  assert.ok(third >= 0.45 && third <= 0.85, `Lv.3 ${third}`);
+  assert.ok(fourth >= 0.2 && fourth <= 0.6, `Lv.4 ${fourth}`);
 });

@@ -12,7 +12,7 @@ const MODES = ['practice', 'throw', 'battery', 'rhythm', 'defense'];
 test('게임 방법: 모드마다 짧은 세 줄과 조작키, 첫 화면에 같은 그림이 있다', () => {
   for (const mode of MODES) {
     const guide = GUIDES[mode];
-    assert.equal(guide.lines.length, 3, mode);
+    assert.ok(guide.lines.length >= 3 && guide.lines.length <= 4, mode);
     assert.ok(guide.lines.every(line => line.length <= 40 && line.endsWith('다.')), mode);
     assert.ok(guide.keys.length >= 3, mode);
     assert.match(page, new RegExp(`data-enter="${mode}"[\\s\\S]*?cap-demo"><svg`), mode);

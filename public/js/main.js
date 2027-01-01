@@ -447,7 +447,7 @@ function handleArcadeEvent(type, payload) {
       break;
     case 'drain':
       sound.play('hit');
-      ui.log('ok', `${rivalName()} 탑 −0.5칸`);
+      ui.log('ok', `${rivalName()} 탑에서 ${Math.round(payload.stolen * 10) / 10}칸 뺏었다`);
       break;
     case 'rival-take':
       sound.play('error');
@@ -456,7 +456,7 @@ function handleArcadeEvent(type, payload) {
     case 'rival-attack':
       sound.play('lifeLost');
       pulseClass(ui.elements.arcadeStage, 'shake', 260);
-      ui.log('err', `${rivalName()}이(가) 내 탑에서 0.5칸 뺏었다`);
+      ui.log('err', `${rivalName()}이(가) 내 탑에서 ${Math.round(payload.stolen * 10) / 10}칸 뺏었다`);
       break;
     case 'target-lost':
       if (payload.reason === 'stolen') ui.log('warn', `치던 낱말을 ${rivalName()}이(가) 먼저 쳤다!`);
@@ -658,7 +658,7 @@ function arcadeSubtitle(summary) {
   }
   if (summary.mode === 'battery') {
     const result = { rescued: '100% 충전해서 구조됐다.', 'rival-sunk': '방전봇을 바다에 빠뜨렸다.', 'rival-charged': '방전봇이 먼저 다 찼다.' }[summary.outcome] ?? '방전의 바다에 빠졌다.';
-    return `${result} 공격 ${summary.drains}번, 아이템 ${summary.itemsCollected}개.`;
+    return `${result} 뺏기 ${summary.drains}번, 막기 ${summary.blocks ?? 0}번, 아이템 ${summary.itemsCollected}개.`;
   }
   if (summary.mode === 'defense') {
     const result = summary.wavesCleared >= summary.waves ? '컴퓨터를 끝까지 지켰다.' : `${summary.wavesCleared}웨이브까지 버텼다.`;
@@ -1301,6 +1301,10 @@ function handleBatteryModeEvent(type, payload) {
   switch (type) {
     case 'taunt':
       return true;
+    case 'block':
+      sound.play('powerUp');
+      ui.log('ok', `${rivalName()}의 공격을 막았다. +0.5칸`);
+      return true;
     case 'big-wave':
       sound.play('splash');
       ui.log('warn', '🌊 큰 파도! 두 탑이 가라앉는다');
@@ -1923,7 +1927,7 @@ function renderInputBar() {
 }
 
 // 아래 낱말 칸에 붙는 '무엇을 노리는 중인지' 꼬리표
-const DOCK_KIND_LABELS = Object.freeze({ robot: '로봇', item: '아이템', pad: '보스 공격 막기', 'rival-cell': '방전봇 탑 공격', word: '코인 낱말' });
+const DOCK_KIND_LABELS = Object.freeze({ robot: '로봇', item: '아이템', pad: '보스 공격 막기', 'rival-cell': '뺏기', 'my-cell': '막기', word: '코인 낱말' });
 const DOCK_MAX_WORDS = 4;
 
 // 아무것도 조준하지 않았을 때: 지금 칠 수 있는 낱말을 급한 순서로 크게(첫 글자 강조).

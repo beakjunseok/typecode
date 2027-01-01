@@ -2,7 +2,7 @@
 // 위: 충전 드론 + 100% 충전선 / 가운데: 가로로 지나가는 아이템 / 양옆: 배터리 셀 탑 + 캐릭터 / 아래: 바다.
 import { ARCADE_RULES } from './target-game.js';
 import { drawDrone } from './drone-view.js';
-import { BATTERY_RULES, BATTERY_ITEMS } from './battery-engine.js';
+import { BATTERY_RULES, BATTERY_ITEMS, stealAmount } from './battery-engine.js';
 import { PERSONAS, WEATHERS, ITEM_LOOKS } from './battery-modes.js';
 import { MASCOT_PALETTES, createRig, reactRig, updateRig, drawPhoneMascot, drawDrainBot, drainBotFor, hurtAge } from './battery-characters.js';
 import { qualityFor, setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont, seededRandom, loadArt, isArtReady, Juice, recordRect, drawRarityTag, drawToonOrb } from './game-view.js';
@@ -36,6 +36,9 @@ const SCENE = Object.freeze({
   danger: '#7a1f3a', rail: '#4df0a6', ink: '#0e1222', paper: '#e9edf8', fog: '#8a93b8', dim: '#5a6288'
 });
 const ITEM_STYLE = Object.fromEntries(Object.entries(ITEM_LOOKS).map(([key, look]) => [key, { color: look.color, label: look.tag, icon: look.icon }]));
+
+// 칸 수 글자: 소수 한 자리까지
+const cellText = cells => String(Math.round((Number(cells) || 0) * 10) / 10);
 
 export class BatteryRenderer {
   constructor(canvas) {
@@ -94,6 +97,12 @@ export class BatteryRenderer {
   }
 
   onEvent(type, payload, engine) {
+    if (type === 'block' && this.context) {
+      const me = this.characterPosition('me');
+      this.juice?.ring?.(me.x, me.y - 20, { color: '#4df0a6', radius: 90, life: 0.45, width: 6 });
+      this.juice?.popup?.(me.x, me.y - 70, '막았다! +0.5', { color: '#4df0a6', size: 22 });
+      this.juice?.shake?.(0.2);
+    }
     if (type === 'taunt') this.tauntBubble = { text: payload.text, at: wallSeconds() };
     if (type === 'big-wave') this.juice?.shake?.(0.5);
     if (type === 'reflect' && this.context) {
@@ -103,7 +112,7 @@ export class BatteryRenderer {
     }
     if (type === 'trap-sprung' && this.context) {
       const target = this.characterPosition(payload.victim);
-      this.juice?.popup?.(target.x, target.y - 70, '🪤 함정! -0.5', { color: '#ffb547', size: 20 });
+      this.juice?.popup?.(target.x, target.y - 70, `🪤 함정! -${cellText(payload.item.trapLoss ?? 1)}`, { color: '#ffb547', size: 20 });
     }
     if (type === 'lock') this.visuals.get(payload.target.id).labelPop.kick(14);
     else if (type === 'mistake' && payload.target) this.visuals.get(payload.target.id).labelPop.kick(-10);
@@ -146,12 +155,12 @@ export class BatteryRenderer {
       const rival = this.characterPosition('rival');
       juice.shake(0.22);
       juice.ring(rival.x, rival.y, { color: '#ffe08a', radius: 70, width: 4 });
-      juice.popup(rival.x, rival.y - 34, '-0.5', { color: '#ffe08a', size: 20 });
+      juice.popup(rival.x, rival.y - 34, `-${cellText(payload.stolen)}`, { color: '#ffe08a', size: 20 });
     } else if (type === 'rival-attack') {
       const me = this.characterPosition('me');
       juice.shake(0.5);
       juice.flash('#ff2846', 0.25, 0.3);
-      juice.popup(me.x, me.y - 34, '-0.5', { color: '#ff5d73', size: 22 });
+      juice.popup(me.x, me.y - 34, `-${cellText(payload.stolen)}`, { color: '#ff5d73', size: 22 });
     } else if (type === 'item') {
       const { x, y } = this.itemPosition(payload.item);
       const rarity = payload.item.item !== 'cell' ? ITEM_RARITIES[payload.item.rarity] : null;
@@ -219,9 +228,9 @@ export class BatteryRenderer {
     this.drawWeather(context, width, height, engine);
     this.drawCharacter(context, 'me', engine);
     this.drawCharacter(context, 'rival', engine);
-    this.drawTowerLabels(context, engine);
-    // 지나가는 아이템은 탑·캐릭터·탑 낱말 위에 그려서 칠 낱말이 가려지지 않게 한다
+    // 아이템은 지나가 버리지만 탑 낱말은 늘 쳐야 하니, 겹치면 탑 낱말이 위에 보이게 나중에 그린다
     for (const item of engine.items) this.drawItem(context, item, engine);
+    this.drawTowerLabels(context, engine);
     for (const projectile of engine.projectiles) this.drawBolt(context, projectile, engine);
     for (const beam of this.beams) this.drawBeam(context, beam, engine);
     this.particles.draw(context);
@@ -657,6 +666,10 @@ export class BatteryRenderer {
     else if (type === 'mistake' || type === 'claim-rejected') reactRig(me, 'oops');
     else if (type === 'throw') reactRig(me, 'cast');
     else if (type === 'item') reactRig(me, 'cheer');
+    else if (type === 'block') {
+      reactRig(me, 'cheer');
+      reactRig(rival, 'hurt');
+    }
     else if (type === 'drain') {
       reactRig(me, 'cheer');
       reactRig(rival, 'hurt');
@@ -680,7 +693,7 @@ export class BatteryRenderer {
     const now = performance.now() / 1000;
     const seconds = this.rigClock === null ? 1 / 60 : now - this.rigClock;
     this.rigClock = now;
-    const rivalKeys = engine.ai.targetId === null ? 0 : Math.floor(engine.ai.progress);
+    const rivalKeys = engine.ai.targetId === null ? 0 : Math.max(0, Math.floor(engine.ai.progress));
     if (rivalKeys > this.rivalKeys) reactRig(this.rigs.rival, 'key');
     this.rivalKeys = rivalKeys;
     for (const side of ['me', 'rival']) updateRig(this.rigs[side], this.characterState(side, engine), seconds);
@@ -772,9 +785,19 @@ export class BatteryRenderer {
       drawTokenLabel(context, labelX, rival.y - 56 - rivalPop, engine.rivalWord, engine.getCharacterStates(engine.rivalWord), {
         active: engine.rivalWord.id === engine.targetId, accent: '#ff5d73', compact
       });
+      context.save();
+      context.font = canvasFont(12, 'ui', 700);
+      context.fillStyle = '#ffe08a';
+      context.textAlign = 'center';
+      context.fillText(`${cellText(stealAmount(engine.rivalWord.token.text))}칸 뺏기`, labelX, rival.y - 88 - rivalPop);
+      context.restore();
     }
     const me = this.characterPosition('me');
     const meX = Math.min(this.surface.width - 70, Math.max(70, me.x));
+    if (engine.canBlock) {
+      if (engine.underAttack) this.drawBlockLabel(context, engine, meX, me.y, compact);
+      return;
+    }
     context.save();
     context.globalAlpha = this.labelCrowded(engine, meX, me.y - 56) ? 0.18 : 0.85;
     drawTokenLabel(context, meX, me.y - 56, engine.myWord, engine.myWord.token.text.split('').map(() => 'pending'), {
@@ -788,6 +811,26 @@ export class BatteryRenderer {
       context.fillText(`⚠ ${rivalLabel(engine)} 공격 중`, meX, me.y - 84);
       context.textAlign = 'start';
     }
+  }
+
+  // 막을 낱말: 방전봇이 내 탑을 노릴 때만 뜬다. 먼저 치면 막힌다
+  drawBlockLabel(context, engine, x, towerY, compact) {
+    const active = engine.myWord.id === engine.targetId;
+    drawTokenLabel(context, x, towerY - 56, engine.myWord, engine.getCharacterStates(engine.myWord), {
+      active, accent: '#4df0a6', compact, attacker: engine.aiProgressFor(engine.myWord.id)
+    });
+    const text = '뺏긴다! 먼저 치면 막는다';
+    context.save();
+    context.font = canvasFont(compact ? 12 : 14, 'ui', 800);
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    const half = context.measureText(text).width / 2 + 9;
+    const centerX = Math.max(half + 4, x);
+    context.fillStyle = 'rgba(168, 40, 52, 0.95)';
+    context.fillRect(centerX - half, towerY - 110, half * 2, 24);
+    context.fillStyle = '#ffffff';
+    context.fillText(text, centerX, towerY - 97);
+    context.restore();
   }
 
   // 아이템 낱말이 탑 낱말 근처를 지나가면 탑 낱말을 흐리게(겹쳐 읽기 어려운 것 방지). 아이템 수 k에 대해 O(k)
@@ -944,7 +987,7 @@ export class BatteryRenderer {
     context.globalAlpha = alpha;
     context.font = canvasFont(12, 'ui', 700);
     const width = context.measureText(bubble.text).width + 18;
-    const x = -width / 2 - 10, y = -112;
+    const x = -width / 2 - 10, y = -136;
     const color = PERSONAS[engine.persona].look.glow;
     recordRect(context, 'taunt', x, y, width, 24);
     context.fillStyle = 'rgba(12, 15, 30, 0.92)';
@@ -1184,7 +1227,7 @@ export class BatteryRenderer {
     context.fillText('나', 47, middle);
     context.font = canvasFont(12);
     context.fillStyle = SIDE_STYLE.me.label;
-    context.fillText(`${Math.round(ratio('me') * 100)}%`, 68, middle);
+    context.fillText(`${Math.round(ratio('me') * 100)}%`, 74, middle);
 
     const rivalName = isPvp(engine) ? rivalLabel(engine).slice(0, 8) : engine.persona ? `${PERSONAS[engine.persona].icon} ${PERSONAS[engine.persona].name}` : drainBotFor(engine.level).name;
     this.drawGauge(context, width - 40, middle, ratio('rival'), SIDE_STYLE.rival.label, true);
