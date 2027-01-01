@@ -1,5 +1,6 @@
 // 키보드 뽑기(하루 한 번, 무료)와 스킨 보관함의 규칙. 화면·저장소와 분리된 순수 로직이라 테스트하기 쉽다.
-import { SKINS, SKIN_BY_ID, DEFAULT_SKIN_ID, RARITIES, RARITY_ORDER } from './keyboard-skins.js';
+import { freshShop, normalizeShop } from './shop.js';
+import { COLLECTIBLE_SKINS, SKINS, SKIN_BY_ID, DEFAULT_SKIN_ID, RARITIES, RARITY_ORDER } from './keyboard-skins.js';
 
 // 천장: 이 횟수째에는 반드시 그 등급 이상이 나온다. 전설은 softStart회째부터 매회 softStep씩 확률이 오른다
 export const PITY = Object.freeze({ rare: 10, epic: 30, legendary: 60, softStart: 45, softStep: 0.05 });
@@ -22,7 +23,7 @@ export function markFirstClear(state, key) {
 const FIRST_DRAW_MINIMUM = 'rare';
 
 export function createGachaState() {
-  return { owned: [DEFAULT_SKIN_ID], equipped: DEFAULT_SKIN_ID, fragments: 0, points: 0, lastDrawDay: null, draws: 0, pity: { rare: 0, epic: 0, legendary: 0 }, firstClears: [] };
+  return { owned: [DEFAULT_SKIN_ID], equipped: DEFAULT_SKIN_ID, fragments: 0, points: 0, lastDrawDay: null, draws: 0, pity: { rare: 0, epic: 0, legendary: 0 }, firstClears: [], shop: freshShop() };
 }
 
 // 저장된 값을 믿지 않고 모양을 바로잡는다(없는 스킨·음수·깨진 값 제거)
@@ -39,7 +40,8 @@ export function normalizeGachaState(saved) {
     lastDrawDay: typeof saved.lastDrawDay === 'string' ? saved.lastDrawDay : null,
     draws: count(saved.draws),
     pity: { rare: count(saved.pity?.rare), epic: count(saved.pity?.epic), legendary: count(saved.pity?.legendary) },
-    firstClears: Array.isArray(saved.firstClears) ? [...new Set(saved.firstClears.filter(key => typeof key === 'string' && key.length <= 120))] : []
+    firstClears: Array.isArray(saved.firstClears) ? [...new Set(saved.firstClears.filter(key => typeof key === 'string' && key.length <= 120))] : [],
+    shop: normalizeShop(saved.shop)
   };
   if (state.owned.includes(saved.equipped)) state.equipped = saved.equipped;
   return state;
@@ -119,7 +121,11 @@ export function draw(state, { random = Math.random, today = dayKey() } = {}) {
 }
 
 // 포인트 뽑기: count 1 → 100P, 10 → 900P. 10회는 앞 9번에 희귀 이상이 없으면 마지막을 희귀 이상으로. O(count)
+// 키보드를 다 모았는가. 그러면 포인트 뽑기는 막는다(겹친 조각은 쓸 데가 없어 포인트만 날린다)
+export const isComplete = state => COLLECTIBLE_SKINS.every(skin => state.owned.includes(skin.id));
+
 export function drawWithPoints(state, count = 1, { random = Math.random } = {}) {
+  if (isComplete(state)) return { ok: false, reason: 'complete', state };
   const multi = count === COSTS.multiCount;
   if (count !== 1 && !multi) return { ok: false, reason: 'bad_count', state };
   const cost = multi ? COSTS.multi : COSTS.single;

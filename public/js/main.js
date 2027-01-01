@@ -39,6 +39,7 @@ import { beginRectFrame, setFirstLetterHint, screenRect } from './game-view.js';
 import { buildReport } from './balance-report.js';
 import { createUi, TIER_COLORS } from './ui.js';
 import { getWeekLabel } from './week.js';
+import { createShop } from './shop-view.js';
 import { createGuide } from './guide.js';
 
 const TICK_INTERVAL_MS = 100;
@@ -2844,7 +2845,12 @@ function renderPointsTotal(points = collection.points()) {
   if (element) element.textContent = `${Number(points || 0).toLocaleString('ko-KR')}`;
 }
 document.addEventListener('typecode:points', event => renderPointsTotal(event.detail?.points));
-document.getElementById('pointsTotal')?.addEventListener('click', () => document.getElementById('gachaButton')?.click());
+const shop = createShop({ getState: collection.getState, commit: collection.commit, sound });
+for (const id of ['pointsTotal', 'shopButton', 'gachaToShop']) document.getElementById(id).addEventListener('click', () => {
+  ui.elements.hiddenInput.blur();
+  document.getElementById('gachaClose').click();
+  shop.open();
+});
 renderPointsTotal();
 
 const invited = new URLSearchParams(location.search).has('room');

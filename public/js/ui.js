@@ -76,7 +76,7 @@ export function createUi(root = document) {
       return span;
     });
     elements.currentView.replaceChildren(...spans);
-    elements.currentView.style.setProperty('--kind-color', color);
+    elements.currentView.style.setProperty('--kind-color', `var(--kind-${kind}, ${color})`);
     elements.currentView.dataset.line = engine.tokenNumber;
     elements.kindLabel.textContent = TOKEN_KINDS[kind]?.label ?? kind;
   }
@@ -85,7 +85,7 @@ export function createUi(root = document) {
   function codeLine(className, token, lineNumber) {
     const line = element('span', className, token.text);
     line.dataset.line = lineNumber;
-    line.style.setProperty('--kind-color', kindColor(token.kind));
+    line.style.setProperty('--kind-color', `var(--kind-${token.kind}, ${kindColor(token.kind)})`);
     return line;
   }
 

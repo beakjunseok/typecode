@@ -3,7 +3,7 @@ import { skinPicture } from './skin-paint.js';
 import { createKeyboard } from './keyboard.js';
 import { SKINS, COLLECTIBLE_SKINS, RARITIES, RARITY_ORDER, getSkin, unlockedLedModes, skinsWithLedMode, MATERIALS } from './keyboard-skins.js';
 import { AMBIENT_NAMES, REACTIVE_NAMES, LED_LABELS } from './keyboard-led.js';
-import { normalizeGachaState, canDraw, draw, drawWithPoints, addPoints, markFirstClear, buy, equip, dayKey, PITY, COSTS, legendaryChance } from './gacha.js';
+import { isComplete, normalizeGachaState, canDraw, draw, drawWithPoints, addPoints, markFirstClear, buy, equip, dayKey, PITY, COSTS, legendaryChance } from './gacha.js';
 
 const CHARGE_SECONDS = [1.2, 1.35, 1.6, 1.9, 2.4];
 const STARS = count => '★'.repeat(count) + '☆'.repeat(5 - count);
@@ -192,7 +192,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
   function refreshButtons() {
     const available = canDraw(state);
     elements.gachaButton.classList.toggle('has-draw', available);
-    const affordable = state.points >= COSTS.single;
+    const affordable = state.points >= COSTS.single && !isComplete(state);
     elements.gachaButton.classList.toggle('has-draw', available || affordable);
     elements.gachaButton.title = `${available ? '무료 뽑기 가능' : `무료 뽑기까지 ${untilMidnight()}`}`;
     elements.collectionButton.title = `키보드 도감 (${state.owned.length - 1}/${COLLECTIBLE_SKINS.length})`;
@@ -212,12 +212,13 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     const available = canDraw(state);
     elements.gachaDraw.disabled = !available || Boolean(drawing);
     elements.gachaDraw.innerHTML = available ? (state.draws === 0 ? '무료 뽑기<small>첫 뽑기는 희귀 이상</small>' : '오늘의 무료 뽑기') : `무료 뽑기까지 ${untilMidnight()}`;
-    elements.gachaSingle.disabled = state.points < COSTS.single || Boolean(drawing);
+    const complete = isComplete(state);
+    elements.gachaSingle.disabled = complete || state.points < COSTS.single || Boolean(drawing);
     elements.gachaSingle.innerHTML = `1회 <small>${COSTS.single}P</small>`;
-    elements.gachaMulti.disabled = state.points < COSTS.multi || Boolean(drawing);
+    elements.gachaMulti.disabled = complete || state.points < COSTS.multi || Boolean(drawing);
     elements.gachaMulti.innerHTML = `10회 <small>${COSTS.multi}P</small>`;
     elements.gachaPoints.innerHTML = `보유 포인트 <b>${state.points}P</b>`;
-    elements.gachaSub.textContent = available ? '하루 한 번 무료' : '게임을 하면 포인트가 쌓인다';
+    elements.gachaSub.textContent = complete ? '키보드를 다 모았다. 포인트는 상점에서 쓴다' : available ? '하루 한 번 무료' : '게임을 하면 포인트가 쌓인다';
     elements.gachaLegendary.textContent = `지금 전설이 나올 확률은 ${(legendaryChance(state) * 100).toFixed(1)}%다. 안 나올수록 오른다.`;
     const left = (limit, count) => Math.max(1, limit - count);
     elements.gachaPity.innerHTML = [
@@ -620,6 +621,13 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     isOpen,
     earnPoints,
     points: () => state.points,
+    getState: () => state,
+    // 상점이 바꾼 저장값을 받아 적는다
+    commit(next) {
+      state = next;
+      save();
+      refreshButtons();
+    },
     firstClears: () => [...state.firstClears],
     openGacha,
     openCollection,

@@ -61,9 +61,43 @@ const BELL_PARTIALS = [
   { ratio: 8.93, gain: 0.14, decay: 0.24 }
 ];
 
+// 상점에서 파는 키 소리. 청축과 비슷한 크기로 들리게 맞췄고, 매 타 높이를 조금씩 흔든다
+const shake = amount => 1 - amount + Math.random() * amount * 2;
+const BOUGHT_KEY_SOUNDS = Object.freeze({
+  // 물방울: 위로 튀는 짧은 '뽁'
+  'sound-drop'(engine, context, time, destination) {
+    const pitch = 420 * shake(0.18);
+    engine.tone(context, { destination, frequency: pitch, sweepTo: pitch * 2.6, startTime: time, peak: 0.34, attack: 0.002, decay: 0.07 });
+    engine.tone(context, { destination, frequency: pitch * 3, sweepTo: pitch * 4.2, startTime: time + 0.03, peak: 0.08, attack: 0.002, decay: 0.05 });
+  },
+  // 나무: 속이 빈 나무토막 '똑'
+  'sound-wood'(engine, context, time, destination) {
+    const pitch = 760 * shake(0.1);
+    engine.tone(context, { destination, frequency: pitch, startTime: time, peak: 0.34, attack: 0.0006, decay: 0.05 });
+    engine.tone(context, { destination, frequency: pitch * 2.42, startTime: time, peak: 0.13, attack: 0.0006, decay: 0.025 });
+    engine.noise(context, { destination, startTime: time, peak: 0.12, attack: 0.0005, decay: 0.01, filterType: 'bandpass', frequency: 1800, q: 1.2 });
+  },
+  // 오락실: 옛날 게임기 '삑'
+  'sound-pixel'(engine, context, time, destination) {
+    const notes = [523.25, 587.33, 659.25, 783.99, 880];
+    const pitch = notes[Math.floor(Math.random() * notes.length)];
+    engine.tone(context, { destination, frequency: pitch, startTime: time, peak: 0.1, attack: 0.001, decay: 0.03, waveform: 'square' });
+    engine.tone(context, { destination, frequency: pitch * 2, startTime: time + 0.03, peak: 0.08, attack: 0.001, decay: 0.05, waveform: 'square' });
+  },
+  // 타자기: 활자가 종이를 때리는 '탁' + 쇠 울림 + 되돌아오는 '착'
+  'sound-typewriter'(engine, context, time, destination) {
+    engine.noise(context, { destination, startTime: time, peak: 0.5 * shake(0.1), attack: 0.0004, decay: 0.022, filterType: 'bandpass', frequency: 2300 * shake(0.08), q: 0.8 });
+    engine.tone(context, { destination, frequency: 190, sweepTo: 110, startTime: time, peak: 0.3, attack: 0.0008, decay: 0.045 });
+    engine.tone(context, { destination, frequency: 3150 * shake(0.05), startTime: time + 0.002, peak: 0.05, attack: 0.0005, decay: 0.06 });
+    engine.noise(context, { destination, startTime: time + 0.085, peak: 0.16, attack: 0.0005, decay: 0.014, filterType: 'bandpass', frequency: 4200, q: 1.5 });
+  }
+});
+
 export class SoundEngine {
   constructor({ volume = 0.7 } = {}) {
     this.enabled = true;
+    // 상점에서 산 키 소리(sound-default = 청축)
+    this.keySound = 'sound-default';
     this.volume = volume;
     this.context = null;
     this.master = null;
@@ -535,6 +569,8 @@ const SOUNDS = {
   // 맞는 키: 청축(클리키). 높고 쨍한 '찰칵' + 클릭 스프링의 아주 짧은 '칭'(청량감) → 가벼운 바닥 소리 → 올라올 때 '찰칵'.
   // 키 위치대로 좌우에 놓고 짧은 방 울림을 살짝 섞는다. 매 타 ±8% 흔들기. 노드 약 20개, O(1)
   key(engine, context, time, { character } = {}) {
+    const bought = BOUGHT_KEY_SOUNDS[engine.keySound];
+    if (bought) return bought(engine, context, time, engine.keyBus(context, { pan: keyPan(character), wet: 0.16 }));
     const vary = () => 0.92 + Math.random() * 0.16;
     const loud = KEY_VOLUME * CLICKY_BOOST;
     const destination = engine.keyBus(context, { pan: keyPan(character), wet: 0.12 });

@@ -4,7 +4,7 @@
  * 숫자와 낱말은 고정폭 글꼴, 설명은 Pretendard.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: dark; --line: #2a2d33; --cursor: #f2c55c;
   --ink: #2b2d30; --ink-deep: #1a1b1e; --desk: #1e1f22; --raised: #383b40; --raised-hi: #43474d;
   --rule: #4a4e55; --rule-soft: #393c41; --paper: #e3e5e9; --fog: #b0b4bc; --dim: #979ca5; --ghost: #5d626b;
   --red: #f0695f; --yellow: #f2c55c; --blue: #6fb3f7; --green: #79c481; --orange: #dd9a72; --graphite: #43474d;
@@ -83,8 +83,8 @@ header .account { margin-left: 0; }
   position: relative; display: grid; grid-template-columns: 52px 176px minmax(0, 1fr); align-items: center; width: 100%; height: clamp(104px, 15.5vh, 136px); padding: 0 20px 0 0;
   background: none; border: 0; border-radius: 0; text-align: left;
 }
-.game-cap:hover, .game-cap:focus-visible { background: #2a2d33; }
-.game-cap:active:not(:disabled) { transform: none; background: #30343b; }
+.game-cap:hover, .game-cap:focus-visible { background: var(--line); }
+.game-cap:active:not(:disabled) { transform: none; background: var(--raised); }
 .game-cap:focus-visible { outline-offset: -2px; }
 .cap-key { text-align: right; padding-right: 18px; font: 500 16px/1 var(--font-code); color: var(--dim); }
 .game-cap:hover .cap-key { color: var(--paper); }
@@ -176,13 +176,13 @@ header .account { margin-left: 0; }
 :is(.history .past, .queue span, .current)::before {
   content: attr(data-line); position: absolute; left: 0; width: 50px; text-align: right; color: var(--dim); font: 500 15px/32px var(--font-code); letter-spacing: 0;
 }
-.current { position: relative; min-height: 0; margin: 4px 0; padding: 9px 20px 9px 78px; text-align: left; font-size: 54px; line-height: 1.2; background: #2a2d33; overflow: hidden; }
+.current { position: relative; min-height: 0; margin: 4px 0; padding: 9px 20px 9px 78px; text-align: left; font-size: 54px; line-height: 1.2; background: var(--line); overflow: hidden; }
 .current::before { top: 50%; translate: 0 -50%; color: var(--paper); }
 .current.enter { animation: none; }
-.current .ch { padding: 0; margin: 0; background: none; overflow: visible; font-size: inherit; color: #858b95; }
+.current .ch { padding: 0; margin: 0; background: none; overflow: visible; font-size: inherit; color: var(--dim); }
 .current .ch::before { content: none; }
 .current .ch.correct { color: var(--kind-color); text-shadow: none; }
-.current .ch.current { color: #1e1f22; background: var(--yellow); box-shadow: none; }
+.current .ch.current { color: var(--desk); background: var(--cursor); box-shadow: none; }
 .current .ch.wrong { color: #fff; background: #a83a32; box-shadow: none; border-radius: 0; }
 .current .ch.aimed:not(.wrong, .current) { box-shadow: inset 0 -4px 0 var(--orange); }
 .combo-meter { position: absolute; right: 20px; bottom: 18px; width: 220px; align-items: flex-end; }
@@ -193,7 +193,7 @@ header .account { margin-left: 0; }
 .spark { box-shadow: none; border-radius: 0; }
 @keyframes tier-flash { from { box-shadow: 0 0 0 2px var(--yellow); } }
 .overlay, .song-select, .pvp-lobby { inset-block-start: 0; }
-.overlay { background: rgba(30, 31, 34, 0.72); backdrop-filter: none; align-items: center; text-align: center; padding: 0; gap: 14px; }
+.overlay { background: color-mix(in srgb, var(--desk) 74%, transparent); backdrop-filter: none; align-items: center; text-align: center; padding: 0; gap: 14px; }
 .stage.arcade .overlay { background: rgba(11, 14, 24, 0.78); }
 .overlay span { font-size: 16px; color: var(--paper); }
 .start-key { display: inline-flex; align-items: center; gap: 12px; padding: 15px 26px; border-radius: 6px; background: #5dae67; color: #0f1a11; font-size: 20px; font-weight: 800; }
@@ -423,3 +423,24 @@ body.mobile-play .tabs { display: none; }
 .guide-picture .demo-keys text, .guide-picture .demo-note text { fill: #1f2428; }
 .tile-price { font: 600 12px/1 var(--font-ui); color: var(--dim); } .tile-price.enough { color: var(--green); }
 .combo-burst { font-size: 24px; }
+
+/* 포인트 상점 */
+.shop-card { max-width: 660px; }
+.shop-wallet { margin: 4px 0 0; color: var(--fog); font-size: 15px; } .shop-wallet b { color: var(--yellow); font: 700 18px/1 var(--font-code); margin-left: 4px; }
+.shop-note { min-height: 20px; margin: 6px 0 0; font-size: 14px; color: var(--green); }
+.shop-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shop-item { display: flex; align-items: stretch; border: 1px solid var(--rule-soft); border-radius: 6px; overflow: hidden; background: var(--desk); }
+.shop-item.using { border-color: var(--green); }
+.shop-look { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 0; background: none; text-align: left; }
+.shop-look b { font-size: 15px; white-space: nowrap; } .shop-card h4 small { margin-left: 6px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.shop-sample { display: inline-flex; align-items: center; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 4px; font: 600 12px/1 var(--font-code); white-space: pre; }
+.shop-sample i { width: 6px; height: 13px; margin-left: 2px; }
+.shop-buy { flex: none; width: 76px; padding: 0 6px; border: 0; border-left: 1px solid var(--rule-soft); border-radius: 0; font-size: 14px; }
+.shop-look:focus-visible, .shop-buy:focus-visible { outline-offset: -3px; }
+.shop-buy.affordable { color: var(--yellow); }
+#gachaToShop .ico { margin-right: 6px; }
+@media (max-width: 760px) {
+  .shop-list { grid-template-columns: 1fr; }
+  .home-tools > button { flex-direction: column; gap: 4px !important; font-size: 13px !important; }
+  .my-board > span:last-child { flex-direction: column; gap: 4px; }
+}

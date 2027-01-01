@@ -35,6 +35,7 @@
   <symbol id="i-users" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.2"/><path d="M1.8 13.5c0-2.4 1.9-4 4.2-4s4.2 1.6 4.2 4"/><circle cx="11.6" cy="6" r="1.7"/><path d="M11.8 9.6c1.6.1 2.7 1.5 2.7 3.4"/></symbol>
   <symbol id="i-timer" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.25"/><path d="M8 9V6.4M6.3 1.8h3.4"/></symbol>
   <symbol id="i-back" viewBox="0 0 16 16"><path d="M9.5 3L4.5 8l5 5"/></symbol>
+  <symbol id="i-shop" viewBox="0 0 16 16"><path d="M2.5 6.5v7h11v-7M1.5 6.5l1.2-4h10.6l1.2 4zM6.5 13.5V9.5h3v4"/></symbol>
   <symbol id="i-chart" viewBox="0 0 16 16"><path d="M2 13.5h12M4 11V7.5M8 11V3M12 11V5.5"/></symbol>
   <symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></symbol>
   <symbol id="i-music-off" viewBox="0 0 16 16"><path d="M6 12.5V3.5l7.5-1.5v9"/><circle cx="4.3" cy="12.5" r="1.7"/><circle cx="11.8" cy="11" r="1.7"/><path d="M1.5 1.5l13 13"/></symbol>
@@ -42,13 +43,14 @@
 <div class="app" id="app">
   <header>
     <div class="logo" aria-label="TYPE//CODE"><svg class="logo-mark" viewBox="0 0 32 36" aria-hidden="true"><defs><linearGradient id="logoScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cf0ff"/><stop offset="1" stop-color="#17a3cf"/></linearGradient></defs><rect x="3" y="2" width="26" height="32" rx="7" fill="#141c33" stroke="#aae1ff" stroke-opacity=".45" stroke-width="1.5"/><rect x="6.5" y="6" width="19" height="24" rx="4" fill="url(#logoScreen)"/><path d="M7 27.5 Q16 31 25 25" stroke="#0e1630" stroke-opacity=".28" stroke-width="3" fill="none"/><rect x="9" y="8.5" width="7" height="2" rx="1" fill="#4df0a6"/><ellipse cx="12.4" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><ellipse cx="19.6" cy="17" rx="2.3" ry="2.8" fill="#05111a"/><circle cx="13.2" cy="16" r="1" fill="#fff"/><circle cx="20.4" cy="16" r="1" fill="#fff"/><path d="M13 22.2 Q16 25 19 22.2" stroke="#05111a" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>TYPE<span>//</span>CODE</div>
-    <button type="button" class="points-total" id="pointsTotal" title="키보드 뽑기">0</button>
+    <button type="button" class="points-total" id="pointsTotal" title="상점">0</button>
     <div class="account" id="accountArea" aria-label="랭킹 계정"></div>
   </header>
   <main class="home" id="home" hidden>
     <div class="home-tools">
       <button type="button" class="tool" id="handButton"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>내 기록</button>
       <button type="button" class="tool gacha-button" id="gachaButton"><svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg>키보드 뽑기</button>
+      <button type="button" class="tool" id="shopButton"><svg class="ico" aria-hidden="true"><use href="#i-shop"/></svg>상점</button>
       <button type="button" class="my-board" id="collectionButton"><span class="my-board-picture" id="myBoardPicture" aria-hidden="true"></span><span><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg>내 키보드</span></button>
     </div>
     <div class="game-caps">
@@ -241,6 +243,18 @@
     </form>
   </div>
 </div>
+<div class="modal" id="shopModal" hidden>
+  <div class="card shop-card" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <button type="button" class="modal-close" id="shopClose" aria-label="닫기" title="닫기">✕</button>
+    <h3 id="shopTitle">상점</h3>
+    <p class="shop-wallet">가진 포인트 <b id="shopPoints">0</b></p>
+    <p class="shop-note" id="shopNote" role="status"></p>
+    <h4>화면 색 <small>누르면 미리 보인다</small></h4>
+    <div class="shop-list" id="shopThemes"></div>
+    <h4>키 소리 <small>누르면 들린다</small></h4>
+    <div class="shop-list" id="shopSounds"></div>
+  </div>
+</div>
 <div class="modal" id="handModal" hidden>
   <div class="card hand-card" role="dialog" aria-modal="true" aria-labelledby="handTitle">
     <button type="button" class="modal-close" id="handClose" aria-label="닫기" title="닫기">✕</button>
@@ -301,6 +315,7 @@
     </div>
     <div class="actions gacha-actions">
       <button type="button" id="gachaToCollection"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>도감</button>
+      <button type="button" id="gachaToShop"><svg class="ico" aria-hidden="true"><use href="#i-shop"/></svg>상점</button>
       <button type="button" id="gachaSkip" hidden>건너뛰기</button>
       <button type="button" id="gachaEquip" hidden>바로 장착</button>
     </div>

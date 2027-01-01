@@ -225,3 +225,37 @@ test('플레이 시간 대비 공정: 보통 난이도에서 끝까지 깬 판�
   for (const mode of ['throw', 'battery', 'defense', 'rhythm']) assert.ok(Math.abs(perMinute(mode) - 28) < 1.5, mode);
   assert.ok(firstClearScale('defense') > firstClearScale('throw') && firstClearScale('throw') > firstClearScale('battery'));
 });
+
+import { THEMES, KEY_SOUNDS, buyGoods, useGoods } from '../public/js/shop.js';
+test('상점: 포인트로 사면 바로 쓰고, 모자라거나 이미 있으면 못 산다. 저장값도 검증한다', () => {
+  const fresh = createGachaState();
+  const goods = THEMES[1];
+  assert.equal(buyGoods(fresh, goods.id).reason, 'not_enough_points');
+  assert.equal(useGoods(fresh, goods.id).reason, 'not_owned');
+  const bought = buyGoods(addPoints(fresh, goods.price + 7), goods.id).state;
+  assert.equal(bought.points, 7);
+  assert.equal(bought.shop.theme, goods.id);
+  assert.equal(buyGoods({ ...bought, points: 9999 }, goods.id).reason, 'already_owned');
+  assert.equal(useGoods(bought, 'theme-default').state.shop.theme, 'theme-default');
+  assert.deepEqual(normalizeGachaState(JSON.parse(JSON.stringify(bought))).shop, bought.shop);
+  const forged = normalizeGachaState({ shop: { goods: ['nope'], theme: 'theme-cherry', sound: 'theme-default' } });
+  assert.equal(forged.shop.theme, 'theme-default');
+  assert.equal(forged.shop.sound, 'sound-default');
+  assert.ok([...THEMES, ...KEY_SOUNDS].every(item => item.price === 0 || item.price >= 500));
+});
+
+test('키보드를 다 모으면 포인트 뽑기를 막아 포인트를 날리지 않는다', () => {
+  const state = { ...createGachaState(), owned: SKINS.map(skin => skin.id), points: 5000 };
+  const result = drawWithPoints(state, 10);
+  assert.equal(result.reason, 'complete');
+  assert.equal(result.state.points, 5000);
+});
+
+test('화면 색: 모든 테마에서 낱말 색과 글자가 바탕 위에서 읽힌다', () => {
+  const luminance = hex => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
+    .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  for (const goods of THEMES) for (const color of [goods.paper, goods.cursor, ...Object.values(goods.kinds)]) {
+    assert.ok((luminance(color) + 0.05) / (luminance(goods.desk) + 0.05) >= 4.5, `${goods.name} ${color}`);
+  }
+});
