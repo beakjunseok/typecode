@@ -7,7 +7,7 @@ import { getTokenPool } from '../../public/js/tokens.js';
 
 // interval = 낯선 코드 낱말을 칠 때 글자 사이 시간(초). timing = 박자 흔들림(초), late = 늦는 버릇(초), symbol = 기호·숫자 자리를 찾는 데 더 드는 시간(초)
 export const PLAYERS = Object.freeze({
-  '초보(150타)': { interval: 0.4, spread: 0.1, timing: 0.07, late: 0.03, wrongKey: 0.06, overlook: 0.04, symbol: 0.7 },
+  '초보(125타)': { interval: 0.48, spread: 0.12, timing: 0.07, late: 0.03, wrongKey: 0.06, overlook: 0.04, symbol: 0.7 },
   '보통(250타)': { interval: 0.24, spread: 0.06, timing: 0.05, late: 0.02, wrongKey: 0.04, overlook: 0.02, symbol: 0.35 },
   '빠름(400타)': { interval: 0.15, spread: 0.035, timing: 0.035, late: 0.01, wrongKey: 0.025, overlook: 0.01, symbol: 0.12 },
   '고수(600타)': { interval: 0.1, spread: 0.02, timing: 0.025, late: 0.005, wrongKey: 0.012, overlook: 0.003, symbol: 0.04 }

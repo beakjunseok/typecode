@@ -35,8 +35,8 @@ export const DEFENSE_RULES = Object.freeze({
   // 레벨(1~4)별: 시작 BPM, 컴퓨터 최대 체력, 상점가 배율
   bpmBase: Object.freeze({ 1: 100, 2: 110, 3: 120, 4: 130 }),
   bpmStep: 2,
-  maxHealth: Object.freeze({ 1: 150, 2: 100, 3: 80, 4: 60 }),
-  priceFactor: Object.freeze({ 1: 0.85, 2: 1, 3: 1.08, 4: 1.2 }),
+  maxHealth: Object.freeze({ 1: 150, 2: 100, 3: 80, 4: 70 }),
+  priceFactor: Object.freeze({ 1: 0.85, 2: 1, 3: 1.08, 4: 1.05 }),
   dangerRatio: 0.3,
   startCoins: 150,
   // 화면에 미리 보여 줄 낱말 수(지금 칠 낱말 포함)

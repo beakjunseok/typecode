@@ -361,9 +361,9 @@ export const RHYTHM_DIFFICULTIES = Object.freeze({
   // 값은 scripts/balance/rhythm-sim.mjs(사람 모델)로 맞췄다. 노트마다 다른 글자라 4레인 게임보다 훨씬 성기게 놓는다.
   // lettersOnly: 기호·숫자가 없는 낱말만(자리를 찾다가 박자를 놓치지 않게)
   easy: Object.freeze({ label: '쉬움', color: '#39ff88', minGap: 1.05, wordRest: 1.8, maxLength: 5, fallSeconds: 3, grid: 1, chordChance: 0, lettersOnly: true, holds: false }),
-  normal: Object.freeze({ label: '보통', color: '#36e2ff', minGap: 0.72, wordRest: 1.3, maxLength: 6, fallSeconds: 2.6, grid: 0.5, chordChance: 0, lettersOnly: true, holds: true }),
-  hard: Object.freeze({ label: '어려움', color: '#ffb547', minGap: 0.45, wordRest: 0.9, maxLength: 7, fallSeconds: 2, grid: 0.5, chordChance: 0.3, holds: true }),
-  expert: Object.freeze({ label: '매우 어려움', color: '#ff4d6d', minGap: 0.2, wordRest: 0.5, maxLength: 9, fallSeconds: 1.5, grid: 0.25, chordChance: 0.7, holds: true })
+  normal: Object.freeze({ label: '보통', color: '#36e2ff', minGap: 0.38, wordRest: 0.65, maxLength: 6, fallSeconds: 2.6, grid: 0.5, chordChance: 0, lettersOnly: true, holds: true }),
+  hard: Object.freeze({ label: '어려움', color: '#ffb547', minGap: 0.17, wordRest: 0.35, maxLength: 7, fallSeconds: 2, grid: 0.25, chordChance: 0.3, holds: true }),
+  expert: Object.freeze({ label: '매우 어려움', color: '#ff4d6d', minGap: 0.1, wordRest: 0.15, maxLength: 9, fallSeconds: 1.5, grid: 0.25, chordChance: 0.7, holds: true })
 });
 export const DIFFICULTY_ORDER = Object.freeze(Object.keys(RHYTHM_DIFFICULTIES));
 

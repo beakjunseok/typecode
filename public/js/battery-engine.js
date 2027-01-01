@@ -111,8 +111,8 @@ export const BATTERY_RULES = Object.freeze({
   stageClearPause: 1.6,
   winBonus: Object.freeze({ charged: 300, sunk: 150 }),
   winBonusPerCharacterCap: 10,
-  // 방전봇 타자 속도(글자/초, 레벨별). 보통 사람(250타)이 Lv.1은 늘, Lv.2는 대부분, Lv.3은 열에 일곱, Lv.4는 반쯤 이기게 쟀다(battery-match-sim.mjs)
-  aiCharactersPerSecond: Object.freeze({ 1: 1.1, 2: 2.5, 3: 4.3, 4: 6.3 }),
+  // 방전봇 타자 속도(글자/초, 레벨별). 125·250·400·600타인 사람이 각각 Lv.1·2·3·4를 열에 일곱쯤 이기게 쟀다(battery-match-sim.mjs)
+  aiCharactersPerSecond: Object.freeze({ 1: 1.3, 2: 3.7, 3: 8.5, 4: 18 }),
   aiStageSpeedStep: 0.12,
   aiThinkSeconds: [0.6, 1.4],
   aiAttackChance: 0.25,

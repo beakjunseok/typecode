@@ -390,11 +390,13 @@ test('방패로 막으면 뺏긴 연출 사건이 없다', () => {
   assert.ok(!events.some(event => event.type === 'rival-attack'));
 });
 
-test('밸런스: 보통 사람이 난이도가 오를수록 덜 이긴다', () => {
-  const winRate = level => Array.from({ length: 40 }, (_, index) => playMatch({ level, wordsPerMinute: 50, seed: index + 1 })).filter(engine => engine.winAt != null).length / 40;
-  const [first, second, third, fourth] = [1, 2, 3, 4].map(winRate);
-  assert.ok(first >= 0.95, `Lv.1 ${first}`);
-  assert.ok(second >= 0.8, `Lv.2 ${second}`);
-  assert.ok(third >= 0.45 && third <= 0.85, `Lv.3 ${third}`);
-  assert.ok(fourth >= 0.2 && fourth <= 0.6, `Lv.4 ${fourth}`);
+// 쉬움 125타, 보통 250타, 어려움 400타, 매우 어려움 600타가 열에 일곱쯤 이기고, 한 단계 느린 사람은 절반도 못 이긴다
+test('밸런스: 난이도마다 정해 둔 타수인 사람이 열에 일곱쯤 이긴다', () => {
+  const targetWords = [25, 50, 80, 120];
+  const winRate = (level, wordsPerMinute) => Array.from({ length: 60 }, (_, index) => playMatch({ level, wordsPerMinute, seed: index + 1 })).filter(engine => engine.winAt != null).length / 60;
+  targetWords.forEach((words, index) => {
+    const own = winRate(index + 1, words);
+    assert.ok(own >= 0.55 && own <= 0.9, `Lv.${index + 1} ${words * 5}타 ${own}`);
+    if (index > 0) assert.ok(winRate(index + 1, targetWords[index - 1]) <= 0.55, `Lv.${index + 1} ${targetWords[index - 1] * 5}타`);
+  });
 });

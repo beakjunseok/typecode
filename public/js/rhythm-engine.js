@@ -47,7 +47,7 @@ export const RHYTHM_GAUGES = Object.freeze({
 export const GAUGE_ORDER = Object.freeze(Object.keys(RHYTHM_GAUGES));
 
 // 난이도별 판정 창 배율(쉬울수록 넓게). missAfter도 같이 늘고 준다
-export const RHYTHM_WINDOW_SCALES = Object.freeze({ easy: 1.8, normal: 1.4, hard: 1.1, expert: 0.8 });
+export const RHYTHM_WINDOW_SCALES = Object.freeze({ easy: 1.8, normal: 1.4, hard: 1, expert: 0.65 });
 // 롱노트 꼬리(떼는 순간) 판정: 꼬리보다 이만큼 일찍 떼도 그 판정. 그보다 일찍이면 끊김. 끝까지 누르고 있으면 PERFECT
 export const HOLD_RELEASE_WINDOWS = Object.freeze({ perfect: 0.1, great: 0.18, good: 0.26 });
 

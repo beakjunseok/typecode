@@ -533,15 +533,16 @@ test('실수가 번지지 않는다: 하나를 놓쳐도 다음 노트를 제때
   assert.equal(engine.counts.miss, 1);
 });
 
-test('밸런스: 사람 모델로 재면 초보는 EASY·NORMAL을 깨고, EXPERT는 빠른 사람의 몫이다', () => {
+test('밸런스: 사람 모델로 재면 난이도마다 정해 둔 타수면 깨고, 한 단계 느리면 어렵다', () => {
   const clearRate = (player, difficulty) => {
     const runs = ['ode-to-joy', 'canon', 'can-can', 'turkish-march', 'twinkle', 'fur-elise'].filter(id => SONG_BY_ID.has(id))
       .flatMap(songId => [1, 2, 3].map(seed => playSong({ songId, difficulty, player: PLAYERS[player], seed })));
     return runs.filter(engine => engine.outcome === 'cleared').length / runs.length;
   };
-  assert.ok(clearRate('초보(150타)', 'easy') >= 0.95);
-  assert.ok(clearRate('초보(150타)', 'normal') >= 0.85);
-  assert.ok(clearRate('보통(250타)', 'hard') >= 0.85);
-  assert.ok(clearRate('초보(150타)', 'expert') <= 0.4);
-  assert.ok(clearRate('빠름(400타)', 'expert') >= 0.9);
+  assert.ok(clearRate('초보(125타)', 'easy') >= 0.95);
+  assert.ok(clearRate('보통(250타)', 'normal') >= 0.9);
+  assert.ok(clearRate('빠름(400타)', 'hard') >= 0.9);
+  assert.ok(clearRate('고수(600타)', 'expert') >= 0.9);
+  assert.ok(clearRate('보통(250타)', 'hard') <= 0.75);
+  assert.ok(clearRate('보통(250타)', 'expert') <= 0.5);
 });

@@ -114,12 +114,12 @@ const MAX_LAPTOP_SHOTS = Math.max(...ITEM_TIERS.laptop.shots);
 const SECOND_SHOT_DELAY = 0.1;
 
 // 던지기만의 난이도(다른 게임과 따로). 사람 모델(scripts/balance/throw-sim.mjs)로 재서 정했다.
-// 순위에 오르는 Lv.4는 예전 값 그대로다. goalKills를 잡으면 보스가 온다
+// 125·250·400·600타인 사람이 각각 Lv.1·2·3·4를 열에 일곱쯤 깨게 쟀다(throw-sim.mjs). goalKills를 잡으면 보스가 온다
 export const THROW_LEVELS = Object.freeze({
-  1: Object.freeze({ speed: 0.3, spawn: 2.1, goalKills: 25, maxTokenLength: 7 }),
+  1: Object.freeze({ speed: 0.2, spawn: 2.8, goalKills: 17, maxTokenLength: 6 }),
   2: Object.freeze({ speed: 0.5, spawn: 1.6, goalKills: 35, maxTokenLength: 10 }),
   3: Object.freeze({ speed: 0.75, spawn: 1.15, goalKills: 50, maxTokenLength: 14 }),
-  4: Object.freeze({ speed: 1.55, spawn: 0.68, goalKills: 50, maxTokenLength: 22 })
+  4: Object.freeze({ speed: 1.2, spawn: 0.82, goalKills: 50, maxTokenLength: 22 })
 });
 
 const MINIMUM_SHORT_TOKENS = 30;
