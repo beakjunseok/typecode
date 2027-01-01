@@ -1,6 +1,7 @@
 // 화면 렌더링 전담. 게임 규칙은 모르고, 엔진 상태와 요약 값을 받아 그리기만 한다.
 import { LANGUAGES, TOKEN_KINDS } from './tokens.js';
 import { prefersReducedMotion } from './effects.js';
+import { createCodeView } from './code-view.js';
 
 export const TIER_COLORS = Object.freeze(['#36e2ff', '#ffb547', '#ff4fd8']);
 const LEADING_EMOJI = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}][\u{FE0F}\u{200D}]*)+\s*/u;
@@ -46,6 +47,14 @@ export function createUi(root = document) {
     saveButton: byId('saveButton'), retryButton: byId('retryButton'), pvpResultNote: byId('pvpResultNote'),
     batteryVariantGroup: byId('batteryVariantGroup'), batteryVariantButtons: root.querySelectorAll('[data-battery-variant]')
   };
+
+  const codeView = createCodeView(byId('codeView'));
+
+  // 코드 쓰기는 낱말 대신 프로그램 전체를 보여 준다
+  function renderCode(engine, languageKey) {
+    codeView.render(engine, languageKey);
+    elements.tokenCounter.textContent = `${engine.tokenNumber} / ${engine.lines.length}줄`;
+  }
 
   function populateLanguages(selectedKey) {
     const options = Object.entries(LANGUAGES).map(([key, language]) => {
@@ -103,7 +112,14 @@ export function createUi(root = document) {
   }
 
   // 토큰이 바뀔 때만 큐·기록을 다시 그리고, 글자 입력 때는 현재 토큰만 다시 그린다.
-  function renderToken(engine, { full = true } = {}) {
+  function renderToken(engine, { full = true, languageKey } = {}) {
+    const code = engine.mode === 'code';
+    elements.stage.classList.toggle('coding', code);
+    byId('codeView').hidden = !code;
+    if (code) {
+      renderCode(engine, languageKey);
+      return;
+    }
     renderCurrentToken(engine);
     if (full) {
       renderQueueAndHistory(engine);
@@ -127,9 +143,10 @@ export function createUi(root = document) {
     const tier = snapshot.tierProgress.index;
     const arcade = snapshot.elapsedSeconds !== undefined;
     const timeAttack = snapshot.mode === 'timeattack';
-    setText(elements.timeLabel, arcade ? '버틴 시간' : '남은 시간');
+    const coding = snapshot.mode === 'code';
+    setText(elements.timeLabel, arcade ? '버틴 시간' : coding ? '걸린 시간' : '남은 시간');
     // 시간 연장 모드는 소수 한 자리(시간이 조금씩 늘어나는 게 보이도록)
-    setText(elements.timeValue, arcade ? `${Math.floor(snapshot.elapsedSeconds)}s`
+    setText(elements.timeValue, arcade ? `${Math.floor(snapshot.elapsedSeconds)}s` : coding ? Math.floor(snapshot.playSeconds)
       : timeAttack ? snapshot.remainingExact.toFixed(1) : snapshot.remainingSeconds);
     elements.timeStat.classList.toggle('low', arcade ? document.body.dataset.mode === 'throw' && snapshot.lives === 1 && snapshot.status === 'running'
       : snapshot.status === 'running' && snapshot.remainingSeconds <= 5);
@@ -249,7 +266,7 @@ export function createUi(root = document) {
 
   // saveable: false면 랭킹 등록 폼을 숨긴다(PvP 결과)
   // mood: 'win'이면 축하 그림, 'lose'면 좌절 그림을 결과창 위에 깐다
-  function showResult(summary, { languageKey, title = '끝!', subtitle = null, saveable = true, unsavedNote = null, mood = 'win' }) {
+  function showResult(summary, { languageKey, title = '끝!', subtitle = null, saveable = true, unsavedNote = null, mood = 'win', codeOutput = null }) {
     elements.resultModal.dataset.mood = mood === 'lose' ? 'lose' : 'win';
     elements.resultModal.dataset.game = summary?.mode ?? '';
     elements.saveButton.hidden = !saveable;
@@ -266,6 +283,10 @@ export function createUi(root = document) {
     elements.resultAccuracy.textContent = `${summary.accuracy}%`;
     elements.resultCombo.textContent = summary.maxCombo;
     renderWpmChart(summary.wordsPerMinuteTimeline.map(value => value * 5));
+    byId('weakSection').hidden = codeOutput != null;
+    byId('codeOutputSection').hidden = codeOutput == null;
+    byId('nextPieceButton').hidden = codeOutput == null;
+    byId('codeOutput').textContent = codeOutput ?? '';
     renderWeakTokens(summary.weakTokens);
     elements.saveButton.textContent = '랭킹 등록';
     elements.saveButton.disabled = summary.score <= 0;
@@ -347,6 +368,6 @@ export function createUi(root = document) {
 
   return {
     elements, populateLanguages, celebrateToken, renderToken, renderStats, setFocusState, log, renderBoard,
-    showResult, hideResult, showTimeBonus, setSaveStatus, setSaveButton, kindColor
+    codeRow: codeView.activeRow, showResult, hideResult, showTimeBonus, setSaveStatus, setSaveButton, kindColor
   };
 }

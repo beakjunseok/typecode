@@ -4,7 +4,7 @@ import { ALL_ITEMS, BATTERY_ITEMS } from './battery-engine.js';
 export const GUIDES = Object.freeze({
   practice: {
     title: '타자 연습',
-    lines: ['가운데 낱말을 그대로 친다.', '안 틀리고 이어 치면 점수가 두 배까지 오른다.', '버티기는 20초로 시작해서 칠 때마다 시간이 는다.'],
+    lines: ['가운데 낱말을 그대로 친다.', '안 틀리고 이어 치면 점수가 두 배까지 오른다.', '버티기는 20초로 시작해서 칠 때마다 시간이 는다.', '코드 쓰기는 프로그램 하나를 끝까지 친다. 들여쓰기는 안 친다.'],
     keys: [['←', '틀린 글자 지우기'], ['Enter', '낱말 건너뛰기'], ['Esc', '처음부터']]
   },
   throw: {

@@ -2,6 +2,8 @@
 import { TypingEngine, DURATIONS, getTierIndex } from './engine.js';
 import { TimeAttackEngine, TIME_ATTACK_RULES } from './time-attack-engine.js';
 import { DrillEngine } from './drill-engine.js';
+import { CodeEngine } from './code-engine.js';
+import { CODE_PIECES, CODE_PROBLEMS } from './code-pieces.js';
 import { skinPicture } from './skin-paint.js';
 import { addRun, applySamples, challengeGhost, createRecorder, ghostKey, normalizeProfile, weakPairs } from './skill-profile.js';
 import { createHandModal, renderDrillTargets, renderHandSection, renderRace } from './skill-view.js';
@@ -75,7 +77,7 @@ const MODE_CONFIG = Object.freeze({
 });
 
 // 연습 모드의 세부 방식: 고정 제한 시간(30·60·120초) 또는 시간 연장(⏳). 랭킹은 따로 집계한다
-const PRACTICE_VARIANTS = Object.freeze(['timed', 'timeattack', 'drill']);
+const PRACTICE_VARIANTS = Object.freeze(['timed', 'timeattack', 'drill', 'code']);
 const BOARD_LABELS = Object.freeze({ practice: '연습', timeattack: '버티기', throw: '휴대폰 던지기', battery: '배터리 구조', rhythm: '코딩 리듬', defense: '컴퓨터 디펜스' });
 
 const ui = createUi(document);
@@ -160,6 +162,7 @@ const settings = {
   mode: MODE_CONFIG[savedMode] ? savedMode : 'practice',
   languageKey: LANGUAGES[preferences.get('lang', 'javascript')] ? preferences.get('lang', 'javascript') : 'javascript',
   durationSeconds: DURATIONS.includes(preferences.get('duration', 60)) ? preferences.get('duration', 60) : 60,
+  codePiece: preferences.get('codePiece', 'stars'),
   practiceVariant: PRACTICE_VARIANTS.includes(preferences.get('practiceVariant', 'timed')) ? preferences.get('practiceVariant', 'timed') : 'timed',
   level: DIFFICULTY_LEVELS[preferences.get('level', 2)] ? Number(preferences.get('level', 2)) : 2,
   batteryVariant: preferences.get('batteryVariant', 'ai') === 'pvp' ? 'pvp' : 'ai',
@@ -181,6 +184,7 @@ const modeConfig = () => MODE_CONFIG[settings.mode];
 const isArcade = () => modeConfig().arcade;
 const isTimeAttack = () => settings.mode === 'practice' && settings.practiceVariant === 'timeattack';
 const isDrill = () => settings.mode === 'practice' && settings.practiceVariant === 'drill';
+const isCoding = () => settings.mode === 'practice' && settings.practiceVariant === 'code';
 // 서버·로컬 랭킹에서 쓰는 모드 이름(연습의 시간 연장은 'timeattack')
 const boardMode = () => (isTimeAttack() ? 'timeattack' : settings.mode);
 // 휴대폰 던지기·배터리 구조는 난이도마다 랭킹이 따로다(그 외 모드는 null)
@@ -194,12 +198,12 @@ const playLevel = (mode = boardMode()) => (LEVELED_BOARDS.includes(mode) ? setti
 const boardLevel = (mode = boardMode()) => (LEVELED_BOARDS.includes(mode) ? RANKED_LEVEL : null);
 // 이번 판을 랭킹에 올릴 수 있는가
 function isRankedRun(mode = boardMode()) {
-  if (isDrill()) return false;
+  if (isDrill() || isCoding()) return false;
   if (LEVELED_BOARDS.includes(mode)) return settings.level === RANKED_LEVEL;
   if (mode === 'rhythm') return settings.rhythmDifficulty === RANKED_RHYTHM_DIFFICULTY;
   return true;
 }
-const UNRANKED_NOTE = mode => (isDrill() ? '훈련은 순위에 올리지 않는다.' : mode === 'rhythm'
+const UNRANKED_NOTE = mode => (isDrill() ? '훈련은 순위에 올리지 않는다.' : isCoding() ? '코드 쓰기는 순위에 올리지 않는다.' : mode === 'rhythm'
   ? '랭킹은 매우 어려움만 등록된다. 포인트와 개인 기록은 쌓인다.'
   : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? '매우 어려움'}만 등록된다. 포인트와 개인 기록은 쌓인다.`);
 // 랭킹은 언어마다 따로다: 제목에 언어도 붙인다
@@ -226,7 +230,7 @@ function handlePracticeEvent(type, payload) {
     case 'start':
       run.sessionPromise = startSession(run.generation);
       sound.play('gameStart');
-      ui.log('sys', `run started · ${LANGUAGES[settings.languageKey].label} · ${isDrill() ? 'drill 60s' : isTimeAttack() ? `survival ${TIME_ATTACK_RULES.startSeconds}s` : `${settings.durationSeconds}s`}`);
+      ui.log('sys', `run started · ${LANGUAGES[settings.languageKey].label} · ${isDrill() ? 'drill 60s' : isCoding() ? `code ${run.engine.pieceId}` : isTimeAttack() ? `survival ${TIME_ATTACK_RULES.startSeconds}s` : `${settings.durationSeconds}s`}`);
       break;
     case 'keystroke':
       sound.play('key', { character: run.lastCharacter });
@@ -265,18 +269,19 @@ function handlePracticeEvent(type, payload) {
 
 function handlePracticeToken({ token, clean, combo, tier, tierUp, milestone, timeBonus }) {
   sound.play('key', { character: run.lastCharacter });
-  ui.celebrateToken({ clean, combo, color: ui.kindColor(token.kind) });
-  if (clean && combo >= 10) emitSparks(ui.elements.currentView, { color: TIER_COLORS[tier], count: Math.min(18, 4 + Math.floor(combo / 10) * 2), distance: 60 });
+  const sparkPlace = isCoding() ? ui.codeRow() : ui.elements.currentView;
+  if (!isCoding()) ui.celebrateToken({ clean, combo, color: ui.kindColor(token.kind) });
+  if (clean && combo >= 10) emitSparks(sparkPlace, { color: TIER_COLORS[tier], count: Math.min(18, 4 + Math.floor(combo / 10) * 2), distance: 60 });
   if (timeBonus > 0) ui.showTimeBonus(timeBonus);
   bgm.setIntensity(tier);
   if (tierUp) {
     sound.play('tierUp', { tier });
-    emitSparks(ui.elements.currentView, { color: TIER_COLORS[tier], count: 22, distance: 110 });
+    emitSparks(sparkPlace, { color: TIER_COLORS[tier], count: 22, distance: 110 });
     pulseClass(ui.elements.stage, 'tier-flash', 600);
     ui.log('info', `combo ${combo} → multiplier ×${tier === 2 ? '2.0' : '1.5'}`);
   } else if (milestone) {
     sound.play('milestone');
-    emitSparks(ui.elements.currentView, { color: TIER_COLORS[tier] });
+    emitSparks(sparkPlace, { color: TIER_COLORS[tier] });
   } else {
     sound.play(clean ? 'token' : 'tokenDirty', { combo });
   }
@@ -529,7 +534,7 @@ const throwItemLog = payload => {
 
 // ---------- 세션 · 제출 ----------
 function startSession(generation) {
-  if (isDrill()) return Promise.resolve(null);
+  if (isDrill() || isCoding()) return Promise.resolve(null);
   const mode = boardMode();
   const level = playLevel(mode);
   const difficulty = mode === 'rhythm' ? settings.rhythmDifficulty : undefined;
@@ -690,6 +695,12 @@ const arcadeWon = summary => ARCADE_WIN_OUTCOMES.includes(summary.outcome);
 // 결과창 제목·부제(모드별). PvP는 랭킹 등록 폼을 숨긴다
 function resultHeading(summary) {
   if (summary.mode === 'battery-pvp') return { title: PVP_RESULT_TITLES[summary.outcome] ?? 'PvP', subtitle: pvpSubtitle(summary), saveable: false };
+  if (summary.mode === 'code') {
+    return {
+      title: '다 쳤다', codeOutput: CODE_PROBLEMS[summary.pieceId].output,
+      subtitle: `${LANGUAGES[settings.languageKey].label} ${CODE_PROBLEMS[summary.pieceId].title}. ${summary.lineCount}줄을 ${Math.round(summary.playSeconds)}초에 쳤다.`
+    };
+  }
   if (summary.mode === 'timeattack') return { title: 'TIME UP', subtitle: timeAttackSubtitle(summary) };
   if (summary.mode === 'rhythm') {
     const lamp = summary.clearLamp && summary.clearLamp !== 'FAILED' ? ` · ${LAMP_LABELS[summary.clearLamp]}` : '';
@@ -709,6 +720,7 @@ function resultOptions(summary) {
 
 // 모드별 개인 최고 점수를 기기에 저장하고, 이번 판이 그 기록을 넘었는지 돌려준다(첫 판은 0점이 아니면 기록)
 function recordPersonalBest(summary) {
+  if (summary.mode === 'code') return recordPieceBest(summary);
   const key = `best:${summary.mode}`;
   const best = Number(preferences.get(key, 0)) || 0;
   if (!(summary.score > best)) return false;
@@ -1415,8 +1427,52 @@ function startDrill() {
   enterMode('practice');
 }
 
+// ---------- 코드 쓰기 ----------
+// 지금 언어에서 고른 코드. 언어를 바꿔 그 문제가 없으면(SQL) 첫 문제로 간다
+function currentPieceId() {
+  const pieces = CODE_PIECES[settings.languageKey];
+  return Object.hasOwn(pieces, settings.codePiece) ? settings.codePiece : Object.keys(pieces)[0];
+}
+
+const pieceBestKey = pieceId => `best:code:${settings.languageKey}:${pieceId}`;
+
+// 코드마다 가장 빠른 타수를 기기에 남긴다
+function recordPieceBest(summary) {
+  const key = pieceBestKey(summary.pieceId);
+  if (!(summary.charactersPerMinute > (Number(preferences.get(key, 0)) || 0))) return false;
+  preferences.set(key, summary.charactersPerMinute);
+  return true;
+}
+
+function renderPieceSelect() {
+  const select = document.getElementById('pieceSelect');
+  document.getElementById('piecePick').hidden = !isCoding();
+  if (!isCoding()) return;
+  select.replaceChildren(...Object.keys(CODE_PIECES[settings.languageKey]).map(pieceId => {
+    const best = Number(preferences.get(pieceBestKey(pieceId), 0)) || 0;
+    return new Option(`${CODE_PROBLEMS[pieceId].title}${best ? ` (${best}타)` : ''}`, pieceId);
+  }));
+  select.value = currentPieceId();
+}
+
+function choosePiece(pieceId) {
+  settings.codePiece = pieceId;
+  preferences.set('codePiece', pieceId);
+  resetGame();
+  focusTypingArea();
+}
+
+function chooseNextPiece() {
+  const pieceIds = Object.keys(CODE_PIECES[settings.languageKey]);
+  choosePiece(pieceIds[(pieceIds.indexOf(currentPieceId()) + 1) % pieceIds.length]);
+}
+
 function createEngine() {
   if (!isArcade()) {
+    if (isCoding()) {
+      const pieceId = currentPieceId();
+      return new CodeEngine({ code: CODE_PIECES[settings.languageKey][pieceId], pieceId, onEvent: handlePracticeEvent });
+    }
     if (isDrill()) {
       const tokenPool = getTokenPool(settings.languageKey);
       return new DrillEngine({ tokenPool, targets: weakPairs(hand.profile, tokenPool), onEvent: handlePracticeEvent });
@@ -1451,6 +1507,7 @@ function resetGame() {
   run.lastTier = 0;
   run.powerActive = false;
   run.engine = createEngine();
+  renderPieceSelect();
   rhythmMusic.reset();
   bgm.setIntensity(0);
   bgm.duck(false);
@@ -1470,7 +1527,7 @@ function resetGame() {
   } else {
     coach.stop();
     ui.elements.fileName.textContent = LANGUAGES[settings.languageKey].file;
-    ui.renderToken(run.engine);
+    ui.renderToken(run.engine, { languageKey: settings.languageKey });
     updateKeyboardHint();
   }
   updateBatteryPrep();
@@ -1742,6 +1799,7 @@ function applyCharacter(character) {
     renderInputBar();
     return;
   }
+  if (engine.ignores?.(character)) return;
   const tokenNumberBefore = engine.tokenNumber;
   const pressed = { tokenNumber: engine.tokenNumber, text: engine.current.text, index: engine.typed.length, blocked: engine.wrongInBuffer > 0, atMs: now() };
   // 마지막 글자가 판을 끝내면 결과가 먼저 나가므로, 맞았는지는 넣기 전에 비교해 둔다
@@ -2667,6 +2725,8 @@ function bindSettings() {
     refreshBoard();
     if (!isPvp()) focusTypingArea();
   });
+  document.getElementById('pieceSelect').addEventListener('change', event => choosePiece(event.target.value));
+  document.getElementById('nextPieceButton').addEventListener('click', chooseNextPiece);
   renderDurationButtons();
   ui.elements.durationButtons.forEach(button => {
     button.addEventListener('click', () => {
