@@ -14,15 +14,15 @@ export const RARITIES = Object.freeze({
 
 // 소재: 키캡이 LED 빛을 얼마나 통과시키는지(glow), 글자가 LED 색으로 빛나는지(shine)
 export const MATERIALS = Object.freeze({
-  pbt: Object.freeze({ label: 'PBT 무광', glow: 0.45 }),
-  shine: Object.freeze({ label: '샤인스루', glow: 0.55, shine: true }),
+  pbt: Object.freeze({ label: 'PBT 무광', glow: 0.65 }),
+  shine: Object.freeze({ label: '샤인스루', glow: 0.75, shine: true }),
   pudding: Object.freeze({ label: '푸딩', glow: 1 }),
   crystal: Object.freeze({ label: '크리스탈', glow: 1, shine: true }),
   frost: Object.freeze({ label: '프로스트 케이스', glow: 0.8 }),
-  ceramic: Object.freeze({ label: '세라믹', glow: 0.4 }),
-  wood: Object.freeze({ label: '월넛·황동', glow: 0.5 }),
-  metal: Object.freeze({ label: '아노다이징 알루미늄', glow: 0.55 }),
-  blank: Object.freeze({ label: '블랭크·사이드 프린트', glow: 0.7, shine: true })
+  ceramic: Object.freeze({ label: '세라믹', glow: 0.6 }),
+  wood: Object.freeze({ label: '월넛·황동', glow: 0.65 }),
+  metal: Object.freeze({ label: '아노다이징 알루미늄', glow: 0.7 }),
+  blank: Object.freeze({ label: '스텔스 무광', glow: 0.85, shine: true })
 });
 
 // '#rrggbb' → [h, s, l]
@@ -78,7 +78,7 @@ const ROWS = [
   ['bento', '도시락', 'uncommon', '크림 밥에 파랑·빨강 반찬. 체크무늬로 번갈아 빛난다', '#eee2d0', '#4f7ba0', '#4f7ba0', '#eee2d0', '#e0464e', '#eee2d0', '#f5efe6', 'pbt', 'checker', 'simple', ['#ff5a63', '#5b9bff']],
   ['fusion-lilac', '퓨전 라일락', 'uncommon', '라이트그레이·보라·청록', '#c6c9c7', '#5d437e', '#727474', '#00a4a9', '#5d437e', '#ffffff', '#3a3c3c', 'pbt', 'gradientSide', 'wide', ['#9b6bff', '#00d1d6']],
   ['greenhouse', '온실', 'uncommon', '흰빛 잎과 세이지·숲색이 번갈아 숨쉰다', '#dde5ed', '#6f8a72', '#3e5d58', '#94a596', '#94a596', '#24372f', '#24372f', 'pbt', 'hueBreathing', 'simple', ['#7ddc8a', '#c8f0a0', '#3fb59a']],
-  ['deep-sub', '심해 탐사선', 'uncommon', '네이비·청록·머스터드. 탐조등처럼 흔들린다', '#1b365d', '#00a4a9', '#1f2a44', '#e5a100', '#e5a100', '#1f2a44', '#101a2c', 'shine', 'pendulum', 'wide', ['#00c8cc', '#ffb800']],
+  ['deep-sub', '심해 탐사선', 'uncommon', '네이비·청록·머스터드. 탐조등처럼 흔들린다', '#1b365d', '#00a4a9', '#1f2a44', '#e5a100', '#e5a100', '#1f2a44', '#101a2c', 'shine', 'pendulum', 'wide', ['#00c8cc', '#3d8bff']],
   ['green-phosphor', '그린 포스퍼', 'uncommon', '녹색 인광 단말기. 글자가 잔상으로 남는다', '#0b1a0f', '#33ff66', '#08140b', '#22c24d', '#164d24', '#7dff9f', '#050c07', 'shine', 'static', 'afterglow', ['#33ff66']],
   ['moon-console', '달착륙 콘솔', 'uncommon', '크림·파우더블루에 빨강 경고등이 뛴다', '#e8dfc8', '#2f3e4e', '#5991ae', '#f4f1e8', '#ba1312', '#ffffff', '#d9d2bf', 'pbt', 'heartbeat', 'simple', ['#ff3b30']],
   ['teal-pulse', '틸 펄스', 'uncommon', '검정에 청록 맥박', '#1c1c1c', '#00a6b4', '#00a6b4', '#1c1c1c', '#ff6800', '#1c1c1c', '#0f0f0f', 'shine', 'heartbeat', 'wide', ['#00d6e8']],
@@ -95,7 +95,7 @@ const ROWS = [
   ['aqua-crystal', '아쿠아 크리스탈', 'rare', '투명 키캡 아래 물빛이 대각선으로 흐른다', '#78dcff', '#ffffff', '#5ccaf0', '#ffffff', '#a0ebff', '#0a1620', '#0a1620', 'crystal', 'waveDiagonal', 'wide', ['#00e0ff', '#7cfff0', '#4f8dff']],
   ['walnut-brass', '월넛 & 브라스', 'rare', '월넛 나무 케이스와 황동. 불씨 혜성이 달린다', '#efe6d6', '#3b2a1e', '#d9ccb4', '#3b2a1e', '#c9a24a', '#3b2a1e', '#5b3a24', 'wood', 'comet', 'drop', ['#ffc26b', '#ff8a3c']],
   ['celadon', '청자', 'rare', '유광 세라믹 비취색. 두 줄기 빛이 돈다', '#a8c3b0', '#2f4a3c', '#7fa58c', '#f2f7f3', '#2f4a3c', '#e8efe9', '#e8efe9', 'ceramic', 'dualBeacon', 'simple', ['#7fffc4', '#bfe8ff']],
-  ['blank-shadow', '블랭크 섀도', 'rare', '윗면이 빈 키캡. 앞면 글자만 빛나고 레이더가 돈다', '#111216', '#7cc8ff', '#0c0d10', '#7cc8ff', '#2a2d36', '#7cc8ff', '#08090b', 'blank', 'radar', 'cross', ['#4fb6ff']],
+  ['blank-shadow', '블랭크 섀도', 'rare', '새까만 키에 파란 글자만 빛나고 레이더가 돈다', '#111216', '#7cc8ff', '#0c0d10', '#7cc8ff', '#2a2d36', '#7cc8ff', '#08090b', 'blank', 'radar', 'cross', ['#4fb6ff']],
   ['anodized-violet', '아노다이즈 바이올렛', 'rare', '보라 알루미늄 케이스. 화살표 빛이 흐른다', '#e9e4f2', '#5b3e8f', '#cfc5e3', '#3b2560', '#5b3e8f', '#ffffff', '#5b3e8f', 'metal', 'chevron', 'nexus', ['#9b6bff', '#ff6bd5']],
 
   ['synth-laser', '신스 레이저', 'epic', '80년대 아웃런. 게임 소리와 음악에 맞춰 막대가 솟는다', '#1a1033', '#00e5ff', '#140a28', '#ff2a8a', '#7a2cff', '#ffffff', '#1a0730', 'shine', 'audio', 'ripple', ['#ff2a8a', '#7a2cff', '#00e5ff']],
@@ -106,7 +106,7 @@ const ROWS = [
 
   ['prism-overdrive', '프리즘 오버드라이브', 'legendary', '진주빛 홀로그램 키보드. 무지개 바람개비가 돈다. 콤보가 오를수록 빨라진다', '#eceefa', '#6e64a0', '#dcdcf2', '#6e64a0', '#f4ecff', '#6e64a0', '#f1effa', 'shine', 'pinwheel', 'splash', 'rainbow', { underglow: true, energy: true }],
   ['gilded-artisan', '금빛 아티산', 'legendary', '녹아내리는 금. 루비 박힌 금 케이스 위로 금가루가 튄다', '#f3e7c9', '#8a6514', '#d4af37', '#5a3d0c', '#d4af37', '#3a2608', '#b8862b', 'metal', 'fire', 'sparkle', ['#fff1b8', '#ffd24a', '#ff9f1c', '#c4610a'], { underglow: true }],
-  ['event-horizon', '이벤트 호라이즌', 'legendary', '은하를 담은 케이스와 라일락 키캡. 뒤에서 블랙홀이 누른 곳의 빛을 삼킨다', '#cdbff2', '#3a2d63', '#b9a9ea', '#3a2d63', '#f0b9d8', '#3a2d63', '#0b0820', 'pudding', 'spiral', 'blackhole', ['#ff7a18', '#ffd36e', '#ff3d6e', '#7a2cff'], { underglow: true }],
+  ['event-horizon', '이벤트 호라이즌', 'legendary', '은하를 담은 케이스와 라일락 키캡. 뒤에서 블랙홀이 누른 곳의 빛을 삼킨다', '#cdbff2', '#3a2d63', '#b9a9ea', '#3a2d63', '#f0b9d8', '#3a2d63', '#0b0820', 'pudding', 'spiral', 'blackhole', ['#8f5bff', '#ff6bd5', '#5b8cff'], { underglow: true }],
   ['gold-edition', '골드 에디션', 'legendary', '검은 알루미늄에 24K 금장을 두른 기념판. 명판에 TYPE//CODE가 새겨져 있다', '#16161a', '#ffd66b', '#d4af37', '#2a1d05', '#d4af37', '#2a1d05', '#0c0c0e', 'metal', 'spiral', 'sparkle', ['#fff1b8', '#ffc94d', '#d4a017'], { underglow: true, energy: true }],
   ['typecode-overclock', 'TYPE//CODE 오버클럭', 'legendary', '이 게임의 시그니처. 투명 키캡 위로 이진수가 흩날린다. 자주 치는 키가 뜨겁게 달아오른다', '#2a2f3a', '#7ff6ff', '#232833', '#ff6be6', '#2a2f3a', '#ff6be6', '#2b2f37', 'shine', 'plasma', 'heatmap', ['#00f0ff', '#ff2bd6', '#39ff88'], { underglow: true, energy: true }]
 ];

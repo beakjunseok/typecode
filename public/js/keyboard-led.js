@@ -5,6 +5,10 @@
 export const BOARD = Object.freeze({ width: 15, height: 4, centerX: 7.5, centerY: 2 });
 const TAU = Math.PI * 2;
 const RAINBOW = 'rainbow';
+const FAR_HUE = 75;
+const FAR_HUE_EDGE = 0.3;
+// 누른 키의 빛은 평상시 빛보다 이만큼 밝다(같은 색이어도 눌린 것이 보이게)
+const HIT_BRIGHTER = 16;
 
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const fract = value => value - Math.floor(value);
@@ -47,6 +51,32 @@ export function expandPalette(palette) {
   return expanded;
 }
 
+const toRgb = ({ h, s, l }) => {
+  const saturation = s / 100;
+  const lightness = l / 100;
+  const reach = saturation * Math.min(lightness, 1 - lightness);
+  const channel = offset => {
+    const k = (offset + h / 30) % 12;
+    return lightness - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [channel(0), channel(8), channel(4)];
+};
+function toHsl([red, green, blue]) {
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const delta = max - min;
+  const lightness = (max + min) / 2;
+  if (delta < 1e-6) return { h: 0, s: 0, l: lightness * 100 };
+  const sector = max === red ? ((green - blue) / delta + 6) % 6 : max === green ? (blue - red) / delta + 2 : (red - green) / delta + 4;
+  return { h: sector * 60, s: delta / (1 - Math.abs(2 * lightness - 1)) * 100, l: lightness * 100 };
+}
+// 두 빛을 실제 빛처럼 섞는다(색상환을 돌지 않아 엉뚱한 색이 끼지 않는다)
+function mixLight(from, to, ratio) {
+  const start = toRgb(from);
+  const end = toRgb(to);
+  return toHsl(start.map((value, index) => value + (end[index] - value) * ratio));
+}
+
 // 팔레트에서 위치 p(0~1, 순환)의 색. 'rainbow'면 무지개, 아니면 [h, s, l] 목록을 고리로 이어 섞는다
 export function paletteColor(palette, position) {
   const p = fract(position);
@@ -57,6 +87,11 @@ export function paletteColor(palette, position) {
   const from = palette[index];
   const to = palette[(index + 1) % palette.length];
   const blend = scaled - index;
+  // 노랑·하늘처럼 먼 색끼리는 중간색(초록)이 넓게 끼지 않게 경계에서만 짧게 섞는다
+  if (hueGap(from[0], to[0]) > FAR_HUE) {
+    const sharp = clamp01((blend - 0.5) / FAR_HUE_EDGE + 0.5);
+    return mixLight({ h: from[0], s: from[1], l: from[2] }, { h: to[0], s: to[1], l: to[2] }, sharp);
+  }
   let hueDelta = to[0] - from[0];
   if (hueDelta > 180) hueDelta -= 360;
   if (hueDelta < -180) hueDelta += 360;
@@ -66,6 +101,12 @@ export function paletteColor(palette, position) {
     l: from[2] + (to[2] - from[2]) * blend
   };
 }
+
+// 팔레트의 첫 색에서 끝 색까지 한 번만 지나간다(끝에서 첫 색으로 되돌아오지 않는다)
+const paletteRamp = (palette, position) => {
+  const count = Array.isArray(palette) ? palette.length : 0;
+  return paletteColor(palette, clamp01(position) * (count > 1 ? (count - 1) / count : 0.8));
+};
 
 const polar = key => {
   const dx = key.x - BOARD.centerX;
@@ -88,8 +129,8 @@ export const AMBIENT = Object.freeze({
   // 글자키·기능키 두 색
   alphaMods: (key, t, env) => lit(paletteColor(env.palette, key.mod ? 0.5 : 0), 0.8),
   // 위아래·좌우 그라데이션
-  gradient: (key, t, env) => lit(paletteColor(env.palette, key.y / BOARD.height * 0.8), 0.8),
-  gradientSide: (key, t, env) => lit(paletteColor(env.palette, key.x / BOARD.width * 0.8), 0.8),
+  gradient: (key, t, env) => lit(paletteRamp(env.palette, key.y / BOARD.height), 0.8),
+  gradientSide: (key, t, env) => lit(paletteRamp(env.palette, key.x / BOARD.width), 0.8),
   // 숨쉬기: 부드럽게 밝아졌다 어두워진다(4초 주기)
   breathing: (key, t, env) => lit(paletteColor(env.palette, 0), 0.12 + 0.88 * Math.sin(t * TAU / 4 / 2) ** 2),
   // 색 바뀌는 숨쉬기: 숨을 쉴 때마다 다음 색으로
@@ -105,7 +146,7 @@ export const AMBIENT = Object.freeze({
     return lit(paletteColor(env.palette, 0), 0.12 + pulse * (0.4 + 0.6 * reach));
   },
   // 스펙트럼: 모든 키가 같은 색으로 천천히 순환
-  spectrum: (key, t, env) => lit(paletteColor(env.palette, t * 0.08), 0.85),
+  spectrum: (key, t, env) => lit(paletteColor(env.palette, t * 0.14), 0.85),
   // 웨이브: 왼쪽에서 오른쪽 / 위에서 아래 / 대각선
   wave: (key, t, env) => lit(paletteColor(env.palette, key.x / BOARD.width - t * 0.22), 0.9),
   waveVertical: (key, t, env) => lit(paletteColor(env.palette, key.y / BOARD.height * 0.7 - t * 0.22), 0.9),
@@ -168,18 +209,18 @@ export const AMBIENT = Object.freeze({
     const above = head - key.y;
     if (above < 0 || above > 3.2) return lit(paletteColor(env.palette, 0), 0.04);
     const color = paletteColor(env.palette, 0);
-    return above < 0.5 ? { h: color.h, s: 30, l: 88, a: 1 } : lit(color, 1 - above / 3.2);
+    return above < 0.5 ? { h: color.h, s: 90, l: 78, a: 1 } : lit(color, 1 - above / 3.2);
   },
   // 불꽃: 아래가 뜨겁고 위로 갈수록 일렁이며 식는다
   fire: (key, t, env) => {
     const flicker = smoothNoise(t * 3.2 + key.x * 0.7, Math.round(key.x)) * 0.6 + smoothNoise(t * 6 + key.x, 40) * 0.4;
     const heat = clamp01((key.y / BOARD.height) * 0.75 + flicker * 0.7 - 0.25);
-    return lit(paletteColor(env.palette, heat * 0.49), heat ** 1.3);
+    return lit(paletteRamp(env.palette, 1 - heat), heat ** 1.3);
   },
   // 오로라: 느린 색 커튼이 일렁인다
   aurora: (key, t, env) => {
     const curtain = 0.5 + 0.5 * Math.sin(key.x * 0.45 + t * 0.5 + Math.sin(key.y * 0.9 - t * 0.3));
-    return lit(paletteColor(env.palette, curtain * 0.49 + t * 0.01), 0.3 + 0.7 * curtain);
+    return lit(paletteRamp(env.palette, curtain), 0.3 + 0.7 * curtain);
   },
   // 플라즈마: 여러 물결이 겹친 무늬
   plasma: (key, t, env) => {
@@ -201,7 +242,7 @@ export const AMBIENT = Object.freeze({
     const band = bands[Math.min(bands.length - 1, Math.floor(key.x / BOARD.width * bands.length))] ?? 0;
     const height = (BOARD.height - key.y + 0.5) / (BOARD.height + 1);
     const on = clamp01((band * 1.25 - height) * 6 + 0.5);
-    return lit(paletteColor(env.palette, key.x / BOARD.width * 0.8), 0.07 + 0.93 * on);
+    return lit(paletteRamp(env.palette, key.x / BOARD.width), 0.07 + 0.93 * on);
   },
   // 소리 맥박: 소리가 클수록 가운데에서 크게 번쩍인다
   audioPulse: (key, t, env) => {
@@ -215,7 +256,11 @@ export const AMBIENT = Object.freeze({
 // 각 항목: life 한 번 누른 효과가 남는 시간(초), color(key, hit, age, env) → 그 키에 더할 빛(없으면 null).
 // hit = { x, y, index, time, ok, order }
 const fade = (age, life) => Math.max(0, 1 - age / life);
-const hitColor = (env, hit, shift = 0) => hit.ok === false ? { h: 350, s: 95, l: 60 } : paletteColor(env.reactivePalette ?? env.palette, shift + hit.order * 0.13);
+const hitColor = (env, hit, shift = 0) => {
+  if (hit.ok === false) return { h: 350, s: 95, l: 60 };
+  const color = paletteColor(env.reactivePalette ?? env.palette, shift + hit.order * 0.13);
+  return { ...color, l: Math.min(84, color.l + HIT_BRIGHTER) };
+};
 const distanceTo = (key, hit) => Math.hypot(key.x - hit.x, (key.y - hit.y) * 1.6);
 
 export const REACTIVE = Object.freeze({
@@ -391,8 +436,10 @@ export function createLedState(keys) {
           if (glow.dim !== undefined) {
             alpha *= 1 - clamp01(glow.dim);
           } else if (glow.a > 0.01) {
-            if (glow.a >= alpha * 0.6) ({ h, s, l } = glow);
-            alpha = Math.max(alpha, glow.a);
+            // 누른 빛을 평상시 빛 위에 겹친다. 사라질 때 색이 툭 바뀌지 않고 스르르 돌아온다
+            const total = glow.a + alpha * (1 - glow.a);
+            ({ h, s, l } = mixLight({ h, s, l }, glow, glow.a / total));
+            alpha = total;
           }
         }
       } else if (led.reactive === 'heatmap') {
@@ -405,6 +452,7 @@ export function createLedState(keys) {
         }
       } else if (led.reactive === 'paint' && paint[key.index] >= 0) {
         ({ h, s, l } = paletteColor(led.reactivePalette ?? RAINBOW, paint[key.index] / 6));
+        l = Math.max(l, 68);
         alpha = Math.max(alpha, 0.9);
       }
       const target = out[key.index] ?? (out[key.index] = { h: 0, s: 0, l: 0, a: 0 });

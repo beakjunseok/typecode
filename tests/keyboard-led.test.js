@@ -21,3 +21,79 @@ test('단색·비슷한 색 스킨에 색이 흐르는 무늬를 덮어써도 �
   assert.ok(own.every(color => color.h === 192 && color.l === 70), '스킨 원래 무늬는 원래 색 그대로');
   assert.ok(new Set(colors.map(color => `${color.h.toFixed(0)}-${color.l.toFixed(0)}`)).size > 3, '키마다 색이 다르다');
 });
+
+// 모든 스킨·모든 무늬를 실제 배열에서 돌려 본다
+const { createLedState, AMBIENT_NAMES, REACTIVE_NAMES } = await import('../public/js/keyboard-led.js');
+const { SKINS } = await import('../public/js/keyboard-skins.js');
+const { KEYS } = await import('../public/js/keyboard-layout.js');
+const LED_KEYS = KEYS.map((key, index) => ({ index, x: key.x + key.width / 2, y: key.y, mod: key.id.length > 1 }));
+const SOUND = { bands: [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2], level: 0.7, energy: 0.5 };
+const PRESSED = KEYS.findIndex(key => key.id === 'g');
+// 화면에 보이는 빛(밝기 × 진하기)을 RGB로
+const seen = ({ h, s, l, a }) => {
+  const reach = s / 100 * Math.min(l / 100, 1 - l / 100);
+  return [0, 8, 4].map(offset => { const k = (offset + h / 30) % 12; return a * 255 * (l / 100 - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1))); });
+};
+const gap = (first, second) => Math.hypot(...seen(first).map((value, index) => value - seen(second)[index]));
+const frames = (led, pressAt = null) => {
+  const state = createLedState(LED_KEYS);
+  const list = [];
+  for (let step = 0; step <= 160; step++) {
+    const time = 20 + step / 40;
+    if (step === pressAt) state.hit(PRESSED, time);
+    list.push(state.frame(time, led, SOUND, []).map(color => ({ ...color })));
+  }
+  return list;
+};
+const STILL = new Set(['off', 'static', 'alphaMods', 'gradient', 'gradientSide']);
+
+test('LED: 모든 스킨에서 값이 정상이고, 무늬가 보이고, 움직이는 무늬는 움직인다', () => {
+  for (const skin of SKINS) {
+    const list = frames(skin.led);
+    for (const colors of list) for (const color of colors) assert.ok(Object.values(color).every(Number.isFinite) && color.a >= 0 && color.a <= 1, skin.name);
+    if (skin.led.pattern === 'off') continue;
+    assert.ok(Math.max(...list.flat().map(color => color.a)) > 0.45, `${skin.name}: 빛이 약하다`);
+    if (STILL.has(skin.led.pattern)) continue;
+    if (skin.led.pattern.startsWith('audio')) {
+      const quiet = createLedState(LED_KEYS).frame(20, skin.led, { bands: null, level: 0 }, []);
+      assert.ok(Math.max(...quiet.map((color, index) => gap(color, list[0][index]))) > 60, `${skin.name}: 소리에 반응하지 않는다`);
+      continue;
+    }
+    const moved = Math.max(...LED_KEYS.map(key => Math.max(...list.map(colors => gap(colors[key.index], list[0][key.index])))));
+    assert.ok(moved > 40, `${skin.name} ${skin.led.pattern}: 움직임이 안 보인다 (${moved.toFixed(0)})`);
+  }
+});
+
+test('LED: 모든 스킨에서 키를 누르면 반응이 눈에 보이고, 끝나면 원래대로 돌아온다', () => {
+  for (const skin of SKINS) {
+    if (skin.led.reactive === 'none') continue;
+    const before = frames(skin.led);
+    const after = frames(skin.led, 20);
+    const changed = after.map((colors, step) => Math.max(...colors.map((color, index) => gap(color, before[step][index]))));
+    const visible = changed.filter(value => value > 35).length;
+    assert.ok(visible >= 5, `${skin.name} ${skin.led.pattern}+${skin.led.reactive}: 반응이 ${visible}프레임만 보인다`);
+    if (!['paint', 'heatmap'].includes(skin.led.reactive)) assert.ok(changed.at(-1) < 1, `${skin.name}: 반응이 남는다`);
+  }
+});
+
+test('LED: 한 프레임 사이에 색이 툭 튀지 않는다(반짝이는 무늬 제외)', () => {
+  const FLASHY = new Set(['digitalRain', 'audio', 'audioPulse', 'comet', 'radar']);
+  for (const skin of SKINS) {
+    if (FLASHY.has(skin.led.pattern)) continue;
+    const list = frames(skin.led);
+    for (let step = 1; step < list.length; step++) {
+      const jump = Math.max(...list[step].map((color, index) => gap(color, list[step - 1][index])));
+      assert.ok(jump < 130, `${skin.name} ${skin.led.pattern}: ${jump.toFixed(0)}`);
+    }
+  }
+});
+
+test('LED: 모든 무늬 × 모든 반응을 덮어써도 값이 깨지지 않는다', () => {
+  for (const pattern of AMBIENT_NAMES) for (const reactive of REACTIVE_NAMES) for (const palette of ['rainbow', [[50, 90, 60]], [[50, 90, 60], [190, 90, 60], [320, 90, 60]]]) {
+    const state = createLedState(LED_KEYS);
+    state.hit(PRESSED, 1);
+    for (const time of [1, 1.2, 1.6, 3]) for (const color of state.frame(time, { pattern, reactive, palette, overridden: true }, SOUND, [])) {
+      assert.ok(Object.values(color).every(Number.isFinite) && color.a >= 0 && color.a <= 1, `${pattern}+${reactive}`);
+    }
+  }
+});

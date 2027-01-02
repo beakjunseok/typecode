@@ -360,13 +360,13 @@ tr.me td { color: var(--blue); font-weight: 700; }
 /* 키 하나 = 옆벽(.key 바탕) + 윗면(::before) + 글자. 키 사이 틈으로 LED(.glow)가 새어 나온다 */
 .key {
   position: relative; box-sizing: border-box; width: calc(var(--unit) * var(--w)); height: var(--unit);
-  border: calc(var(--unit) * 0.035) solid transparent; background: var(--cap-side) padding-box; border-radius: calc(var(--unit) * 0.14); transition: transform 0.05s;
+  border: calc(var(--unit) * 0.035) solid transparent; background: color-mix(in srgb, var(--cap-side), var(--led, var(--cap-side)) calc(var(--led-a, 0) * 32%)) padding-box; border-radius: calc(var(--unit) * 0.14); transition: transform 0.05s;
 }
 .key::before {
   content: ''; position: absolute; inset: calc(var(--unit) * 0.02) calc(var(--unit) * 0.09) calc(var(--unit) * 0.2); border-radius: calc(var(--unit) * 0.11);
   background: var(--cap); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.key .glow { position: absolute; z-index: -1; inset: calc(var(--unit) * -0.1); border-radius: calc(var(--unit) * 0.18); background: var(--led, transparent); opacity: calc(var(--led-a, 0) * 0.85); pointer-events: none; }
+.key .glow { position: absolute; z-index: -1; inset: calc(var(--unit) * -0.055); border-radius: calc(var(--unit) * 0.17); background: var(--led, transparent); opacity: var(--led-a, 0); pointer-events: none; }
 .key .legend {
   position: absolute; z-index: 3; left: calc(var(--unit) * 0.19); top: calc(var(--unit) * 0.12); display: flex; flex-direction: column; gap: calc(var(--unit) * 0.04);
   font: 650 calc(var(--unit) * 0.29)/1 var(--font-ui); color: var(--legend);
@@ -374,17 +374,16 @@ tr.me td { color: var(--blue); font-weight: 700; }
 .key.mod .legend, .key.accent .legend { font-size: calc(var(--unit) * 0.22); top: calc(var(--unit) * 0.26); }
 .key .shifted { font-size: 0.8em; }
 .key:has(.shifted) .legend { font-size: calc(var(--unit) * 0.24); top: calc(var(--unit) * 0.1); }
+.keyboard.shine .key.dark-cap:not(.next, .next-shift, .zone-steady, .pressed-ok, .pressed-bad) .legend { color: color-mix(in srgb, var(--legend), var(--led-text, var(--legend)) calc(var(--led-a, 0) * 75%)); }
 .compact .key .legend { display: none; }
-.key.home::after { content: ''; position: absolute; left: 50%; bottom: 27%; width: 26%; height: 2px; translate: -50% 0; background: var(--legend); }
+.key.bump::after { content: ''; position: absolute; left: 50%; bottom: 27%; width: 26%; height: 2px; translate: -50% 0; background: var(--legend); }
 /* 소재: 비치는 키캡은 옆벽이 LED 색으로 물들고, 나무·금속은 케이스에만 결이 있다 */
-.keyboard:is([data-material='pudding'], [data-material='crystal']) .key { background-color: color-mix(in srgb, var(--cap-side) 45%, var(--led, var(--cap-side))); }
+.keyboard:is([data-material='pudding'], [data-material='crystal']) .key { background-color: color-mix(in srgb, var(--cap-side), var(--led, var(--cap-side)) calc(var(--led-a, 0) * 68%)); }
 .keyboard[data-material='wood'] { background: repeating-linear-gradient(2deg, transparent 0 7px, rgba(0, 0, 0, 0.13) 7px 8px, transparent 8px 19px, rgba(255, 255, 255, 0.07) 19px 20px) var(--case); }
 .keyboard[data-material='metal'] { box-shadow: 0 calc(var(--unit) * 0.2) 0 var(--case-side), inset 0 0 0 2px color-mix(in srgb, var(--case) 60%, #fff); }
 .keyboard[data-material='ceramic'] .key::before { box-shadow: inset 0 calc(var(--unit) * 0.08) 0 rgba(255, 255, 255, 0.45); }
-.keyboard[data-material='blank'] .key:not(.mod):not(.accent) .legend { top: auto; bottom: calc(var(--unit) * 0.01); font-size: calc(var(--unit) * 0.17); }
-.keyboard[data-material='blank'] .shifted { display: none; }
-/* 다음에 칠 키는 노란 키캡 하나 */
-.key.next::before, .key.next-shift::before { background: var(--yellow); box-shadow: 0 0 0 3px #1f2428; }
+/* 다음에 칠 키는 튀는 색 키캡 하나. 노란 키보드에서는 하늘색(skin-paint의 nextKeyColor) */
+.key.next::before, .key.next-shift::before { background: var(--next, var(--yellow)); box-shadow: 0 0 0 3px #1f2428; }
 .key.next .legend, .key.next-shift .legend { color: #1f2428; }
 .key.next { z-index: 5; animation: next-key 1.1s infinite; }
 @keyframes next-key { 0%, 55%, 100% { transform: none; } 75% { transform: translateY(calc(var(--unit) * 0.1)); } }

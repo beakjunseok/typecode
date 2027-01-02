@@ -1,7 +1,7 @@
 // 화면 키보드: 다음에 칠 키(주황 점)와 필요한 Shift(반대 손), 손가락 구역, 누름 피드백을 보여준다.
 // 스킨(키캡 3단 배색·케이스·소재)과 LED(평상시 무늬 + 터치 반응)를 입힐 수 있다. 코드 토큰은 ASCII라 US ANSI 배열을 쓴다.
 import { LAYOUT } from './keyboard-layout.js';
-import { keyColors, mix } from './skin-paint.js';
+import { isDarkCap, keyColors, mix, nextKeyColor } from './skin-paint.js';
 import { createLedState } from './keyboard-led.js';
 import { getSkin, MATERIALS } from './keyboard-skins.js';
 
@@ -71,7 +71,7 @@ export function createKeyboard(container, { compact = false, interactive = false
     for (const [base, shifted, finger, width = 1] of row) {
       const key = document.createElement('div');
       const role = ACCENT_KEYS.has(base) ? ' accent' : base.length > 1 && base !== 'Space' ? ' mod' : '';
-      key.className = `key${base.length > 1 ? ' wide' : ''}${role}${HOME_KEYS.has(base) ? ' home' : ''}`;
+      key.className = `key${base.length > 1 ? ' wide' : ''}${role}${HOME_KEYS.has(base) ? ' bump' : ''}`;
       key.dataset.key = base;
       key.dataset.finger = finger;
       key.style.setProperty('--w', width);
@@ -136,7 +136,7 @@ export function createKeyboard(container, { compact = false, interactive = false
       const color = colors[key.index];
       setIfChanged(key, '--led', ledCss(color));
       setIfChanged(key, '--led-a', (color.a * ledGlow).toFixed(2));
-      if (shine) setIfChanged(key, '--led-text', color.a > 0.08 ? ledCss({ ...color, l: Math.max(color.l, 66) }) : '');
+      if (shine && key.darkCap) setIfChanged(key, '--led-text', ledCss({ ...color, l: Math.max(color.l, 72) }));
     }
   }
 
@@ -165,6 +165,10 @@ export function createKeyboard(container, { compact = false, interactive = false
       element.style.setProperty('--cap', background);
       element.style.setProperty('--cap-side', mix(background, '#000000', 0.3));
       element.style.setProperty('--legend', legend);
+      // 글자가 비치는 소재라도 어두운 키캡에서만 글자를 LED 색으로 물들인다(밝은 키캡에서는 안 읽힌다)
+      const darkCap = isDarkCap(background);
+      element.classList.toggle('dark-cap', darkCap);
+      ledKeys[element.ledIndex].darkCap = darkCap;
     }
   }
 
@@ -174,6 +178,7 @@ export function createKeyboard(container, { compact = false, interactive = false
     const material = MATERIALS[skin.material] ?? MATERIALS.pbt;
     board.style.setProperty('--case', skin.colors.case);
     board.style.setProperty('--case-side', mix(skin.colors.case, '#000000', 0.35));
+    board.style.setProperty('--next', nextKeyColor(skin));
     board.dataset.material = skin.material;
     board.dataset.skin = skin.id;
     paintKeycaps(skin);
@@ -181,7 +186,6 @@ export function createKeyboard(container, { compact = false, interactive = false
     ledGlow = override?.pattern ? Math.max(0.8, material.glow) : material.glow;
     shine = Boolean(material.shine);
     board.classList.toggle('shine', shine);
-    if (!shine) for (const key of ledKeys) key.element.style.removeProperty('--led-text');
     ledConfig = {
       ...skin.led,
       ...(override?.pattern ? { pattern: override.pattern } : {}),
