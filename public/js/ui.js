@@ -81,7 +81,7 @@ export function createUi(root = document) {
     lastCorrectCount = correctCount;
     lastTokenNumber = engine.tokenNumber;
     const spans = [...text].map((character, index) => {
-      const span = element('span', `ch ${states[index]}${character === ' ' ? ' space' : ''}${index === poppedIndex ? ' pop' : ''}${aimed?.has(index) ? ' aimed' : ''}`, character === ' ' ? '·' : character);
+      const span = element('span', `ch ${states[index]}${character === ' ' ? ' space' : ''}${index === poppedIndex ? ' pop' : ''}${aimed?.has(index) ? ' aimed' : ''}`, character === ' ' ? '␣' : character);
       return span;
     });
     elements.currentView.replaceChildren(...spans);

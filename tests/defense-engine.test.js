@@ -57,7 +57,8 @@ test('수치: 웨이브 25개, BPM은 웨이브마다 2씩(보통 110→158), �
   assert.equal(wordCoins(5, 1, 0), 7, '(2 + 5) × 1 × 1');
   assert.equal(wordCoins(5, 5, 30), 28, '(2 + 5) × 2 × 2');
   assert.equal(comboCoinFactor(10), 1.2);
-  assert.equal(waveBonusCoins(1, false), 98, '무피해 ×1.3');
+  assert.equal(waveBonusCoins(1, true), 24);
+  assert.equal(waveBonusCoins(1, false), 31, '무피해 ×1.3');
 });
 
 test('낱말 줄: 지금 낱말만 칠 수 있고, 다 치면 코인과 다음 낱말 · 첫 글자가 틀리면 오타', () => {
@@ -456,7 +457,7 @@ test('웨이브 10 이후 적 강화: 11웨이브부터 v2, 21웨이브부터 v3
   const v2 = engine.spawnBug('malware');
   assert.equal(v2.tier, 2);
   const base = BUG_TYPES.malware.hp + Math.floor(10 / DEFENSE_RULES.hpEveryWaves);
-  assert.equal(v2.maxHp, Math.round(base * ENEMY_TIERS[2].hp * engine.lateHealthFactor()));
+  assert.equal(v2.maxHp, Math.round(base * ENEMY_TIERS[2].hp * engine.healthFactor()));
   engine.wave = 21;
   const v3 = engine.spawnBug('packet');
   assert.equal(v3.tier, 3);
@@ -548,7 +549,7 @@ test('보스: 5웨이브 랜섬웨어 · 10웨이브 루트킷, 체력 절반에
   const boss = engine.spawnBug('ransomware');
   const totalBefore = engine.waveTotal;
   while (boss.phase === 1) engine.damageBug(boss, 'tower');
-  assert.equal(boss.hp, boss.maxHp * BUG_TYPES.ransomware.phaseTwo.at);
+  assert.ok(boss.hp <= boss.maxHp * BUG_TYPES.ransomware.phaseTwo.at && boss.hp > boss.maxHp * BUG_TYPES.ransomware.phaseTwo.at - 1);
   assert.ok(events.some(event => event.type === 'boss-phase'));
   const hp = boss.hp;
   engine.damageBug(boss, 'tower');
@@ -595,10 +596,18 @@ test('관통 레이저: 표적 쪽 일직선(광선 폭 안)의 지상 적을 �
   assert.ok(1 / towerStats('railgun', 1).cooldown < 1 / towerStats('antivirus', 1).cooldown, '한 마리만 맞힐 땐 백신보다 느리다');
 });
 
-import { playDefense } from '../scripts/balance/defense-match-sim.mjs';
-test('밸런스: 난이도가 오를수록 덜 깨고, 보통은 초보가 늘 깨는 난이도가 아니다', () => {
-  const clearRate = (level, wordsPerMinute) => Array.from({ length: 16 }, (_, index) => playDefense({ level, wordsPerMinute, seed: index + 1 })).filter(engine => engine.wavesCleared >= DEFENSE_RULES.waves).length / 16;
-  const easy = clearRate(1, 50), normal = clearRate(2, 50), hard = clearRate(3, 50);
-  assert.ok(easy >= 0.8 && normal >= 0.5 && hard <= 0.65, [easy, normal, hard].join(' '));
-  assert.ok(clearRate(2, 25) <= 0.7);
+import { GOOD_PLANS, playDefense } from '../scripts/balance/defense-match-sim.mjs';
+// 타워를 잘 놓기만 해서는 못 깬다: 잘 두는 사람(GOOD_PLANS)도 난이도마다 정해 둔 타수가 필요하다
+test('밸런스: 잘 두는 사람도 타수가 모자라면 못 막는다', () => {
+  const clearRate = (level, wordsPerMinute) => Array.from({ length: 8 }, (_, index) => playDefense({ level, wordsPerMinute, seed: index + 1, plan: GOOD_PLANS[index % GOOD_PLANS.length] })).filter(engine => engine.wavesCleared >= DEFENSE_RULES.waves).length / 8;
+  const rates = { 쉬움125: clearRate(1, 25), 보통250: clearRate(2, 50), 보통125: clearRate(2, 25), 매우어려움600: clearRate(4, 120), 매우어려움200: clearRate(4, 40) };
+  assert.ok(rates.쉬움125 >= 0.75 && rates.보통250 >= 0.6 && rates.보통125 <= 0.4, JSON.stringify(rates));
+  assert.ok(rates.매우어려움600 >= 0.3 && rates.매우어려움200 <= 0.15, JSON.stringify(rates));
+});
+
+test('코인은 대부분 쳐서 번다', () => {
+  // 한 웨이브 동안 여섯 글자 낱말을 열두 개(초보 속도) 친다고 본다
+  const typed = Array.from({ length: 4 }, (_, index) => wordCoins(6, 5 + index, 0)).reduce((sum, coins) => sum + coins, 0) * 12;
+  const passive = Array.from({ length: 4 }, (_, index) => waveBonusCoins(5 + index, false)).reduce((sum, coins) => sum + coins, 0);
+  assert.ok(passive < typed / 2, `${passive} / ${typed}`);
 });

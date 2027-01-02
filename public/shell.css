@@ -498,3 +498,10 @@ body.typing :is(header, .tabs, .controls, .keyboard-section, .board) { display: 
   .app { max-width: 1280px; } .home { zoom: 1.25; }
   .current { font-size: 56px; } .history, .queue { font-size: 24px; } .code-view { font-size: 23px; line-height: 38px; max-height: 560px; }
 }
+
+/* 칠 차례가 띄어쓰기면 무엇을 누를지 글로 알려 준다 */
+/* 글이 잘리지 않게 그 줄만 밖으로 넘치게 한다 */
+.current .ch.space { position: relative; }
+.current .ch.space.current { opacity: 1; }
+.current:has(.ch.space.current) { overflow: visible; position: relative; z-index: 2; }
+.current .ch.space.current::after { content: '스페이스바'; position: absolute; left: 50%; bottom: calc(100% + 3px); translate: -50% 0; padding: 5px 8px; border-radius: 4px; background: var(--yellow); color: #1e1f22; font: 700 13px/1 var(--font-ui); letter-spacing: 0; white-space: nowrap; }

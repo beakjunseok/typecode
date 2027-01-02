@@ -6,11 +6,18 @@ import { createHumanPlayer } from './human-player.mjs';
 
 const STEP_MS = 50;
 const LONGEST_GAME_MS = 40 * 60 * 1000;
+// 생각하며 두는 사람의 운영법들(무작위로 찾은 것 중 잘 버틴 것). 이 평균이 '잘 두는 사람'이다
+export const GOOD_PLANS = Object.freeze([
+  { order: ['firewall', 'emp', 'antivirus', 'interceptor'], towersFirst: 10, computerAt: 2, repairAt: 25 },
+  { order: ['firewall', 'interceptor', 'emp', 'emp'], towersFirst: 7, computerAt: 4, repairAt: 25 },
+  { order: ['firewall', 'railgun', 'antivirus', 'emp', 'railgun'], towersFirst: 4, computerAt: 4, repairAt: 10 },
+  { order: ['firewall', 'honeypot', 'interceptor', 'emp', 'honeypot'], towersFirst: 7, computerAt: 2, repairAt: 25 }
+]);
 const seeded = seed => { let state = seed >>> 0; return () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; }; };
 
-export function playDefense({ level, wordsPerMinute, seed }) {
+export function playDefense({ level, wordsPerMinute, seed, plan = null }) {
   const engine = new DefenseEngine({ tokenPool: getTokenPool('javascript'), level, random: seeded(seed), randomMap: true, cards: true, maxTokenLength: 16 });
-  const player = createHumanPlayer(engine, { wpm: wordsPerMinute, casual: wordsPerMinute < 30 }, seeded(seed * 31 + 7));
+  const player = createHumanPlayer(engine, { wpm: wordsPerMinute, casual: wordsPerMinute < 30, preview: true, plan }, seeded(seed * 31 + 7));
   engine.start(0);
   for (let elapsed = 0; elapsed < LONGEST_GAME_MS && engine.status === 'running'; elapsed += STEP_MS) {
     engine.update(elapsed);

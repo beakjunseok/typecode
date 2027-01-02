@@ -41,7 +41,8 @@ function traitsFor(person) {
     sigma: person.casual ? 0.6 : 0.45,
     slip: Math.min(0.09, 0.03 * slowness ** 0.9),
     hesitation: person.casual ? 0.08 : 0.04,
-    startLatency: 0.75 * Math.sqrt(slowness),
+    // 다음 낱말이 미리 보이는 게임(디펜스)은 읽어 두었다가 바로 이어 친다
+    startLatency: (person.preview ? 0.25 : 0.75) * Math.sqrt(slowness),
     firstBackspace: 0.47 * Math.sqrt(slowness),
     nextBackspace: 0.13 * Math.sqrt(slowness),
     homing: person.casual ? 0.7 : 0.5,
@@ -58,6 +59,10 @@ function traitsFor(person) {
     repairBelow: person.casual ? 0.3 : 0.4
   };
 }
+
+// 생각하며 두는 사람이 고르는 카드 순서(앞이 좋다)
+const GOOD_CARDS = ['breakpoint', 'awaken', 'downgrade', 'root-access', 'crit', 'lag', 'hotfix', 'early-bot', 'backup', 'overclock', 'chain', 'gc', 'throttle', 'miner', 'freebie', 'refactor', 'antenna', 'selfheal', 'shutter'];
+const cardValue = id => (GOOD_CARDS.includes(id) ? GOOD_CARDS.length - GOOD_CARDS.indexOf(id) : 0);
 
 const SYMBOL = /[^a-z0-9]/;
 
@@ -82,8 +87,26 @@ export function createHumanPlayer(engine, person, random, { pickTarget = current
     return delay;
   };
 
+  // 생각하며 두는 사람(person.plan): 정해 둔 순서대로 사고, 깎이면 바로 고치고, 코인을 남기지 않는다.
+  // plan = { order: 타워 순서, towersFirst: 강화 전에 지을 개수, computerAt: 컴퓨터 3단계를 노리는 타워 수, repairAt: 수리를 시작할 깎인 체력 }
+  const plannedAction = () => {
+    const { order, towersFirst, computerAt, repairAt } = person.plan;
+    const count = engine.towers.length;
+    if (engine.maxHealth - engine.health >= repairAt && engine.coins >= engine.priceOf('patch')) return { kind: 'repair' };
+    const computer = engine.computerUpgradeInfo();
+    const wantComputer = !computer.maxed && ((count >= computerAt && engine.computerLevel < 3) || !engine.canBuildNew());
+    if (wantComputer && engine.computerLevel < 3) return engine.coins >= computer.price ? { kind: 'computer' } : null;
+    const upgrades = engine.towers.map(tower => ({ tower, info: engine.upgradeInfo(tower) })).filter(({ info }) => info?.price != null && !info.maxed)
+      .sort((first, second) => first.info.price - second.info.price);
+    const type = engine.canBuildNew() ? order[count % order.length] : null;
+    if (upgrades.length && (count >= towersFirst || !type)) return engine.coins >= upgrades[0].info.price ? { kind: 'upgrade', tower: upgrades[0].tower } : null;
+    if (type) return engine.coins >= engine.priceOf(type) ? { kind: 'build', type } : null;
+    return wantComputer && engine.coins >= computer.price ? { kind: 'computer' } : null;
+  };
+
   // 가게에서 할 일 고르기(한 번에 하나). 할 게 없으면 null
   const nextAction = () => {
+    if (person.plan) return plannedAction();
     const usable = engine.coins * (1 - traits.buffer);
     if (engine.health < engine.maxHealth * traits.repairBelow && engine.coins >= engine.priceOf('patch')) return { kind: 'repair' };
     if (engine.towers.length && random() < traits.sellChance && engine.wave >= 8) {
@@ -119,7 +142,7 @@ export function createHumanPlayer(engine, person, random, { pickTarget = current
     else if (action.kind === 'build') {
       const spots = engine.suggestedSpots();
       if (!spots.length || !engine.selectShopItem(action.type).buildMode) return;
-      const spot = random() < traits.offOptimal && spots.length > 1 ? spots[1 + Math.floor(random() * Math.min(4, spots.length - 1))] : spots[0];
+      const spot = !person.plan && random() < traits.offOptimal && spots.length > 1 ? spots[1 + Math.floor(random() * Math.min(4, spots.length - 1))] : spots[0];
       const result = engine.placeAtPoint(spot);
       if (result?.bought === false) engine.cancelBuild('bot', { silent: true });
     }
@@ -141,6 +164,7 @@ export function createHumanPlayer(engine, person, random, { pickTarget = current
 
   // 카드 고르기: 등급 힘 + 화려함(영웅·전설 +0.5) + 상황(안 지은 타워 카드는 덜 끌림)을 소프트맥스로
   const chooseCard = hand => {
+    if (person.plan) return hand.reduce((best, id, index) => (cardValue(id) > cardValue(hand[best]) ? index : best), 0);
     const built = new Set(engine.towers.map(tower => tower.type));
     const appeal = hand.map(id => {
       const card = cardById(id);
@@ -159,7 +183,9 @@ export function createHumanPlayer(engine, person, random, { pickTarget = current
     if (engine.bugs?.some(bug => bug.air)) state.sawDrone = true;
     while (state.plan.length && state.plan[0].at <= now) perform(state.plan.shift().action);
     if (now < state.busyUntil) return;
-    const breakTime = engine.phase === 'break' && state.lastBreakChecked !== engine.wave;
+    const opening = person.plan && !state.opened;
+    if (opening) state.opened = true;
+    const breakTime = opening || engine.phase === 'break' && state.lastBreakChecked !== engine.wave;
     if (usesShop && (breakTime || state.typedSinceCheck >= state.checkEvery)) {
       if (breakTime) state.lastBreakChecked = engine.wave;
       state.typedSinceCheck = 0;
@@ -182,7 +208,7 @@ export function createHumanPlayer(engine, person, random, { pickTarget = current
         state.word = target.token.text;
         state.index = 0;
         state.detectIn = -1;
-        state.nextAt = at + Math.max(0.25, lognormal(random, traits.startLatency, 0.35));
+        state.nextAt = at + Math.max(person.preview ? 0.1 : 0.25, lognormal(random, traits.startLatency, 0.35));
         continue;
       }
       if (engine.wrongInBuffer > 0 && state.detectIn === 0) {

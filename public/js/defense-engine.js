@@ -38,18 +38,24 @@ export const DEFENSE_RULES = Object.freeze({
   maxHealth: Object.freeze({ 1: 150, 2: 100, 3: 80, 4: 70 }),
   priceFactor: Object.freeze({ 1: 0.85, 2: 1, 3: 1.08, 4: 1.05 }),
   dangerRatio: 0.3,
-  startCoins: 150,
+  startCoins: 200,
   // 화면에 미리 보여 줄 낱말 수(지금 칠 낱말 포함)
   streamLength: 6,
   // 공격 체력은 웨이브가 hpEveryWaves개 오를 때마다 +1(타워만으로 막으므로 웨이브가 갈수록 단단해진다)
   hpEveryWaves: 3,
-  // 난이도별 뒷심: 마지막 웨이브에서 체력이 이만큼(배) 더 붙는다. 웨이브에 비례해 커져서 초반은 그대로다.
-  // 이게 없으면 타워가 쌓인 뒤로는 질 일이 없었다(defense-match-sim.mjs로 재서 정함). 순위에 오르는 레벨 4는 예전 그대로
-  lateHealth: Object.freeze({ 1: 2.5, 2: 1.2, 3: 0, 4: 0 }),
+  // 난이도별 적 체력 배율: 첫 웨이브 = start, 마지막 웨이브 = end. 그 사이는 같은 비율로 불어난다(타워 화력도 그렇게 늘어나므로).
+  // 잘 두는 사람도 정해 둔 타수(쉬움 125 · 보통 250 · 어려움 400 · 매우 어려움 600)는 돼야 막게 쟀다(defense-match-sim.mjs)
+  enemyHealth: Object.freeze({
+    1: Object.freeze({ start: 1, end: 2.2 }),
+    2: Object.freeze({ start: 1, end: 4.2 }),
+    3: Object.freeze({ start: 1, end: 5 }),
+    4: Object.freeze({ start: 1, end: 6.2 })
+  }),
   // 단어 코인 = round((wordBase + 글자 수) × (1 + waveStep × (웨이브 - 1)) × 콤보 배율)
   wordCoins: Object.freeze({ wordBase: 2, waveStep: 0.25 }),
   comboCoinSteps: Object.freeze([[30, 2], [20, 1.5], [10, 1.2]]),
-  waveBonus: Object.freeze({ base: 50, perWave: 25, noDamageFactor: 1.3 }),
+  // 작게 둔다: 안 쳐도 들어오는 코인이 크면 느린 사람도 타워를 다 사서 타수가 상관없어진다
+  waveBonus: Object.freeze({ base: 20, perWave: 4, noDamageFactor: 1.3 }),
   waveScore: 200,
   repairAmount: 25,
   maxTowers: 20,
@@ -212,8 +218,8 @@ export function createRandomPath(random = Math.random) {
 export const ENEMY_TIERS = Object.freeze([
   null,
   Object.freeze({ fromWave: 1, hp: 1, speed: 1, bite: 1, coins: 1, label: '' }),
-  Object.freeze({ fromWave: 11, hp: 1.5, speed: 1.12, bite: 1.5, coins: 2, label: 'v2' }),
-  Object.freeze({ fromWave: 21, hp: 2.1, speed: 1.25, bite: 2, coins: 3, label: 'v3' })
+  Object.freeze({ fromWave: 11, hp: 1.5, speed: 1.12, bite: 1.5, coins: 1.5, label: 'v2' }),
+  Object.freeze({ fromWave: 21, hp: 2.1, speed: 1.25, bite: 2, coins: 2, label: 'v3' })
 ]);
 
 // 이 웨이브의 적 강화 단계(1~3)
@@ -254,7 +260,7 @@ export function wordCoins(length, wave, combo) {
   return Math.round((wordBase + Math.max(0, length)) * (1 + waveStep * (Math.max(1, wave) - 1)) * comboCoinFactor(combo));
 }
 
-// 웨이브 클리어 코인: 50 + 25 × 웨이브, 그 웨이브에 피해가 없었으면 ×1.3. O(1)
+// 웨이브 클리어 코인: base + perWave × 웨이브, 그 웨이브에 피해가 없었으면 ×1.3. O(1)
 export function waveBonusCoins(wave, tookDamage) {
   const { base, perWave, noDamageFactor } = DEFENSE_RULES.waveBonus;
   return Math.round((base + perWave * wave) * (tookDamage ? 1 : noDamageFactor));
@@ -457,9 +463,10 @@ export class DefenseEngine extends TargetGameEngine {
     return unlocked[unlocked.length - 1][0];
   }
 
-  // 이 난이도·웨이브에서 적 체력에 곱하는 값(1웨이브 = 1배, 마지막 웨이브 = 1 + lateHealth)
-  lateHealthFactor() {
-    return 1 + (DEFENSE_RULES.lateHealth[this.level] ?? 0) * Math.min(1, (this.wave - 1) / (DEFENSE_RULES.waves - 1));
+  // 이 난이도·웨이브에서 적 체력에 곱하는 값. O(1)
+  healthFactor() {
+    const { start, end } = DEFENSE_RULES.enemyHealth[this.level] ?? DEFENSE_RULES.enemyHealth[2];
+    return start * (end / start) ** Math.min(1, (this.wave - 1) / (DEFENSE_RULES.waves - 1));
   }
 
   // 지상 공격은 길 입구(또는 from의 길 위치)에서, 공중 공격은 위쪽(또는 from 자리)에서 컴퓨터로 곧장
@@ -475,8 +482,8 @@ export class DefenseEngine extends TargetGameEngine {
       phase: 1, shieldUntil: 0, nextSummonAt: Infinity, nextLockAt: Infinity
     };
     bug.tier = type.boss ? 1 : enemyTier(this.wave);
-    bug.hp = bug.maxHp = type.boss ? Math.round(bossHp(typeKey, this.wave) * this.lateHealthFactor())
-      : Math.max(1, Math.round((type.hp + Math.floor((this.wave - 1) / DEFENSE_RULES.hpEveryWaves)) * ENEMY_TIERS[bug.tier].hp * this.lateHealthFactor()) - this.mods.enemyHpMinus);
+    bug.hp = bug.maxHp = type.boss ? Math.round(bossHp(typeKey, this.wave) * this.healthFactor())
+      : Math.max(1, Math.round((type.hp + Math.floor((this.wave - 1) / DEFENSE_RULES.hpEveryWaves)) * ENEMY_TIERS[bug.tier].hp * this.healthFactor()) - this.mods.enemyHpMinus);
     this.bugs.push(bug);
     this.waveSpawned++;
     this.emit('spawn', { bug });

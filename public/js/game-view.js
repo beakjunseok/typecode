@@ -259,7 +259,7 @@ export function drawTokenLabel(context, centerX, bottomY, entity, states, { acti
     } else {
       context.fillStyle = active ? '#8a98aa' : '#c9d4e0';
     }
-    context.fillText(character === ' ' ? '·' : character, x, top + height / 2 + 1);
+    context.fillText(character === ' ' ? '␣' : character, x, top + height / 2 + 1);
   });
   context.globalAlpha = 1;
   // 종류 표시 점
