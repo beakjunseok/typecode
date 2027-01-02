@@ -12,6 +12,13 @@
   font-weight: 400 900;
   font-display: block;
 }
+/* JetBrains Mono(SIL OFL)에서 ==, <>, => 를 한 글자처럼 잇는 기능(합자)을 뺀 것. 어디서나 친 글자 그대로 보인다 */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono-plain.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
 @font-face {
   font-family: 'Galmuri11';
   src: url('/fonts/Galmuri11-Bold.woff2') format('woff2');

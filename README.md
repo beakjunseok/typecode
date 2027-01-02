@@ -171,7 +171,7 @@
 |---|---|---|
 | 숫자·제목 | [Galmuri11 Bold](https://github.com/quiple/galmuri) (OFL, `public/fonts/`에 직접 호스팅) | 로고, 계기판 숫자, 결과 제목, 캔버스 HUD·배너, PvP 방 코드 |
 | 한국어 UI | [Pretendard](https://github.com/orioncactus/pretendard) (OFL, jsDelivr) | 버튼·라벨·규칙·순위표 |
-| 코드 | JetBrains Mono | 토큰, 입력줄, 콘솔, 키캡 각인 |
+| 코드 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (OFL, 합자를 빼서 `public/fonts/`에 직접 호스팅) | 토큰, 입력줄, 콘솔, 키캡 각인 |
 
 - Galmuri11은 12px 격자로 그린 픽셀 글꼴이라 12의 배수(12·24·48·72px)에서 가장 또렷하다. 캔버스 글꼴은 `game-view.js`의 `canvasFont()`로 맞춘다.
 - 모드 탭은 실제 키캡처럼 눌린다(고른 모드는 눌려 들어가고 각인이 앰버로 켜짐).
