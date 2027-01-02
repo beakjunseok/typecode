@@ -1,6 +1,6 @@
 // 화면 키보드: 다음에 칠 키(주황 점)와 필요한 Shift(반대 손), 손가락 구역, 누름 피드백을 보여준다.
 // 스킨(키캡 3단 배색·케이스·소재)과 LED(평상시 무늬 + 터치 반응)를 입힐 수 있다. 코드 토큰은 ASCII라 US ANSI 배열을 쓴다.
-import { KEYS as LAYOUT_KEYS, LAYOUT } from './keyboard-layout.js';
+import { LAYOUT } from './keyboard-layout.js';
 import { isDarkCap, keyColors, mix, nextKeyColor } from './skin-paint.js';
 import { createLedState, paletteAgainstCase } from './keyboard-led.js';
 import { getSkin, hexToHsl, MATERIALS } from './keyboard-skins.js';
@@ -20,8 +20,6 @@ const FINGERS = Object.freeze({
 const DISPLAY_NAMES = { Backspace: '←', Tab: 'Tab', Caps: 'Caps', Enter: 'Enter', ShiftLeft: 'Shift', ShiftRight: 'Shift', Space: '', CtrlLeft: 'Ctrl', CtrlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', MetaLeft: 'Win', MetaRight: 'Fn', Menu: 'Menu' };
 const HOME_KEYS = new Set(['f', 'j']);
 const PRESS_FLASH_MS = 160;
-// 산 무늬가 키 윗면을 물들이는 정도(누른 반응보다 훨씬 옅게)
-const PATTERN_WASH = 0.45;
 
 // 글자 → {keyId, shift} 조회표. O(키 수)로 한 번 만든다.
 function buildCharacterMap() {
@@ -138,9 +136,7 @@ export function createKeyboard(container, { compact = false, interactive = false
       const color = colors[key.index];
       setIfChanged(key, '--led', ledCss(color));
       setIfChanged(key, '--led-a', (color.a * ledGlow).toFixed(2));
-      // 산 무늬는 키 윗면도 옅게 물들여 어느 키보드에서나 보이게 한다
-      const wash = ledConfig.overridden ? color.a * PATTERN_WASH : 0;
-      setIfChanged(key, '--led-hit', Math.max(color.hit, wash).toFixed(2));
+      setIfChanged(key, '--led-hit', color.hit.toFixed(2));
       if (shine && key.darkCap) setIfChanged(key, '--led-text', ledCss({ ...color, l: Math.max(color.l, 72) }));
     }
   }
@@ -186,19 +182,15 @@ export function createKeyboard(container, { compact = false, interactive = false
     board.style.setProperty('--next', nextKeyColor(skin));
     board.dataset.material = skin.material;
     board.dataset.skin = skin.id;
-    board.toggleAttribute('data-underglow', Boolean(skin.underglow));
-    const [hue, saturation, lightness] = skin.led.palette === 'rainbow' ? [265, 90, 72] : skin.led.palette[0];
-    board.style.setProperty('--underglow', `hsl(${hue} ${saturation}% ${lightness}%)`);
     paintKeycaps(skin);
     // 무늬를 직접 골랐으면(덮어쓰기) 약하게 빛나는 소재에서도 무늬가 보이게 최소 0.8
     ledGlow = override?.pattern ? Math.max(0.8, material.glow) : material.glow;
     shine = Boolean(material.shine);
     board.classList.toggle('shine', shine);
-    const caps = LAYOUT_KEYS.map(key => hexToHsl(keyColors(skin, key).background));
     const overridden = Boolean(override?.pattern && override.pattern !== skin.led.pattern);
     ledConfig = {
       ...skin.led,
-      ...(overridden ? { palette: paletteAgainstCase(skin.led.palette, hexToHsl(skin.colors.case)[2], caps) } : {}),
+      ...(overridden ? { palette: paletteAgainstCase(skin.led.palette, hexToHsl(skin.colors.case)[2]) } : {}),
       ...(override?.pattern ? { pattern: override.pattern } : {}),
       ...(override?.reactive ? { reactive: override.reactive } : {}),
       overridden

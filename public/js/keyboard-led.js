@@ -41,8 +41,6 @@ function smoothNoise(position, seed) {
 // 채도도 최소 80으로 올린다. 그래야 웨이브·빗방울·스펙트럼처럼 색이 흐르는 무늬를 이런 스킨에 덮어써도 움직임이 보인다
 // (그대로면 모든 키가 거의 같은 색이라 '고정'과 똑같아 보였다). 결과는 팔레트마다 한 번만 만들어 둔다. O(팔레트 길이)
 const FLAT_HUE = 45;
-// 키캡의 이만큼이 빛과 같은 색이면 무늬가 묻힌다고 본다
-const HIDDEN_SHARE = 0.18;
 const expandedPalettes = new WeakMap();
 const hueGap = (first, second) => {
   const gap = Math.abs(first - second) % 360;
@@ -62,23 +60,18 @@ export function expandPalette(palette) {
   const expanded = Object.freeze([
     palette[0],
     [hue, vivid, Math.max(22, lightness - 30)],
-    [(hue + 60) % 360, vivid, Math.min(78, lightness + 8)],
-    [(hue + 290) % 360, vivid, Math.max(36, lightness - 8)]
+    [(hue + 32) % 360, vivid, Math.min(78, lightness + 8)],
+    [(hue + 326) % 360, vivid, Math.max(36, lightness - 8)]
   ]);
   expandedPalettes.set(palette, expanded);
   return expanded;
 }
 
-// 산 무늬를 입힐 때 케이스에 묻히지 않게 빛의 밝기를 옮긴다: 밝은 케이스에서는 짙고 선명하게, 어두운 케이스에서는 밝게.
-// 밝은 키캡이 첫 색과 비슷하면(금색 키에 금빛) 반대색을 첫 색으로 쓴다. caps = 키캡 색 [h, s, l] 목록. O(키 수 + 팔레트 길이)
-export function paletteAgainstCase(palette, caseLightness, caps = []) {
+// 산 무늬를 입힐 때 케이스에 묻히지 않게 빛의 밝기를 옮긴다: 밝은 케이스에서는 짙고 선명하게, 어두운 케이스에서는 밝게. O(팔레트 길이)
+export function paletteAgainstCase(palette, caseLightness) {
   if (!Array.isArray(palette)) return palette;
   const light = caseLightness > 45;
-  const adjusted = palette.map(([hue, saturation, lightness]) => [hue, Math.max(saturation, light ? 90 : 80), light ? Math.min(lightness, 46) : Math.max(lightness, 62)]);
-  const hiding = hue => caps.filter(([capHue, saturation, lightness]) => saturation > 35 && lightness > 38 && hueGap(capHue, hue) < 32).length / Math.max(1, caps.length);
-  if (hiding(adjusted[0][0]) < HIDDEN_SHARE) return adjusted;
-  const [hue, saturation, lightness] = adjusted[0];
-  return [[(hue + 180) % 360, saturation, lightness], ...expandPalette(adjusted).slice(1)];
+  return palette.map(([hue, saturation, lightness]) => [hue, Math.max(saturation, light ? 90 : 80), light ? Math.min(lightness, 46) : Math.max(lightness, 62)]);
 }
 
 const toRgb = ({ h, s, l }) => {

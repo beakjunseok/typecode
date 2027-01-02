@@ -134,14 +134,12 @@ test('LED: 소리 무늬는 음악이 작아도, 소리를 꺼도 눈에 띄게 
 test('LED: 산 무늬끼리 서로 구별되고, 어느 키보드에서나 눈에 띈다', async () => {
   const { paletteAgainstCase } = await import('../public/js/keyboard-led.js');
   const { hexToHsl } = await import('../public/js/keyboard-skins.js');
-  const { keyColors } = await import('../public/js/skin-paint.js');
   const channels = hex => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16));
   const names = AMBIENT_NAMES.filter(name => name !== 'off');
   const still = new Set(['static', 'alphaMods', 'gradient', 'gradientSide']);
   for (const id of ['base', 'sage-desk', 'office-1985', 'gold-edition', 'water-ripple', 'code-rain']) {
     const skin = SKINS.find(entry => entry.id === id);
-    const caps = KEYS.map(key => hexToHsl(keyColors(skin, key).background));
-    const palette = paletteAgainstCase(skin.led.palette, hexToHsl(skin.colors.case)[2], caps);
+    const palette = paletteAgainstCase(skin.led.palette, hexToHsl(skin.colors.case)[2]);
     const under = channels(skin.colors.case);
     const gapOf = (first, second) => first.reduce((sum, color, index) => sum + Math.hypot(...color.map((value, channel) => value - second[index][channel])), 0) / first.length;
     const blank = LED_KEYS.map(() => under);
