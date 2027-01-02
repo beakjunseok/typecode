@@ -166,6 +166,7 @@ export class ThrowEngine extends TargetGameEngine {
     this.difficulty = { ...this.difficulty, speed, spawn };
     this.goalKills = goalKills;
     this.lanes = Number.isInteger(options.lanes) && options.lanes >= 2 && options.lanes <= 6 ? options.lanes : THROW_RULES.lanes;
+    this.maxRobots = THROW_RULES.maxRobots;
     this.robots = [];
     this.items = [];
     this.laptopUntil = 0;
@@ -506,7 +507,7 @@ export class ThrowEngine extends TargetGameEngine {
 
   spawnIfDue() {
     if (this.gameTime >= this.nextSpawnAt) {
-      const crowded = this.robots.filter(robot => robot.state === 'walking').length >= THROW_RULES.maxRobots;
+      const crowded = this.robots.filter(robot => robot.state === 'walking').length >= this.maxRobots;
       const formation = crowded ? null : this.trySpawnFormation();
       const spawn = crowded || formation ? null : this.chooseSpawn();
       if (spawn) this.spawnRobot(spawn.typeKey, spawn.lane);
@@ -565,11 +566,16 @@ export class ThrowEngine extends TargetGameEngine {
     return [robot];
   }
 
+  // 지금 누가 치고 있는 로봇인가(치는 동안 낱말이 바뀌면 안 된다)
+  isBeingTyped(robot) {
+    return this.targetId === robot.id;
+  }
+
   // 카멜레온봇: 때가 되면 낱말을 바꾼다. 내가 그 로봇을 치고 있으면 다 칠 때까지 기다린다
   morphChameleons() {
     for (const robot of this.robots) {
       if (robot.type !== 'chameleon' || robot.state !== 'walking' || robot.doomed) continue;
-      if (this.gameTime < robot.nextMorphAt || this.targetId === robot.id) continue;
+      if (this.gameTime < robot.nextMorphAt || this.isBeingTyped(robot)) continue;
       robot.token = this.pickToken(robot.id);
       robot.nextMorphAt = this.gameTime + FORMATION_RULES.morphSeconds;
       robot.morphedAt = this.gameTime;
@@ -743,7 +749,7 @@ export class ThrowEngine extends TargetGameEngine {
     let best = null;
     let bestDistance = Infinity;
     for (const robot of this.robots) {
-      if (robot === target || robot.state !== 'walking' || robot.hp - robot.incomingDamage <= 0) continue;
+      if (robot === target || robot.state !== 'walking' || robot.hp - robot.incomingDamage <= 0 || this.isBeingTyped(robot)) continue;
       const distance = Math.abs(robot.lane - target.lane) * 0.25 + Math.abs(robot.x - target.x);
       if (distance < bestDistance) {
         best = robot;

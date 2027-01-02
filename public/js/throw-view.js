@@ -3,7 +3,7 @@
 // 엔진 좌표 x(1=출현 지점 → playerX=책상)를 화면 y로, lane을 세로 열로 바꿔 그린다.
 import { ARCADE_RULES } from './target-game.js';
 import { drawDrone } from './drone-view.js';
-import { drawDeskSetup, drawDeveloper, throwPose, chargePose, THROW_TIMING, SKIN, PHONE_HELD_SCALE } from './developer-view.js';
+import { drawDeskSetup, drawDeskSurface, drawSeatDesk, drawDeveloper, throwPose, chargePose, THROW_TIMING, SKIN, PHONE_HELD_SCALE } from './developer-view.js';
 import { THROW_RULES, BOSS_RULES, ROBOT_TYPES, BOSS_SKILLS, FORMATIONS } from './throw-engine.js';
 import { qualityFor,
   setupCanvas, roundedRect, drawTokenLabel, ParticleSystem, easeOutCubic, easeOutBack, Spring, VisualStates, canvasFont, drawToonOrb,
@@ -83,6 +83,27 @@ const PHONE_CRACK_PATHS = [
 ];
 const HUD_HEIGHT = 34;
 const PLAYER_ZONE = 104;
+// 협동: 친구의 색(낱말 테두리·이름)과 옷
+export const FRIEND_COLOR = '#ffa657';
+const FRIEND_HOODIE = Object.freeze({ light: '#b9683a', base: '#7d4226' });
+const MY_COLOR = '#6fd3ff';
+
+// 던지는 사람 하나의 몸짓 상태
+const createPlayerState = () => ({
+  hurt: new Spring(0, { stiffness: 220, damping: 10 }),
+  aimX: 0.5,
+  aimTarget: 0.5,
+  throwAt: -Infinity,
+  pose: { ...chargePose(0), held: 1, front: 1 },
+  trail: [],
+  // 살아 있는 몸짓: 키 칠 때 손끝·고개 스프링, 최근 타자 활동, 번갈아 치는 손가락, 게임 오버 시각(실제 시계)
+  keyPulse: new Spring(0, { stiffness: 900, damping: 26 }),
+  typing: 0,
+  keySide: 1,
+  strokes: 0,
+  finishedAt: null,
+  hand: null
+});
 
 export class ThrowRenderer {
   constructor(canvas) {
@@ -99,21 +120,11 @@ export class ThrowRenderer {
       knock: new Spring(0, { stiffness: 180, damping: 13 }),
       labelPop: new Spring(0, { stiffness: 420, damping: 18 })
     }));
-    this.player = {
-      hurt: new Spring(0, { stiffness: 220, damping: 10 }),
-      aimX: 0.5,
-      aimTarget: 0.5,
-      throwAt: -Infinity,
-      pose: { ...chargePose(0), held: 1, front: 1 },
-      trail: [],
-      // 살아 있는 몸짓: 키 칠 때 손끝·고개 스프링, 최근 타자 활동, 번갈아 치는 손가락, 게임 오버 시각(실제 시계)
-      keyPulse: new Spring(0, { stiffness: 900, damping: 26 }),
-      typing: 0,
-      keySide: 1,
-      strokes: 0,
-      finishedAt: null
-    };
-    this.handPosition = null;
+    // player: 지금 그리는 사람(평소엔 나). 협동에서는 friend를 잠깐 바꿔 끼워 같은 그리기를 쓴다
+    this.me = createPlayerState();
+    this.friend = createPlayerState();
+    this.player = this.me;
+    this.seats = null;
     this.projectileStarts = new WeakMap();
   }
 
@@ -160,14 +171,26 @@ export class ThrowRenderer {
     return (this.surface.width * (lane + 0.5)) / this.lanes;
   }
 
-  playerPosition() {
-    return { x: this.surface.width / 2, y: this.surface.height - 52 };
+  // 내 자리. 협동이면 두 사람이 나란히 앉으므로 가운데가 아니다
+  playerPosition(mine = true) {
+    const y = this.surface.height - 52;
+    const index = this.seats?.length === 2 ? this.seats.findIndex(seat => seat.mine === mine) : -1;
+    if (index < 0) return { x: this.surface.width / 2, y };
+    const spread = this.surface.width < 520 ? 0.24 : 0.17;
+    return { x: this.surface.width * (index === 0 ? 0.5 - spread : 0.5 + spread), y };
+  }
+
+  // 친구가 치는 낱말이면 낱말표에 친구 색을 입힌다
+  partnerOf(engine, entity) {
+    const typed = engine.friendTypedOn?.(entity) ?? null;
+    return typed === null ? null : { typed, color: FRIEND_COLOR };
   }
 
   onEvent(type, payload) {
     if (type === 'throw') {
-      this.player.aimX = payload.target.lane / Math.max(1, this.lanes - 1);
-      this.player.aimTarget = this.player.aimX;
+      this.me.aimX = this.me.aimTarget = payload.target.lane / Math.max(1, this.lanes - 1);
+    } else if (type === 'friend-throw') {
+      this.friend.aimX = this.friend.aimTarget = payload.target.lane / Math.max(1, this.lanes - 1);
     } else if (type === 'lock') {
       this.visuals.get(payload.target.id).labelPop.kick(14);
     } else if (type === 'mistake' && payload.target) {
@@ -296,7 +319,8 @@ export class ThrowRenderer {
     } else if (type === 'mistake') {
       this.juice.shake(0.12);
     } else if (type === 'damage') {
-      this.player.hurt.kick(30);
+      this.me.hurt.kick(30);
+      this.friend.hurt.kick(30);
       this.juice.shake(0.75);
       this.juice.flash('#ff2846', 0.32, 0.35);
       const hitX = this.columnX((payload.cause.robot ?? payload.cause.pad).lane);
@@ -317,12 +341,15 @@ export class ThrowRenderer {
     this.lastGameTime = engine.gameTime;
     this.particles.update(frameSeconds);
     this.visuals.step(frameSeconds, new Set([...engine.robots, ...engine.items].map(entity => entity.id)));
-    this.player.hurt.step(frameSeconds);
+    this.me.hurt.step(frameSeconds);
+    this.friend.hurt.step(frameSeconds);
     const wallNow = performance.now() / 1000;
     this.juice.step(this.lastWallSeconds == null ? 0 : wallNow - this.lastWallSeconds);
     this.lastWallSeconds = wallNow;
     this.juice.setDanger(engine.status === 'running' && engine.lives === 1 ? 1 : 0);
-    this.updateBodyMotion(engine, frameSeconds);
+    this.seats = engine.seats?.() ?? null;
+    this.withPlayer(this.me, () => this.updateBodyMotion(engine, frameSeconds, engine.correctKeystrokes + engine.wrongKeystrokes));
+    if (engine.friend) this.withPlayer(this.friend, () => this.updateBodyMotion(engine, frameSeconds, engine.friend.strokes));
 
     const { width, height } = this.surface;
     context.clearRect(0, 0, width, height);
@@ -333,11 +360,13 @@ export class ThrowRenderer {
     for (const item of engine.items) if (!item.consumed || engine.projectiles.some(projectile => projectile.targetId === item.id)) this.drawItem(context, item, engine);
     this.drawTwinLinks(context, engine);
     const hidden = this.hiddenRobotIds(engine.robots, engine.targetId);
+    for (const robot of engine.robots) if (this.partnerOf(engine, robot)) hidden.delete(robot.id);
     for (const robot of sorted) this.drawRobot(context, robot, engine, hidden.has(robot.id));
     for (const pad of engine.pads) if (!pad.consumed || engine.projectiles.some(projectile => projectile.targetId === pad.id)) this.drawPad(context, pad, engine);
+    this.drawBossWord(context, engine);
     if (engine.isMasked?.()) this.drawMaskStatic(context, width, height, engine);
     this.drawDangerLine(context, width, engine);
-    this.drawPlayer(context, engine);
+    this.drawPlayers(context, engine);
     for (const projectile of engine.projectiles) this.drawProjectile(context, projectile, engine);
     this.particles.draw(context);
     this.juice.endShake(context);
@@ -437,21 +466,68 @@ export class ThrowRenderer {
     context.setLineDash([]);
   }
 
-  // 아래 가운데: 책상·모니터(developer-view) → 개발자(어깨 너머 뒷모습) → 의자 등받이. 손 위치를 투사체 출발점으로 기억
-  drawPlayer(context, engine) {
+  withPlayer(player, draw) {
+    this.player = player;
+    try {
+      draw();
+    } finally {
+      this.player = this.me;
+    }
+  }
+
+  // 아래: 책상과 사람. 혼자면 가운데 한 명, 협동이면 나란히 두 명
+  drawPlayers(context, engine) {
     const { width } = this.surface;
-    const { x, y } = this.playerPosition();
+    const laptopMode = engine.laptopRemaining() > 0;
+    const gameOver = engine.status === 'finished';
+    const hurt = Math.abs(this.me.hurt.value);
+    if (this.seats?.length !== 2) {
+      const { x, y } = this.playerPosition();
+      drawDeskSetup(context, { x, y, width, time: engine.gameTime, laptopMode, hurt, gameOver });
+      this.drawPlayer(context, engine, { x, y });
+      return;
+    }
+    const compact = width < 520;
+    drawDeskSurface(context, { y: this.surface.height - 52, width });
+    this.seats.forEach((seat, index) => {
+      const { x, y } = this.playerPosition(seat.mine);
+      drawSeatDesk(context, { x, y, side: index === 0 ? -1 : 1, gap: compact ? 46 : 104, time: engine.gameTime, laptopMode, hurt, gameOver });
+    });
+    for (const seat of this.seats) {
+      const { x, y } = this.playerPosition(seat.mine);
+      this.withPlayer(seat.mine ? this.me : this.friend, () => this.drawPlayer(context, engine, { x, y, seat, scale: compact ? 1.05 : 1.3 }));
+      this.drawSeatName(context, x, seat);
+    }
+  }
+
+  // 이름표: 의자 등받이 위에 사람 색으로
+  drawSeatName(context, x, seat) {
+    const label = seat.mine ? '나' : seat.name.slice(0, 8);
+    context.font = canvasFont(13, 'ui', 700);
+    const width = Math.max(30, context.measureText(label).width + 16);
+    const top = this.surface.height - 24;
+    context.fillStyle = seat.mine ? MY_COLOR : FRIEND_COLOR;
+    roundedRect(context, x - width / 2, top, width, 20, 4);
+    context.fill();
+    context.fillStyle = '#10151d';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(label, x, top + 10.5);
+    context.textAlign = 'start';
+  }
+
+  // 사람 하나(어깨 너머 뒷모습)와 의자. 손 위치를 투사체 출발점으로 기억한다
+  drawPlayer(context, engine, { x, y, seat = null, scale: bodyScale = 1.3 }) {
     const laptopMode = engine.laptopRemaining() > 0;
     const gameOver = engine.status === 'finished';
     const hurt = this.player.hurt.value;
-    drawDeskSetup(context, { x, y, width, time: engine.gameTime, laptopMode, hurt: Math.abs(hurt), gameOver });
-    const pose = this.updateThrowPose(engine);
+    const pose = this.updateThrowPose(engine, seat);
     const cracks = this.phoneCracks(engine);
     const slump = this.player.finishedAt === null ? 0 : (performance.now() - this.player.finishedAt) / 700;
     // 통일 그림체: 개발자도 툰 패스로 감싼다(손 위치는 감싼 그리기에서 받아 온다)
     let hand = { x, y };
     drawToon(context, { x: x - 150, y: y - 210, width: 300, height: 320 }, developerContext => { hand = drawDeveloper(developerContext, {
-      x, y: y + 12, scale: 1.3, time: engine.gameTime, aim: (this.player.aimX - 0.5) * 1.1, pose, trail: this.player.trail,
+      x, y: y + 12, scale: bodyScale, hoodieColors: seat && !seat.mine ? FRIEND_HOODIE : null, time: engine.gameTime, aim: (this.player.aimX - 0.5) * 1.1, pose, trail: this.player.trail,
       hurt, lives: engine.lives, gameOver, laptopMode,
       motion: {
         keyPulse: this.player.keyPulse.value, keySide: this.player.keySide, typing: this.player.typing,
@@ -463,7 +539,7 @@ export class ThrowRenderer {
         else this.drawPhoneShape(heldContext, heldX, heldY, angle, cracks, PHONE_HELD_SCALE * scale, grip);
       }
     }) ?? hand; }, { key: 'developer', outline: 2.6, shadeWidth: 5, lightWidth: 1.6, flash: Math.min(1, Math.abs(hurt) / 40) });
-    this.handPosition = hand;
+    this.player.hand = hand;
     // 휘두르는 동안(풀린 뒤 0.16초까지)만 손 궤적을 남긴다
     const sinceThrow = engine.gameTime - this.player.throwAt;
     if (!gameOver && sinceThrow >= 0 && sinceThrow < 0.16) {
@@ -476,11 +552,14 @@ export class ThrowRenderer {
 
   // 던지기 자세: 지금 노리는 낱말을 친 비율만큼 팔을 장전하고, 던진 직후엔 휘두르기 동작(throwPose).
   // 목표 자세를 그대로 쓰지 않고 빠르게 따라가게(지수 평활) 해 연속 투척·조준 변경에도 끊기지 않는다. O(1)
-  updateThrowPose(engine) {
-    const latest = engine.projectiles.reduce((max, projectile) => Math.max(max, projectile.launchedAt), -Infinity);
-    if (latest > this.player.throwAt) this.player.throwAt = latest;
-    const target = engine.target;
-    const charge = target && target.token ? engine.typed.length / target.token.text.length : 0;
+  updateThrowPose(engine, seat = null) {
+    const friendly = seat && !seat.mine;
+    const latest = engine.projectiles.reduce((max, projectile) => (seat && projectile.by !== seat.role ? max : Math.max(max, projectile.launchedAt)), -Infinity);
+    // 새 판이면 시계가 0으로 돌아가므로 지난 판의 마지막 던지기를 잊는다
+    if (latest > this.player.throwAt || this.player.throwAt > engine.gameTime) this.player.throwAt = latest;
+    const target = friendly ? engine.findEntity(engine.friend.targetId) : engine.target;
+    const typedCount = friendly ? engine.friend.typed : engine.typed.length;
+    const charge = target && target.token ? Math.min(1, typedCount / target.token.text.length) : 0;
     if (target && target.lane !== undefined) this.player.aimTarget = target.lane / Math.max(1, this.lanes - 1);
     const sinceThrow = engine.gameTime - this.player.throwAt;
     const goal = throwPose({ charge, sinceThrow });
@@ -499,9 +578,8 @@ export class ThrowRenderer {
   }
 
   // 키를 칠 때마다 손끝 스프링을 튕기고 치는 손가락 쪽을 바꾼다. 최근 0.6초 안에 쳤으면 '타자 중'으로 서서히 올라간다. O(1)
-  updateBodyMotion(engine, frameSeconds) {
+  updateBodyMotion(engine, frameSeconds, strokes) {
     const player = this.player;
-    const strokes = engine.correctKeystrokes + engine.wrongKeystrokes;
     if (strokes < player.strokes) player.strokes = strokes;
     if (strokes > player.strokes) {
       player.keyPulse.kick(70);
@@ -540,6 +618,17 @@ export class ThrowRenderer {
       if (covered) hidden.add(robot.id);
     }
     return hidden;
+  }
+
+  // 협동 보스의 두 번째 낱말: 첫 낱말 바로 아래
+  drawBossWord(context, engine) {
+    const word = engine.bossWord;
+    const boss = engine.boss();
+    if (!word?.token || boss?.state !== 'walking' || boss.doomed || engine.hidesLabel?.(word)) return;
+    const [shown, states] = this.labelView(word, engine.getCharacterStates(word), engine);
+    drawTokenLabel(context, this.columnX(boss.lane), this.toY(boss.x) + 54, shown, states, {
+      active: word.id === engine.targetId, accent: this.accent, compact: this.surface.width < 520, partner: this.partnerOf(engine, word)
+    });
   }
 
   drawRobot(context, robot, engine, labelHidden = false) {
@@ -627,14 +716,14 @@ export class ThrowRenderer {
     const stunned = engine.gameTime - robot.hitAt < 0.25;
 
     // 낱말 발판(원작: 로봇이 단어를 타고 온다) — 로봇 발밑에 먼저 그린다
-    if (robot.state === 'walking' && !robot.doomed && !labelHidden) {
+    if (robot.state === 'walking' && !robot.doomed && !labelHidden && !engine.hidesLabel?.(robot)) {
       const pop = visual.labelPop.value * 0.4;
       const guarded = engine.isGuarded?.(robot);
       context.save();
       context.globalAlpha = Math.min(1, age / 0.3);
       const [shown, states] = this.labelView(robot, engine.getCharacterStates(robot), engine);
       drawTokenLabel(context, this.columnX(robot.lane), footY + 26 - pop, shown, states, {
-        active: robot.id === engine.targetId, accent: this.accent, compact: this.surface.width < 520, dimmed: guarded
+        active: robot.id === engine.targetId, accent: this.accent, compact: this.surface.width < 520, dimmed: guarded, partner: this.partnerOf(engine, robot)
       });
       if (guarded) {
         context.font = canvasFont(14, 'ui', 700);
@@ -1711,7 +1800,7 @@ export class ThrowRenderer {
       this.drawPaperPad(context, pad, engine, x, y, scale);
       if (!pad.consumed) {
         const [shown, states] = this.labelView(pad, engine.getCharacterStates(pad), engine);
-        drawTokenLabel(context, x, y + 34 * scale, shown, states, { active: pad.id === engine.targetId, accent: '#ffb547', compact: this.surface.width < 520 });
+        drawTokenLabel(context, x, y + 34 * scale, shown, states, { active: pad.id === engine.targetId, accent: '#ffb547', compact: this.surface.width < 520, partner: this.partnerOf(engine, pad) });
       }
       return;
     }
@@ -1738,7 +1827,7 @@ export class ThrowRenderer {
     if (!pad.consumed) {
       const [shown, states] = this.labelView(pad, engine.getCharacterStates(pad), engine);
       drawTokenLabel(context, x, y + 34 * scale, shown, states, {
-        active: pad.id === engine.targetId, accent: '#ff5d73', compact: this.surface.width < 520
+        active: pad.id === engine.targetId, accent: '#ff5d73', compact: this.surface.width < 520, partner: this.partnerOf(engine, pad)
       });
     }
   }
@@ -1822,7 +1911,7 @@ export class ThrowRenderer {
     if (!item.consumed) {
       const [shown, states] = this.labelView(item, engine.getCharacterStates(item), engine);
       drawTokenLabel(context, x, y + 32 * scale, shown, states, {
-        active: item.id === engine.targetId, accent: style.color, compact: this.surface.width < 520
+        active: item.id === engine.targetId, accent: style.color, compact: this.surface.width < 520, partner: this.partnerOf(engine, item)
       });
     }
   }
@@ -2047,8 +2136,10 @@ export class ThrowRenderer {
     const raw = Math.min(1, (elapsed - THROW_TIMING.release) / (ARCADE_RULES.projectileSeconds - THROW_TIMING.release));
     // 개발자 손에서 출발(던질 때 기억한 손 위치), 없으면 화면 아래 가운데
     if (!this.projectileStarts.has(projectile)) {
-      const fallback = this.playerPosition();
-      this.projectileStarts.set(projectile, this.handPosition ? { ...this.handPosition } : { x: fallback.x, y: fallback.y - 30 });
+      const mine = !this.seats || projectile.by === engine.role;
+      const fallback = this.playerPosition(mine);
+      const { hand } = mine ? this.me : this.friend;
+      this.projectileStarts.set(projectile, hand ? { ...hand } : { x: fallback.x, y: fallback.y - 30 });
     }
     const start = this.projectileStarts.get(projectile);
     const endX = this.columnX(target.lane);

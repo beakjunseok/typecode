@@ -210,7 +210,7 @@ export function setFirstLetterHint(on) {
 // 목표 머리 위 토큰 라벨: 조준 중이면 테두리 강조, 글자는 맞음(종류 색)/틀림(빨강)/다음(밑줄)/대기.
 export const LABEL_FONT_COMPACT = "600 12px 'Icons', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
 
-export function drawTokenLabel(context, centerX, bottomY, entity, states, { active, accent, dimmed = false, compact = false, attacker = null }) {
+export function drawTokenLabel(context, centerX, bottomY, entity, states, { active, accent, dimmed = false, compact = false, attacker = null, partner = null }) {
   const text = entity.token.text;
   const kindColor = TOKEN_KINDS[entity.token.kind]?.color ?? '#c9d4e0';
   context.font = compact ? LABEL_FONT_COMPACT : LABEL_FONT;
@@ -222,11 +222,12 @@ export function drawTokenLabel(context, centerX, bottomY, entity, states, { acti
 
   recordRect(context, entity.id, left, top, width, height);
   context.globalAlpha = dimmed ? 0.45 : 1;
+  // partner: 친구가 치는 낱말. { typed: 친 글자 수, color }
   roundedRect(context, left, top, width, height, 6);
   context.fillStyle = active ? 'rgba(16, 21, 28, 0.96)' : 'rgba(10, 13, 18, 0.82)';
   context.fill();
-  context.lineWidth = active ? 2 : 1;
-  context.strokeStyle = active ? accent : 'rgba(75, 87, 103, 0.9)';
+  context.lineWidth = active || partner ? 2 : 1;
+  context.strokeStyle = active ? accent : partner ? partner.color : 'rgba(75, 87, 103, 0.9)';
   if (active) {
     context.shadowColor = accent;
     context.shadowBlur = 12;
@@ -244,7 +245,9 @@ export function drawTokenLabel(context, centerX, bottomY, entity, states, { acti
       context.fillStyle = 'rgba(255, 77, 109, 0.85)';
       context.fillRect(x, top + 2, characterWidth, 2);
     }
-    if (state === 'wrong') {
+    if (partner) {
+      context.fillStyle = index < partner.typed ? partner.color : '#8a98aa';
+    } else if (state === 'wrong') {
       context.fillStyle = 'rgba(255, 77, 109, 0.45)';
       context.fillRect(x, top + 3, characterWidth, height - 6);
       context.fillStyle = '#ffffff';

@@ -13,6 +13,7 @@ import { BatteryEngine, BATTERY_ITEMS, itemEffectText } from './battery-engine.j
 import { ITEM_RARITIES, RARITY_ORDER } from './item-rarity.js';
 import { PERSONAS, PERSONA_ORDER, WEATHERS, BASE_ITEM, ITEM_LOOKS, mirrorProfile, pickWeather } from './battery-modes.js';
 import { BatteryPvpHostEngine, BatteryPvpGuestEngine, PVP_RULES, PVP_PROTOCOL_VERSION } from './battery-pvp.js';
+import { ThrowCoopHostEngine, ThrowCoopGuestEngine } from './throw-coop.js';
 import { hostRoom, joinRoom, listRooms, closeRoom } from './pvp-connection.js';
 import { createPvpLobby } from './pvp-lobby.js';
 import { DIFFICULTY_LEVELS } from './target-game.js';
@@ -181,6 +182,7 @@ const settings = {
   // 직접 고른 적이 없으면 연습 타수에 맞춘다(처음이면 쉬움)
   level: DIFFICULTY_LEVELS[preferences.get('level', null)] ? Number(preferences.get('level', null)) : suggestedLevel(preferences.get('skill', null)?.runs),
   batteryVariant: preferences.get('batteryVariant', 'ai') === 'pvp' ? 'pvp' : 'ai',
+  throwVariant: preferences.get('throwVariant', 'ai') === 'pvp' ? 'pvp' : 'ai',
   keyboardVisible: preferences.get('keyboard', true) !== false,
   // 게임(휴대폰 던지기·배터리 구조) 화면의 키보드는 기본으로 숨긴다
   keyboardInGame: preferences.get('keyboardGame', false) === true,
@@ -217,12 +219,23 @@ const boardLabel = (mode = boardMode(), level = boardLevel(mode), language = set
   const head = `${BOARD_LABELS[mode] ?? mode} ${LANGUAGES[language]?.label ?? language}`;
   return level ? `${head} ${DIFFICULTY_LEVELS[level]?.label ?? ''}` : head;
 };
-// 배터리 구조 PvP(친구와 1:1). 연결·경기 단계는 pvp 객체 하나에 모은다
-const isPvp = () => settings.mode === 'battery' && settings.batteryVariant === 'pvp';
+// 친구랑 하는 게임: 배터리 구조는 대결, 던지기는 협동. 연결·경기 단계는 pvp 객체 하나에 모은다
+const FRIEND_VARIANT_KEYS = Object.freeze({ battery: 'batteryVariant', throw: 'throwVariant' });
+const friendVariant = () => settings[FRIEND_VARIANT_KEYS[settings.mode]];
+const isPvp = () => friendVariant() === 'pvp';
+const isCoop = () => isPvp() && settings.mode === 'throw';
+// 친구가 나가서 혼자 이어 가는 판은 혼자 하는 판처럼 멈출 수 있다
+const friendIsGone = () => Boolean(run.engine?.friend?.left);
+const playingWithFriend = () => isPvp() && !friendIsGone();
 const pvp = {
-  connection: null, role: null, opponentName: '상대', hostSettings: null, phase: 'menu',
+  connection: null, role: null, game: null, opponentName: '상대', hostSettings: null, phase: 'menu',
   abort: null, countdownTimer: null, roomListTimer: null, roomListAbort: null, hostedRoom: null, lastStateSentAt: 0, finalStateSent: false, rematchRequested: false, lastOutcome: null
 };
+// 이름 뒤 조사: 끝 글자에 받침이 있으면 앞의 것, 없으면 뒤의 것. 한글이 아니면 받침이 없다고 본다
+function withParticle(name, closed, open) {
+  const code = String(name).charCodeAt(String(name).length - 1) - 0xac00;
+  return `${name}${code >= 0 && code < 11172 && code % 28 ? closed : open}`;
+}
 const pvpConnected = () => pvp.connection !== null;
 const rivalName = () => run.engine?.rivalName ?? '방전봇';
 
@@ -313,7 +326,7 @@ function handleArcadeEvent(type, payload) {
         updateSongSelect();
       } else sound.play('gameStart');
       if (isPvp()) {
-        ui.log('sys', `PvP 시작 · vs ${pvp.opponentName} · ${LANGUAGES[pvp.hostSettings.language].label} · ${DIFFICULTY_LEVELS[pvp.hostSettings.level].label}`);
+        ui.log('sys', `${isCoop() ? '협동' : '대결'} 시작 · ${pvp.opponentName} · ${LANGUAGES[pvp.hostSettings.language].label} · ${DIFFICULTY_LEVELS[pvp.hostSettings.level].label}`);
         break;
       }
       run.sessionPromise = startSession(run.generation);
@@ -351,6 +364,13 @@ function handleArcadeEvent(type, payload) {
         ui.log('info', `combo ${payload.combo} → multiplier ×${payload.tier === 2 ? '2.0' : '1.5'}`);
       }
       run.lastTier = payload.tier;
+      break;
+    case 'friend-throw':
+      sound.play(payload.weapon === 'laptop' ? 'throwLaptop' : 'throwPhone');
+      break;
+    case 'claim-missed':
+      sound.play('error');
+      ui.log('warn', `${withParticle(pvp.opponentName, '이', '가')} 먼저 맞혔다`);
       break;
     case 'hit':
       if (battery) sound.play('hit');
@@ -472,6 +492,7 @@ function handleArcadeEvent(type, payload) {
       ui.log('err', `${rivalName()}이(가) 내 탑에서 ${Math.round(payload.stolen * 10) / 10}칸 뺏었다`);
       break;
     case 'target-lost':
+      if (payload.reason === 'friend-took') showInputNotice(`${withParticle(pvp.opponentName, '이', '가')} 먼저 잡은 낱말이다`);
       if (payload.reason === 'stolen') ui.log('warn', `치던 낱말을 ${rivalName()}이(가) 먼저 쳤다!`);
       break;
     case 'claim-rejected':
@@ -683,6 +704,10 @@ function arcadeSubtitle(summary) {
     return `${result} 타워 ${summary.towersBuilt}개, 코인 ${summary.coinsEarned}🪙.`;
   }
   const result = summary.bossDefeated ? '보스까지 잡았다.' : `${summary.survivedSeconds}초 버텼다.`;
+  if (summary.coop) {
+    const { mine, theirs, friendName, friendLeft } = summary.coop;
+    return `${result} 로봇을 내가 ${mine}대, ${friendName} ${theirs}대 잡았다.${friendLeft ? ` ${withParticle(friendName, '은', '는')} 먼저 나갔다.` : ''}`;
+  }
   return `${result} 로봇 ${summary.totalKills}/${summary.goalKills}대, 아이템 ${summary.itemsCollected}개.`;
 }
 
@@ -707,6 +732,9 @@ const arcadeWon = summary => ARCADE_WIN_OUTCOMES.includes(summary.outcome);
 // 결과창 제목·부제(모드별). PvP는 랭킹 등록 폼을 숨긴다
 function resultHeading(summary) {
   if (summary.mode === 'battery-pvp') return { title: PVP_RESULT_TITLES[summary.outcome] ?? 'PvP', subtitle: pvpSubtitle(summary), saveable: false };
+  if (summary.mode === 'throw-coop') {
+    return { title: arcadeWon(summary) ? '둘이 보스를 잡았다' : modeConfig().resultTitle, subtitle: arcadeSubtitle(summary), saveable: false, unsavedNote: '친구랑 한 판은 랭킹에 남지 않는다.' };
+  }
   if (summary.mode === 'code') {
     return {
       title: '다 쳤다', codeOutput: CODE_PROBLEMS[summary.pieceId].output,
@@ -749,7 +777,7 @@ function recordPersonalBest(summary) {
 
 // 끝 효과음: 이기면(PvP 승리·개인 최고 기록) 승리음, 지면(PvP 패배·연결 끊김, 아케이드 게임 오버) 패배음, 그 밖엔 완료음
 function endSound(summary, newBest) {
-  if (isPvp()) return summary.outcome === 'win' ? 'victory' : 'defeat';
+  if (isPvp()) return summary.outcome === 'win' || arcadeWon(summary) ? 'victory' : 'defeat';
   if (newBest) return 'victory';
   if (summary.mode === 'rhythm') return summary.outcome === 'cleared' ? 'finish' : 'defeat';
   if (isArcade()) return arcadeWon(summary) ? 'victory' : 'defeat';
@@ -759,7 +787,7 @@ function endSound(summary, newBest) {
 // 결과창 그림 고르기: 대결은 승패, 리듬은 클리어 여부, 아케이드는 승리 조건을 채웠는지.
 // 최고 기록 여부는 그림이 아니라 부제(🏆)로만 알린다. 연습처럼 끝까지 친 판은 승리 그림
 function resultMood(summary) {
-  if (isPvp()) return summary.outcome === 'win' ? 'win' : 'lose';
+  if (isPvp()) return summary.outcome === 'win' || arcadeWon(summary) ? 'win' : 'lose';
   if (summary.mode === 'rhythm') return summary.outcome === 'cleared' ? 'win' : 'lose';
   if (isArcade()) return arcadeWon(summary) ? 'win' : 'lose';
   return 'win';
@@ -880,7 +908,7 @@ function renderStats() {
   const engine = run.engine;
   if (!engine) return;
   updateImmersive();
-  document.getElementById('pauseButton').disabled = engine.status !== 'running' || isPvp();
+  document.getElementById('pauseButton').disabled = engine.status !== 'running' || playingWithFriend();
   const snapshot = isArcade() ? engine.snapshot() : engine.snapshot(now());
   ui.renderStats(snapshot);
   if (!isArcade()) {
@@ -934,7 +962,7 @@ function startFrameLoop() {
 // ---------- 멈추기 ----------
 const RESUME_COUNT_SECONDS = 3;
 const pause = { countTimer: null };
-const canPause = () => run.engine?.status === 'running' && !isPvp() && document.body.dataset.screen === 'play';
+const canPause = () => run.engine?.status === 'running' && !playingWithFriend() && document.body.dataset.screen === 'play';
 
 // 게임 시계와 화면, 소리를 세우고 멈춤 창을 연다. 친구와 하는 대결은 상대가 있으므로 멈추지 않는다
 function pauseRun() {
@@ -990,6 +1018,7 @@ function bindPause() {
   document.getElementById('pauseResume').addEventListener('click', resumeRun);
   document.getElementById('pauseRestart').addEventListener('click', () => {
     resetGame();
+    if (isPvp()) return showPvpMenu();
     focusTypingArea();
   });
   document.getElementById('pauseQuit').addEventListener('click', quitToHome);
@@ -1905,6 +1934,10 @@ function updateArcadeKeyboardHint() {
 // 방패봇 뒤에 잠긴 낱말을 쳤으면 왜 안 쳐지는지 알려 준다
 function explainLockedWord(character) {
   const engine = run.engine;
+  if (engine.openTargets?.().some(entity => entity.token.text[0] === character && engine.friendTypedOn(entity) !== null)) {
+    showInputNotice(`${withParticle(pvp.opponentName, '이', '가')} 치고 있는 낱말이다`);
+    return;
+  }
   const locked = engine.robots?.some(robot => robot.token?.text[0] === character && robot.state === 'walking' && !robot.doomed && engine.isGuarded(robot));
   if (locked) showInputNotice('자물쇠 낱말은 앞의 방패봇부터 잡는다');
 }
@@ -2224,7 +2257,9 @@ function updateImmersive() {
   const typing = isTouchDevice() && document.activeElement === ui.elements.hiddenInput && !finished;
   const running = run.engine?.status === 'running';
   const playing = isArcade() && document.body.dataset.screen === 'play' && !run.closingGame && (typing || (running && (isTouchDevice() || settings.enlarged)));
-  document.getElementById('closeGame').textContent = running && !isPvp() ? '멈춤' : '닫기';
+  // 휴대폰은 자판이 뜨면 위 메뉴가 숨으므로 시작 전에 '친구랑'을 아래 줄에도 둔다
+  document.getElementById('friendGame').hidden = !FRIEND_VARIANT_KEYS[settings.mode] || isPvp() || run.engine?.status !== 'ready';
+  document.getElementById('closeGame').textContent = running && !playingWithFriend() ? '멈춤' : '닫기';
   document.body.classList.toggle('typing', typing && !isArcade());
   if (playing === isImmersive()) return;
   document.body.classList.toggle('immersive', playing);
@@ -2374,6 +2409,7 @@ function bindTutorialPicker() {
     button.addEventListener('click', () => {
       close();
       coach.replay(mode);
+      if (FRIEND_VARIANT_KEYS[mode]) settings[FRIEND_VARIANT_KEYS[mode]] = 'ai';
       enterMode(mode);
     });
     return button;
@@ -2444,6 +2480,19 @@ function bindEnlarge() {
   render();
 }
 
+// 아래 줄의 '친구랑': 위쪽 단추를 누른 것과 같다
+function bindFriendGame() {
+  const button = document.getElementById('friendGame');
+  button.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    document.querySelector('[data-battery-variant="pvp"]').click();
+  });
+}
+
 function bindCloseGame() {
   const button = document.getElementById('closeGame');
   if (!button) return;
@@ -2455,7 +2504,11 @@ function bindCloseGame() {
   button.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
-    if (!isPvp()) return pauseRun() ? undefined : showHome();
+    if (pauseRun()) return;
+    if (!isPvp()) {
+      showHome();
+      return;
+    }
     run.closingGame = true;
     ui.elements.hiddenInput.blur();
     if (confirmLeavePvp()) showPvpMenu();
@@ -2479,7 +2532,7 @@ function updateFocusState() {
   updateSongSelect();
 }
 
-// ---------- 배터리 구조 PvP ----------
+// ---------- 친구랑 하기(배터리 대결 · 던지기 협동) ----------
 const lobby = createPvpLobby(document.getElementById('pvpLobby'), {
   onCreate: (name, listed) => createPvpRoom(name, listed),
   onRefresh: () => refreshPvpRooms(),
@@ -2494,6 +2547,8 @@ const ROOM_LIST_POLL_MS = 5000;
 
 function showPvpMenu() {
   pvp.phase = 'menu';
+  pvp.game = settings.mode;
+  lobby.setGame(settings.mode);
   lobby.setName(preferences.get('name', ''));
   lobby.show('menu');
   startRoomListPolling();
@@ -2523,7 +2578,7 @@ async function refreshPvpRooms() {
   pvp.roomListAbort = abort;
   try {
     const rooms = await listRooms(abort.signal);
-    if (!abort.signal.aborted && pvp.phase === 'menu') lobby.renderRooms(rooms);
+    if (!abort.signal.aborted && pvp.phase === 'menu') lobby.renderRooms(rooms.filter(room => (room.game ?? 'battery') === settings.mode));
   } catch (error) {
     if (error?.name !== 'AbortError' && pvp.phase === 'menu') lobby.renderRooms('error');
   }
@@ -2539,7 +2594,7 @@ window.addEventListener('pagehide', () => { if (!pvpConnected()) releaseHostedRo
 
 function renderBatteryVariant() {
   ui.elements.batteryVariantButtons.forEach(button => {
-    const active = button.dataset.batteryVariant === settings.batteryVariant;
+    const active = button.dataset.batteryVariant === friendVariant();
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   });
@@ -2555,7 +2610,7 @@ function setPvpControlsLocked(locked) {
 // 연결 중에 다른 화면으로 가려 하면 확인. 나가면 상대에게도 알린다
 function confirmLeavePvp() {
   if (!pvpConnected()) return true;
-  if (!window.confirm(`${pvp.opponentName}와(과)의 대결에서 나갈까?`)) return false;
+  if (!window.confirm(`${withParticle(pvp.opponentName, '과', '와')} 하던 게임에서 나갈까?`)) return false;
   leavePvp();
   return true;
 }
@@ -2585,14 +2640,14 @@ async function createPvpRoom(name, listed = true) {
   lobby.show('joining');
   try {
     const connection = await hostRoom({
-      name, settings: { language: settings.languageKey, level: settings.level }, listed, signal: abort.signal,
+      name, settings: { language: settings.languageKey, level: settings.level, game: settings.mode }, listed, signal: abort.signal,
       onCode: ({ code, key, expiresAt }) => {
         if (abort.signal.aborted) return closeRoom(code, key);
         pvp.hostedRoom = { code, key };
         lobby.setCode(code, expiresAt);
-        lobby.setStatus('상대를 기다리는 중');
+        lobby.setStatus('친구를 기다리는 중');
         lobby.show('hosting');
-        ui.log('sys', `PvP 방 ${code}. 친구에게 코드나 링크를 보낸다`);
+        ui.log('sys', `방 ${code}. 친구에게 코드나 링크를 보낸다`);
       },
       onStatus: text => lobby.setStatus(text.replace(/…$/, ''))
     });
@@ -2627,7 +2682,7 @@ function handlePvpSetupError(error, abort) {
   if (error?.name === 'AbortError' || abort.signal.aborted) return;
   releaseHostedRoom();
   pvp.phase = 'error';
-  ui.log('err', `PvP: ${error?.message ?? error}`);
+  ui.log('err', `연결: ${error?.message ?? error}`);
   lobby.showError(error?.message ?? '연결에 실패했다');
 }
 
@@ -2646,12 +2701,13 @@ function onPvpConnected(connection) {
   pvp.opponentName = connection.opponentName ?? '상대';
   pvp.hostSettings = connection.role === 'host' ? { language: settings.languageKey, level: settings.level } : connection.settings;
   pvp.abort = null;
+  if (connection.role === 'guest') openInvitedGame(connection.settings.game);
   connection.onMessage(handlePvpMessage);
   connection.onClose(handlePvpClose);
   connection.send({ t: 'hello', v: PVP_PROTOCOL_VERSION, name: lobby.getName() });
   setPvpControlsLocked(true);
   sound.play('rescued');
-  ui.log('ok', `PvP 연결됨. vs ${pvp.opponentName} (${connection.role === 'host' ? '내가 방장' : '손님으로 참가'})`);
+  ui.log('ok', `${withParticle(pvp.opponentName, '과', '와')} 연결됐다 (${connection.role === 'host' ? '내가 방장' : '손님으로 참가'})`);
   if (connection.role === 'host') startPvpCountdown();
   else {
     lobby.setStatus('방장이 시작하길 기다리는 중');
@@ -2659,7 +2715,27 @@ function onPvpConnected(connection) {
   }
 }
 
+// 코드로 들어간 방이 다른 게임의 방이면 그 게임으로 바꾼다
+function openInvitedGame(game) {
+  const mode = FRIEND_VARIANT_KEYS[game] ? game : 'battery';
+  if (mode === settings.mode) return;
+  settings.mode = mode;
+  settings[FRIEND_VARIANT_KEYS[mode]] = 'pvp';
+  lobby.setGame(mode);
+  applyMode();
+}
+
+function createCoopEngine() {
+  const common = {
+    onEvent: handleArcadeEvent, tokenPool: getTokenPool(pvp.hostSettings.language), level: pvp.hostSettings.level,
+    myName: lobby.getName(), friendName: pvp.opponentName
+  };
+  if (pvp.role === 'host') return new ThrowCoopHostEngine(common);
+  return new ThrowCoopGuestEngine({ ...common, send: message => pvp.connection?.send(message) });
+}
+
 function createPvpEngine() {
+  if (isCoop()) return createCoopEngine();
   const common = { onEvent: handleArcadeEvent, maxTokenLength: 14, opponentName: pvp.opponentName };
   if (pvp.role === 'host') {
     return new BatteryPvpHostEngine({ ...common, tokenPool: getTokenPool(pvp.hostSettings.language), level: pvp.hostSettings.level });
@@ -2683,7 +2759,7 @@ function beginPvpCountdown(seconds) {
   pvp.rematchRequested = false;
   pvp.lastStateSentAt = 0;
   resetGame();
-  ui.elements.arcadeHint.textContent = `vs ${pvp.opponentName} · ${LANGUAGES[pvp.hostSettings.language].label} · ${DIFFICULTY_LEVELS[pvp.hostSettings.level].label}`;
+  ui.elements.arcadeHint.textContent = `${pvp.opponentName} · ${LANGUAGES[pvp.hostSettings.language].label} · ${DIFFICULTY_LEVELS[pvp.hostSettings.level].label}`;
   lobby.setOpponent(pvp.opponentName);
   lobby.show('countdown');
   let remaining = seconds;
@@ -2709,7 +2785,7 @@ function beginPvpCountdown(seconds) {
 function pumpPvp() {
   const engine = run.engine;
   const time = now();
-  if (engine instanceof BatteryPvpHostEngine) {
+  if (engine.role === 'host') {
     if (engine.status === 'ready') return;
     if (engine.status === 'finished') {
       if (!pvp.finalStateSent) {
@@ -2722,7 +2798,7 @@ function pumpPvp() {
       pvp.lastStateSentAt = time;
       pvp.connection.send(engine.stateMessage());
     }
-  } else if (engine instanceof BatteryPvpGuestEngine && engine.isStale(time)) {
+  } else if (engine.role === 'guest' && engine.isStale(time)) {
     handlePvpClose('timeout');
   }
 }
@@ -2743,16 +2819,16 @@ function handlePvpMessage(message) {
       if (pvp.role === 'guest') beginPvpCountdown(Math.max(1, Math.min(5, Number(message.seconds) || PVP_RULES.countdownSeconds)));
       break;
     case 'state':
-      if (engine instanceof BatteryPvpGuestEngine) engine.applyState(message, now());
+      if (engine.role === 'guest') engine.applyState(message, now());
       break;
     case 'claim-result':
-      if (engine instanceof BatteryPvpGuestEngine) engine.applyClaimResult(message);
+      if (engine.role === 'guest') engine.applyClaimResult(message);
       break;
     case 'progress':
-      if (engine instanceof BatteryPvpHostEngine) engine.applyRemoteProgress(message);
+      if (engine.role === 'host') engine.applyRemoteProgress(message);
       break;
     case 'claim':
-      if (engine instanceof BatteryPvpHostEngine) {
+      if (engine.role === 'host') {
         // 탑 공격은 막을 틈이 지난 뒤 스냅샷으로 결과가 가므로 바로 보낼 답이 없을 수 있다
         const result = engine.applyRemoteClaim(message);
         if (result) pvp.connection?.send(result);
@@ -2761,7 +2837,7 @@ function handlePvpMessage(message) {
     case 'rematch':
       if (pvp.role === 'host') {
         pvp.rematchRequested = true;
-        ui.log('info', `${pvp.opponentName}이(가) 한 판 더 원한다. '한 판 더'를 누르면 시작`);
+        ui.log('info', `${withParticle(pvp.opponentName, '이', '가')} 한 판 더 원한다. '한 판 더'를 누르면 시작`);
         if (pvp.phase === 'ended' && lobby.visible) showPvpAfterMatch();
       }
       break;
@@ -2778,11 +2854,16 @@ function handlePvpClose(reason) {
   connection.close();
   clearInterval(pvp.countdownTimer);
   setPvpControlsLocked(false);
-  ui.log('warn', `PvP 연결 종료. ${reason === 'remote-left' ? '상대가 나갔다' : '연결이 끊겼다'}`);
+  ui.log('warn', reason === 'remote-left' ? `${withParticle(pvp.opponentName, '이', '가')} 나갔다` : '연결이 끊겼다');
   if (!isPvp()) return;
   const engine = run.engine;
   if ((pvp.phase === 'playing' || pvp.phase === 'countdown') && engine.status !== 'finished') {
     lobby.hide();
+    if (isCoop() && engine.status === 'running') {
+      run.engine = engine.leaveFriend();
+      showInputNotice(`${withParticle(pvp.opponentName, '이', '가')} 나갔다. 혼자 이어 간다`);
+      return;
+    }
     engine.outcome = 'disconnect';
     if (engine.status === 'ready') engine.status = 'running';
     engine.finish();
@@ -2802,15 +2883,15 @@ function showPvpAfterMatch() {
     showPvpMenu();
     return;
   }
-  const outcome = PVP_RESULT_TITLES[pvp.lastOutcome] ?? '경기 끝';
+  const outcome = PVP_RESULT_TITLES[pvp.lastOutcome] ?? (pvp.lastOutcome === 'cleared' ? '둘이 막아냈다' : '판이 끝났다');
   if (pvp.role === 'host') {
     lobby.showRematch({
-      text: `${outcome} · vs ${pvp.opponentName}${pvp.rematchRequested ? ' · 상대가 한 판 더 원한다!' : ''}`,
+      text: `${outcome}.${pvp.rematchRequested ? ` ${withParticle(pvp.opponentName, '이', '가')} 한 판 더 하자고 한다.` : ''}`,
       buttonLabel: '한 판 더'
     });
   } else {
     lobby.showRematch({
-      text: `${outcome} · vs ${pvp.opponentName}`,
+      text: `${outcome}.`,
       buttonLabel: pvp.rematchRequested ? '방장에게 요청함' : '한 판 더 요청', waiting: pvp.rematchRequested
     });
   }
@@ -2839,10 +2920,11 @@ function applyInviteLink() {
   const params = new URLSearchParams(location.search);
   const code = params.get('room');
   if (!code) return;
-  settings.mode = 'battery';
-  settings.batteryVariant = 'pvp';
+  settings.mode = FRIEND_VARIANT_KEYS[params.get('game')] ? params.get('game') : 'battery';
+  settings[FRIEND_VARIANT_KEYS[settings.mode]] = 'pvp';
   lobby.prefillCode(code);
   params.delete('room');
+  params.delete('game');
   const query = params.toString();
   history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
 }
@@ -2861,10 +2943,13 @@ function applyMode() {
   ui.elements.arcadeStage.hidden = !arcade;
   ui.elements.durationGroup.hidden = arcade;
   document.getElementById('levelPick').hidden = !arcade || settings.mode === 'rhythm';
-  ui.elements.batteryVariantGroup.hidden = settings.mode !== 'battery';
+  ui.elements.batteryVariantGroup.hidden = !FRIEND_VARIANT_KEYS[settings.mode];
   renderBatteryVariant();
   if (isPvp()) {
-    if (!pvpConnected() && !['hosting', 'joining', 'error'].includes(pvp.phase)) showPvpMenu();
+    // 다른 게임의 로비에서 넘어왔으면 만들던 방을 접고 이 게임의 로비를 연다
+    const fromOtherGame = pvp.game !== settings.mode;
+    if (!pvpConnected() && fromOtherGame) cancelPvpSetup();
+    else if (!pvpConnected() && !['hosting', 'joining', 'error'].includes(pvp.phase)) showPvpMenu();
   } else {
     lobby.hide();
     stopRoomListPolling();
@@ -2917,7 +3002,7 @@ function enterMode(mode) {
 // 치던 판이 있으면 그만둘지 묻는다
 function confirmLeaveRun() {
   if (!confirmLeavePvp()) return false;
-  const running = run.engine?.status === 'running' && !isPvp();
+  const running = run.engine?.status === 'running' && !playingWithFriend();
   return !(running && run.engine.correctKeystrokes > 0) || window.confirm('지금 판을 그만둘까?');
 }
 
@@ -3034,9 +3119,10 @@ function bindSettings() {
   });
   ui.elements.batteryVariantButtons.forEach(button => button.addEventListener('click', () => {
     const variant = button.dataset.batteryVariant;
-    if (variant === settings.batteryVariant || !confirmLeavePvp()) return;
-    settings.batteryVariant = variant;
-    preferences.set('batteryVariant', variant);
+    if (variant === friendVariant() || !confirmLeavePvp()) return;
+    const key = FRIEND_VARIANT_KEYS[settings.mode];
+    settings[key] = variant;
+    preferences.set(key, variant);
     if (variant === 'pvp') ui.elements.hiddenInput.blur();
     sound.play('uiClick');
     applyMode();
@@ -3157,6 +3243,7 @@ function bindEvents() {
   bindTypingRescue();
   bindPause();
   bindEnlarge();
+  bindFriendGame();
   bindCloseGame();
   bindGuide();
   bindTutorialPicker();

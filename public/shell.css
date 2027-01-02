@@ -239,6 +239,9 @@ kbd.cap { min-width: 28px; padding: 6px 7px; text-align: center; font: 700 15px/
 .input-bar .enlarge-game { margin-left: auto; flex: none; height: 36px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--fog); font: 600 13px/1 var(--font-ui); }
 .input-bar .enlarge-game:hover { color: #fff; background: #2c3547; } .input-bar .enlarge-game[hidden] { display: none; }
 .input-bar .enlarge-game:not([hidden]) + .close-game { margin-left: 4px; }
+.input-bar .friend-game { display: none; margin-left: auto; flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: #2c3547; color: #fff; font: 600 13px/1 var(--font-ui); }
+body.immersive .input-bar .friend-game:not([hidden]) { display: block; }
+body.immersive .input-bar .friend-game:not([hidden]) ~ .close-game { margin-left: 6px; }
 .input-bar .close-game { background: #2c3547; color: #fff; border: 0; height: 36px; border-radius: 6px; }
 .board { padding-top: 16px; border-top-color: var(--rule-soft); } .board h2 { font-size: 17px; }
 .board-meta { font-weight: 500; }

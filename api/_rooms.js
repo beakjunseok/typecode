@@ -1,4 +1,4 @@
-// 배터리 구조 PvP 방(WebRTC 시그널링). 서버는 두 기기의 연결 정보(SDP offer/answer)만 잠깐 전달하고,
+// 친구와 하는 게임(배터리 대결, 협동 던지기) 방(WebRTC 시그널링). 서버는 두 기기의 연결 정보(SDP offer/answer)만 잠깐 전달하고,
 // 게임 데이터는 기기끼리 직접(P2P) 주고받는다. 저장소는 주입식이라 테스트·로컬 서버는 메모리 저장소를 쓴다.
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { HttpError, jsonResponse, readJsonBody, sanitizeName, withErrorHandling } from './_lib.js';
@@ -38,10 +38,13 @@ function validateDescription(description, expectedType) {
   return { type, sdp };
 }
 
+const ROOM_GAMES = Object.freeze(['battery', 'throw']);
+
 function validateSettings(raw) {
   const language = LANGUAGE_KEYS.includes(raw?.language) ? raw.language : 'javascript';
   const level = LEVELS.includes(Number(raw?.level)) ? Number(raw.level) : 2;
-  return { language, level };
+  const game = ROOM_GAMES.includes(raw?.game) ? raw.game : 'battery';
+  return { language, level, game };
 }
 
 // 방 목록용 요약: 파일을 읽지 않고 list 한 번으로 보이도록 경로에 인코딩한다(rooms/{코드}/meta/{base64url}/m.json).
@@ -83,6 +86,7 @@ export async function listOpenRooms(storage, now) {
       code: room.code, hostName: room.meta.h,
       language: LANGUAGE_KEYS.includes(room.meta.l) ? room.meta.l : 'javascript',
       level: LEVELS.includes(room.meta.v) ? room.meta.v : 2,
+      game: ROOM_GAMES.includes(room.meta.g) ? room.meta.g : 'battery',
       createdAt: room.offerAt, expiresAt: room.offerAt + ROOM_TTL_MS
     }));
 }
@@ -128,7 +132,7 @@ export function createRoomRoutes(storage, { now = () => Date.now() } = {}) {
         });
         // listed=false면 목록에 안 보이는 비공개 방(코드·링크로만 참가)
         const listed = body.listed !== false;
-        if (listed) await storage.putJson(`${ROOM_PREFIX}${code}/meta/${encodeMeta({ h: hostName, l: roomSettings.language, v: roomSettings.level })}/m.json`, {});
+        if (listed) await storage.putJson(`${ROOM_PREFIX}${code}/meta/${encodeMeta({ h: hostName, l: roomSettings.language, v: roomSettings.level, g: roomSettings.game })}/m.json`, {});
         return jsonResponse({ code, key, expiresAt: time + ROOM_TTL_MS, listed });
       }
       throw new HttpError(503, 'no_room_code', '방 코드를 만들지 못했다. 다시 시도한다');

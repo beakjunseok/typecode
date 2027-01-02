@@ -93,8 +93,8 @@ export function throwPose({ charge, sinceThrow }) {
   return { ...pose, held, released: sinceThrow >= timing.release, front };
 }
 
-// 책상 상판(원근 사다리꼴) + 듀얼 모니터 + RGB 키보드 + 커피·러버덕. 개발자보다 먼저(뒤에) 그린다
-export function drawDeskSetup(context, { x, y, width, time, laptopMode, hurt, gameOver }) {
+// 책상 상판만. 둘이 앉을 때는 이것을 한 번 그리고 자리마다 drawSeatDesk를 부른다
+export function drawDeskSurface(context, { y, width }) {
   const deskFar = y - 26;
   const deskNear = y - 10;
   const gradient = context.createLinearGradient(0, deskFar, 0, deskNear);
@@ -112,7 +112,19 @@ export function drawDeskSetup(context, { x, y, width, time, laptopMode, hurt, ga
   context.fillRect(0, deskNear - 1, width, 1.5);
   context.fillStyle = '#090c1c';
   context.fillRect(0, deskNear + 0.5, width, 200);
+}
 
+// 둘이 앉는 책상의 한 자리: 바깥쪽에 모니터 하나와 키보드
+export function drawSeatDesk(context, { x, y, side, gap, time, laptopMode, hurt, gameOver }) {
+  drawMonitor(context, { x: x + side * gap, bottom: y - 18, side, time, laptopMode, hurt, gameOver });
+  drawKeyboard(context, x, y - 16, time, gameOver);
+}
+
+// 책상 상판(원근 사다리꼴) + 듀얼 모니터 + RGB 키보드 + 커피·러버덕. 개발자보다 먼저(뒤에) 그린다
+export function drawDeskSetup(context, { x, y, width, time, laptopMode, hurt, gameOver }) {
+  drawDeskSurface(context, { y, width });
+  const deskFar = y - 26;
+  const deskNear = y - 10;
   const monitorOffset = Math.min(122, width * 0.3);
   for (const side of [-1, 1]) {
     drawMonitor(context, { x: x + side * monitorOffset, bottom: deskFar + 8, side, time, laptopMode, hurt, gameOver });
@@ -268,7 +280,7 @@ function drawRubberDuck(context, x, y, time) {
 //   typing(최근 타자 활동 0~1), tension(로봇이 가까울수록 0→1), recoil(맞았을 때 뒤로 젖혀지는 스프링), slump(게임 오버 후 0→1)
 // trail: 최근 손 위치(휘두르는 잔상)
 export function drawDeveloper(context, {
-  x, y, time, aim, pose, trail = [], hurt, lives, gameOver, laptopMode, drawHeld, scale = 1, motion = {}
+  x, y, time, aim, pose, trail = [], hurt, lives, gameOver, laptopMode, drawHeld, scale = 1, motion = {}, hoodieColors = null
 }) {
   const { keyPulse = 0, keySide = 1, typing = 0, tension = 0, recoil = 0, slump: slumpAmount = gameOver ? 1 : 0 } = motion;
   const slump = easeOutCubic(Math.min(1, slumpAmount));
@@ -306,12 +318,12 @@ export function drawDeveloper(context, {
   context.save();
   leanUpperBody();
   // 따라 휘두르는 동안(팔이 몸 앞으로 넘어감)은 팔이 몸통·머리 뒤로 가려진다
-  const hoodie = hoodieFill(context, rise);
+  const hoodie = hoodieFill(context, rise, hoodieColors);
   // 왼팔: 뒤에서 보면 위팔은 옆구리를 따라 내려가 몸통에 가려지고, 몸통 위쪽 옆에서 아래팔만 키보드로 나온다.
   // 몸통보다 먼저 같은 그라데이션으로 그려 나오는 곳에 경계·혹이 없다
   drawLimb(context, [{ x: -13.5, y: NECK_BASE_Y + 12 - rise * 0.5 }, { x: typingHand.x + 0.6, y: typingHand.y + 2.6 }], TYPE_ARM_WIDTHS.slice(1), hoodie, { startCap: false });
   if (behind) drawLimb(context, [armGeometry.shoulder, armGeometry.elbow, armGeometry.hand], THROW_ARM_WIDTHS, hoodie);
-  drawTorso(context, { rise, twist, raise });
+  drawTorso(context, { rise, twist, raise, hoodieColors });
   drawHead(context, { headX, headY, headTilt, lookSide, time, armSwing: (pose.upper - POSES.ready.upper) * -25 + keyPulse * 4, lives, laptopMode, gameOver, rise, twist });
   context.restore();
   drawChairBack(context, time, lives);
@@ -319,7 +331,7 @@ export function drawDeveloper(context, {
   leanUpperBody();
   // 팔은 몸통과 같은 그라데이션의 '살 있는' 면(어깨 → 팔꿈치 → 손목으로 가늘어짐)으로 몸 앞에 그린다.
   // 어깨 관절은 몸통의 둥근 어깨 안쪽에 두어 팔이 어깨에서 그대로 자라 나오고, 겹친 곳은 색이 같아 경계가 없다
-  const hoodieFront = hoodieFill(context, rise);
+  const hoodieFront = hoodieFill(context, rise, hoodieColors);
   drawKeyboardHand(context, typingHand.x, typingHand.y, { press: typingHand.press, keySide, relaxed: gameOver });
   let hand = armGeometry.hand;
   if (!behind) {
@@ -359,10 +371,10 @@ function typingHandPosition({ time, keyPulse, keySide, typing, rise, slump, game
 }
 
 // 후드티 색: 몸통과 팔이 같은 좌표의 같은 그라데이션을 써서 겹치는 곳에 경계가 생기지 않는다
-function hoodieFill(context, rise) {
+function hoodieFill(context, rise, colors) {
   const gradient = context.createLinearGradient(0, NECK_BASE_Y - rise, 0, 14);
-  gradient.addColorStop(0, COLORS.hoodieLight);
-  gradient.addColorStop(1, COLORS.hoodie);
+  gradient.addColorStop(0, colors?.light ?? COLORS.hoodieLight);
+  gradient.addColorStop(1, colors?.base ?? COLORS.hoodie);
   return gradient;
 }
 
@@ -473,12 +485,12 @@ function drawKeyboardHand(context, x, y, { press, keySide, relaxed }) {
 // 어깨 끝의 작은 둥근 모서리, 겨드랑이 아래로 좁아지는 역사다리꼴(위 1 : 겨드랑이 0.93 : 허리 0.7)로
 // '둥근 덩어리'가 아니라 사람 등으로 읽히게 한다. 팔을 들면 그쪽 어깨가 올라간다(raise). 윤곽선 없음
 export const NECK_BASE_Y = -16;
-function drawTorso(context, { rise = 0, twist = 0, raise = 0 } = {}) {
+function drawTorso(context, { rise = 0, twist = 0, raise = 0, hoodieColors = null } = {}) {
   const neckY = NECK_BASE_Y - rise;
   const left = neckY;
   const right = neckY - raise + twist * 2;
   const rightTip = 18 - Math.abs(twist) * 1.2;
-  context.fillStyle = hoodieFill(context, rise);
+  context.fillStyle = hoodieFill(context, rise, hoodieColors);
   context.beginPath();
   context.moveTo(-5.5, neckY);
   context.quadraticCurveTo(-11, left + 1.2, -15, left + 2.8);

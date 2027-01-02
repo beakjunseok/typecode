@@ -9,7 +9,7 @@ import { BatteryEngine, BATTERY_ITEMS, BATTERY_RULES, itemTier, stealAmount } fr
 import { isRarity } from './item-rarity.js';
 import { TargetGameEngine } from './target-game.js';
 
-export const PVP_PROTOCOL_VERSION = 2;
+export const PVP_PROTOCOL_VERSION = 3;
 export const PVP_RULES = Object.freeze({
   roundsToWin: 2,
   countdownSeconds: 3,

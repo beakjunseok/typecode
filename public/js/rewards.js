@@ -30,6 +30,7 @@ export const MODE_REWARDS = Object.freeze({
   practice: Object.freeze({ minutes: 1, progress: 0, clear: 0, leveled: false }),
   timeattack: byMinutes(3, { clear: 0, leveled: false }),
   throw: byMinutes(4, { leveled: true, typingFactor: 1.5 }),
+  'throw-coop': byMinutes(4, { leveled: true, typingFactor: 1.5 }),
   battery: byMinutes(1.2, { leveled: true, typingFactor: 1.5 }),
   'battery-pvp': byMinutes(3, { leveled: false, typingFactor: 1.5 }),
   rhythm: byMinutes(2, { leveled: true, typingFactor: 2 }),
@@ -60,7 +61,7 @@ export function difficultyIndex(summary) {
 // 모드별 진행도(0~1)와 클리어 여부. 지면 도달한 만큼만, 이기면 1
 export function progressOf(summary) {
   const mode = summary?.mode;
-  if (mode === 'throw') {
+  if (mode === 'throw' || mode === 'throw-coop') {
     if (summary.bossDefeated || summary.outcome === 'cleared') return { progress: 1, cleared: true };
     const kills = clamp01((Number(summary.totalKills) || 0) / (Number(summary.goalKills) || 50));
     return { progress: kills * 0.8 + clamp01(summary.bossDamage) * 0.2, cleared: false };

@@ -1,4 +1,4 @@
-// 배터리 구조 PvP 연결: 방 코드로 두 기기를 WebRTC 데이터 채널로 직접 잇는다.
+// 친구와 하는 게임의 연결: 방 코드로 두 기기를 WebRTC 데이터 채널로 직접 잇는다.
 // 서버(/api/room)는 연결 정보(offer/answer)만 한 번씩 전달한다. ICE 후보를 다 모은 뒤 한 번에 보내서(non-trickle)
 // 왕복을 2번으로 줄였다. STUN만 쓰므로 일부 통신사 망(대칭형 NAT)에서는 연결이 안 될 수 있다.
 import { parsePvpMessage } from './battery-pvp.js';
@@ -174,7 +174,7 @@ function createConnection(peer, channel, details) {
 
 // 방장: 방을 만들고 코드를 알려준 뒤 손님을 기다린다. signal로 취소
 export async function hostRoom({ name, settings, listed = true, onCode, onStatus = () => {}, signal }) {
-  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저는 PvP(WebRTC)를 지원하지 않는다');
+  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저에서는 친구랑 할 수 없다. 크롬이나 사파리로 연다');
   const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   signal?.addEventListener('abort', () => peer.close(), { once: true });
   try {
@@ -184,7 +184,7 @@ export async function hostRoom({ name, settings, listed = true, onCode, onStatus
     await waitForIceGathering(peer);
     const { code, key, expiresAt } = await createRoom(peer.localDescription.toJSON(), name, settings, listed);
     onCode({ code, key, expiresAt });
-    onStatus('상대를 기다리는 중…');
+    onStatus('친구를 기다리는 중…');
     const { answer, guestName } = await waitForAnswer(code, key, signal);
     onStatus('연결하는 중…');
     await peer.setRemoteDescription(answer);
@@ -198,7 +198,7 @@ export async function hostRoom({ name, settings, listed = true, onCode, onStatus
 
 // 손님: 코드로 방 정보를 받아 응답하고 연결을 기다린다
 export async function joinRoom({ code, name, onStatus = () => {}, signal }) {
-  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저는 PvP(WebRTC)를 지원하지 않는다');
+  if (!isPvpSupported()) throw new PvpError('unsupported', '이 브라우저에서는 친구랑 할 수 없다. 크롬이나 사파리로 연다');
   onStatus('방 찾는 중…');
   const room = await fetchRoom(code, signal);
   const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });

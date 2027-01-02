@@ -24,7 +24,7 @@ test('방 만들기 → 손님이 offer 받기 → answer 보내기 → 방장�
   const joined = await (await get({ code: created.code.toLowerCase() })).json();
   assert.deepEqual(joined.offer, OFFER, '소문자 코드도 허용');
   assert.equal(joined.hostName, '방장');
-  assert.deepEqual(joined.settings, { language: 'python', level: 3 });
+  assert.deepEqual(joined.settings, { language: 'python', level: 3, game: 'battery' });
 
   const waiting = await (await get({ code: created.code, key: created.key })).json();
   assert.equal(waiting.answer, null, '아직 손님 없음');
@@ -65,7 +65,7 @@ test('이름은 정리되고 설정은 허용 값만', async () => {
   const { code } = await (await post({ action: 'create', offer: OFFER, name: '<b>x</b>', settings: { language: 'cobol', level: 9 } })).json();
   const joined = await (await get({ code })).json();
   assert.equal(joined.hostName, 'bx/b');
-  assert.deepEqual(joined.settings, { language: 'javascript', level: 2 });
+  assert.deepEqual(joined.settings, { language: 'javascript', level: 2, game: 'battery' });
   assert.equal(normalizeRoomCode(' ab2c '), 'AB2C');
 });
 

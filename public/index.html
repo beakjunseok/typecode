@@ -88,7 +88,7 @@
       <button type="button" data-variant="code">코드 쓰기</button>
     </div>
     <label class="pick" id="piecePick" hidden><select id="pieceSelect" aria-label="코드 고르기"></select></label>
-    <div class="segmented" id="batteryVariantGroup" role="group" aria-label="대전 상대" hidden>
+    <div class="segmented" id="batteryVariantGroup" role="group" aria-label="혼자 또는 친구랑" hidden>
       <button type="button" data-battery-variant="ai">혼자</button>
       <button type="button" data-battery-variant="pvp">친구랑</button>
     </div>
@@ -139,13 +139,14 @@
     <canvas id="arcadeCanvas" class="arcade-canvas"></canvas>
     <div class="input-bar" id="inputBar" hidden aria-live="off">
       <span class="prompt">&gt;</span><span class="typed" id="inputTyped"></span><span class="caret"></span><span class="wrong" id="inputWrong"></span><span class="rest" id="inputRest"></span><span class="dock-words" id="inputCandidates" hidden></span><span class="target-hint" id="inputTarget"></span>
+      <button type="button" class="friend-game" id="friendGame" hidden>친구랑</button>
       <button type="button" class="enlarge-game" id="enlargeGame" hidden></button>
       <button type="button" class="close-game" id="closeGame">닫기</button>
     </div>
     <div class="pvp-lobby" id="pvpLobby" hidden>
       <div class="pvp-card">
-        <h3>친구와 배터리 구조 대결</h3>
-        <p class="pvp-sub">3판 2선승</p>
+        <h3 id="pvpTitle">친구와 배터리 구조 대결</h3>
+        <p class="pvp-sub" id="pvpRule">3판 2선승</p>
         <div data-view="menu">
           <label class="pvp-field">내 이름 <input id="pvpName" maxlength="16" placeholder="익명" autocomplete="off"></label>
           <button type="button" class="primary pvp-wide" id="pvpCreate">방 만들기</button>
@@ -166,7 +167,7 @@
             <button type="button" id="pvpCopy">링크 복사</button>
             <button type="button" id="pvpShare">공유</button>
           </div>
-          <p class="pvp-status" data-pvp-status>상대를 기다리는 중…</p>
+          <p class="pvp-status" data-pvp-status>친구를 기다리는 중…</p>
           <button type="button" data-pvp-cancel>취소</button>
         </div>
         <div data-view="joining" hidden>
@@ -174,7 +175,7 @@
           <button type="button" data-pvp-cancel>취소</button>
         </div>
         <div data-view="countdown" hidden>
-          <p>vs <b id="pvpOpponent"></b></p>
+          <p><span id="pvpWith">상대</span> <b id="pvpOpponent"></b></p>
           <div class="pvp-countdown" id="pvpCountdown">3</div>
           <p class="pvp-hint">화면을 탭하면 입력 준비</p>
         </div>
