@@ -201,9 +201,14 @@ export function createHumanPlayer(engine, person, random, { pickTarget = current
       if (engine.wrongInBuffer > 0) {
         if (state.detectIn < 0) state.detectIn = Math.min(4, Math.floor(-Math.log(Math.max(1e-6, random())) * 1));
         else state.detectIn = Math.max(0, state.detectIn - 1);
-        if (engine.typed.length >= state.word.length) state.detectIn = 0;
+        if (state.index + 1 >= state.word.length) state.detectIn = 0;
       }
       state.index++;
+      // 지우지 않고 치다가 맞는 글자가 나와 이어졌으면 거기서부터 친다
+      if (engine.wrongInBuffer === 0 && state.detectIn >= 0) {
+        state.detectIn = -1;
+        state.index = engine.typed.length;
+      }
       state.nextAt = at + keyDelay(character);
       if (engine.typed.length === 0 && engine.wrongInBuffer === 0 && state.index >= 1) {
         state.word = null;

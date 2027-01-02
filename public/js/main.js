@@ -331,6 +331,7 @@ function handleArcadeEvent(type, payload) {
       sound.play('erase');
       break;
     case 'mistake':
+      if (!payload.target) explainLockedWord(payload.typed);
       sound.play('keyWrong', { character: payload.typed });
       // 리듬 공POOR: 콤보가 안 끊기므로 흔들기·에러음 없이 키 소리와 빨간 구역 빛만
       if (payload.emptyPoor) break;
@@ -1896,10 +1897,17 @@ function updateArcadeKeyboardHint() {
     keyboard.setNext(null);
     return;
   }
-  keyboard.setNext(engine.wrongInBuffer > 0 ? 'Backspace' : target.token.text[engine.typed.length] ?? null);
+  keyboard.setNext(target.token.text[engine.typed.length - (engine.wrongInBuffer > 0 ? 1 : 0)] ?? null);
 }
 
 // ---------- 입력 ----------
+// 방패봇 뒤에 잠긴 낱말을 쳤으면 왜 안 쳐지는지 알려 준다
+function explainLockedWord(character) {
+  const engine = run.engine;
+  const locked = engine.robots?.some(robot => robot.token?.text[0] === character && robot.state === 'walking' && !robot.doomed && engine.isGuarded(robot));
+  if (locked) showInputNotice('자물쇠 낱말은 앞의 방패봇부터 잡는다');
+}
+
 // 숨은 textarea의 값 변화를 글자·지우기로 바꾼다(input.js). 모바일 조합 입력·스와이프·자동수정도 같은 규칙.
 const shiftTracker = createShiftTracker();
 const inputDiffer = createInputDiffer({
@@ -2117,7 +2125,8 @@ function renderInputBar() {
   const setText = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
   setText(ui.elements.inputTyped, goodPart);
   setText(ui.elements.inputWrong, badPart);
-  setText(ui.elements.inputRest, target ? target.token.text.slice(typed.length) : '');
+  // 틀렸을 때도 다시 쳐야 할 글자가 바로 보이게 한다
+  setText(ui.elements.inputRest, target ? target.token.text.slice(goodPart.length) : '');
   const tag = document.getElementById('inputTag');
   setText(tag, target ? (DOCK_KIND_LABELS[target.kind] ?? '조준 중') : '');
   if (tag) tag.hidden = !target;
@@ -2272,6 +2281,37 @@ function fitInPage() {
   if (Math.abs(canvas.clientHeight - height) > 2) canvas.style.height = `${height}px`;
 }
 
+// 휴대폰 자판을 내리면 입력칸은 그대로 선택돼 있어서, 다시 눌러도 자판이 안 뜬다. 그때만 입력칸을 놓았다가 다시 잡는다
+const TOUCH_KEYBOARD_MIN_HEIGHT = 120;
+function reopenTouchKeyboard() {
+  const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+  if (!isTouchDevice() || run.tallestView - visibleHeight > TOUCH_KEYBOARD_MIN_HEIGHT) return;
+  run.reopeningKeyboard = true;
+  ui.elements.hiddenInput.blur();
+  resetInputBuffer();
+  ui.elements.hiddenInput.focus({ preventScroll: true });
+  run.reopeningKeyboard = false;
+}
+
+// 자판이 없을 때의 화면 높이를 적어 둔다(너비가 바뀌면 = 폰을 돌리면 새로 잰다)
+function trackTallestView() {
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  run.tallestView = run.viewWidth === window.innerWidth ? Math.max(run.tallestView ?? 0, height) : height;
+  run.viewWidth = window.innerWidth;
+}
+
+// 포커스가 입력칸 밖(언어 칸·단추·빈 곳)에 있어도 글자를 치면 입력칸으로 되돌린다. 그 글자도 그대로 들어간다
+function bindTypingRescue() {
+  document.addEventListener('keydown', event => {
+    if (event.key.length !== 1 && event.key !== 'Process' || event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const active = document.activeElement;
+    if (active === ui.elements.hiddenInput || active?.matches?.('input, textarea, [contenteditable]')) return;
+    if (document.body.dataset.screen !== 'play' || document.querySelector('.modal:not([hidden])')) return;
+    if (run.engine?.status === 'finished' || (settings.mode === 'rhythm' && run.engine?.status === 'ready')) return;
+    focusTypingArea();
+  }, true);
+}
+
 function focusTypingArea() {
   // 멈춤 창이 떠 있으면 거기서 고르게 둔다
   if (!document.getElementById('pauseModal').hidden) return;
@@ -2283,7 +2323,10 @@ function focusTypingArea() {
   }
   if (isPvp() && !['countdown', 'playing'].includes(pvp.phase)) return;
   // 이미 입력 중이면 건드리지 않는다: 값을 되돌리면 모바일 키보드의 조합이 깨지고, 스크롤이 튀어 화면이 흔들린다
-  if (document.activeElement === ui.elements.hiddenInput) return;
+  if (document.activeElement === ui.elements.hiddenInput) {
+    reopenTouchKeyboard();
+    return;
+  }
   resetInputBuffer();
   ui.elements.hiddenInput.focus({ preventScroll: true });
   // 모바일: 자판이 다 올라온 뒤 크기를 다시 잰다
@@ -2294,6 +2337,7 @@ function focusTypingArea() {
 // 게임 중에 입력창 포커스가 빠지면(화면 다른 곳을 눌렀을 때) 곧바로 되돌린다.
 // 닫기 버튼을 눌렀거나, 다른 입력칸(설정·채팅 등)으로 옮겼거나, 판이 끝났으면 그대로 둔다
 function keepGameFocus() {
+  if (run.reopeningKeyboard) return;
   const playing = isArcade() && run.engine?.status === 'running' && !run.closingGame && document.getElementById('pauseModal').hidden;
   if (playing) {
     setTimeout(() => {
@@ -2355,6 +2399,7 @@ function bindEnlarge() {
     preferences.set('enlarged', settings.enlarged);
     render();
     updateImmersive();
+    if (run.engine?.status === 'running') focusTypingArea();
   });
   render();
 }
@@ -3067,6 +3112,9 @@ function bindEvents() {
   elements.hiddenInput.addEventListener('paste', event => event.preventDefault());
   elements.hiddenInput.addEventListener('focus', updateFocusState);
   elements.hiddenInput.addEventListener('blur', keepGameFocus);
+  trackTallestView();
+  window.visualViewport?.addEventListener('resize', trackTallestView);
+  bindTypingRescue();
   bindPause();
   bindEnlarge();
   bindCloseGame();
@@ -3076,6 +3124,10 @@ function bindEvents() {
   elements.arcadeCanvas.addEventListener('touchstart', event => {
     if (isArcade() && run.engine?.status === 'running') event.preventDefault();
   }, { passive: false });
+  // 위에서 기본 동작을 막아 click이 오지 않으므로, 내려간 자판은 여기서 다시 띄운다
+  elements.arcadeCanvas.addEventListener('touchend', () => {
+    if (isArcade() && run.engine?.status === 'running') focusTypingArea();
+  });
   elements.arcadeCanvas.addEventListener('mousedown', event => {
     if (isArcade() && run.engine?.status === 'running') event.preventDefault();
   });

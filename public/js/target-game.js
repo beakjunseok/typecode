@@ -54,6 +54,8 @@ export class TargetGameEngine {
     this.typed = [];
     this.wrongInBuffer = 0;
     this.targetHadMistake = false;
+    // 틀린 뒤로 친 글자들. 버퍼에는 틀린 글자를 하나만 두고 나머지는 여기에만 적는다
+    this.wrongAttempt = '';
 
     this.correctKeystrokes = 0;
     this.wrongKeystrokes = 0;
@@ -176,7 +178,7 @@ export class TargetGameEngine {
 
   // ---------- 입력 ----------
   // 조준 전: 첫 글자로 시작하는 목표 중 우선순위가 가장 높은 것을 잠근다. 없으면 오타.
-  // 조준 후: 연습 모드와 같은 규칙(틀린 글자는 남고 Backspace로 지움, 다 맞으면 발사).
+  // 조준 후: 틀린 글자는 하나만 남는다. 지우지 않아도 맞는 글자를 다시 치면 이어지고, 다른 낱말을 치면 그쪽으로 넘어간다.
   input(character, nowMs) {
     if (typeof character !== 'string' || character.length !== 1) return { accepted: false, reason: 'invalid_character' };
     if (this.status === 'finished') return { accepted: false, reason: 'finished' };
@@ -196,8 +198,8 @@ export class TargetGameEngine {
       this.targetId = target.id;
       this.emit('lock', { target });
     }
+    if (this.wrongInBuffer > 0) return this.retype(character, target);
     const text = target.token.text;
-    if (this.typed.length >= text.length) return { accepted: false, reason: 'token_full' };
 
     let expected = text[this.typed.length];
     // 다른 낱말로 갈아타기: 지금까지 맞게 친 글자 + 이번 글자가 다른 낱말의 앞부분과 맞으면 그쪽으로 조준을 옮긴다.
@@ -217,16 +219,59 @@ export class TargetGameEngine {
     const currentText = target.token.text;
     this.typed.push(character);
     if (character !== expected) {
-      this.wrongInBuffer++;
+      this.wrongInBuffer = 1;
+      this.wrongAttempt = character;
       this.targetHadMistake = true;
       return this.registerMistake(character, expected, target);
     }
+    return this.acceptCharacter(target);
+  }
+
+  // 맞은 글자 하나를 세고, 낱말을 다 쳤으면 발사한다
+  acceptCharacter(target) {
     this.correctKeystrokes++;
     const second = Math.floor(this.gameTime);
     this.correctPerSecond[second] = (this.correctPerSecond[second] ?? 0) + 1;
-    if (this.typed.length === currentText.length && this.wrongInBuffer === 0) return this.fire(target);
+    if (this.typed.length === target.token.text.length) return this.fire(target);
     this.emit('keystroke', { target });
     return { accepted: true, correct: true };
+  }
+
+  // 틀린 글자가 남아 있을 때의 입력. 어떤 경우에도 키가 그냥 버려져 판이 막히지 않게 한다
+  retype(character, target) {
+    const position = this.typed.length - 1;
+    const expected = target.token.text[position];
+    if (character === expected) {
+      this.typed[position] = character;
+      this.wrongInBuffer = 0;
+      this.wrongAttempt = '';
+      return this.acceptCharacter(target);
+    }
+    this.wrongAttempt = (this.wrongAttempt + character).slice(-ARCADE_RULES.maxTokenLength);
+    const switched = this.findAttemptedWord(target);
+    if (switched) {
+      this.targetId = switched.entity.id;
+      this.typed = [...switched.prefix];
+      this.wrongInBuffer = 0;
+      this.wrongAttempt = '';
+      this.emit('lock', { target: switched.entity, retarget: true });
+      return this.acceptCharacter(switched.entity);
+    }
+    this.typed[position] = character;
+    return this.registerMistake(character, expected, target);
+  }
+
+  // 틀린 뒤로 친 글자가 다른 낱말의 앞부분이면 그 낱말을 찾는다. 우연히 넘어가지 않게, 틀린 첫 글자부터 통째로 맞거나
+  // 끝의 세 글자 이상이 맞거나 낱말 하나가 다 맞아야 한다. O(목표 수 × 낱말 길이)
+  findAttemptedWord(current) {
+    const others = this.targetables().filter(entity => entity.id !== current.id)
+      .sort((first, second) => this.targetPriority(first) - this.targetPriority(second));
+    for (let start = 0; start <= this.wrongAttempt.length - 2; start++) {
+      const prefix = this.wrongAttempt.slice(start);
+      const entity = others.find(({ token }) => token.text.startsWith(prefix) && (start === 0 || prefix.length >= 3 || token.text === prefix));
+      if (entity) return { entity, prefix };
+    }
+    return null;
   }
 
   registerMistake(typed, expected, target) {
@@ -248,6 +293,13 @@ export class TargetGameEngine {
     this.update(nowMs);
     const target = this.target;
     if (this.status !== 'running' || !target) return { accepted: false, reason: 'no_target' };
+    // 버퍼에 안 넣고 적어 두기만 한 틀린 글자부터 지운다(친 만큼 지워도 맞은 글자가 지워지지 않게)
+    if (!wholeToken && this.wrongAttempt.length > 1) {
+      this.wrongAttempt = this.wrongAttempt.slice(0, -1);
+      this.emit('backspace', { deleted: 1 });
+      return { accepted: true, deleted: 1 };
+    }
+    this.wrongAttempt = '';
     const deleteCount = wholeToken ? this.typed.length : 1;
     for (let count = 0; count < deleteCount; count++) {
       const index = this.typed.length - 1;
@@ -292,6 +344,7 @@ export class TargetGameEngine {
     this.targetId = null;
     this.typed = [];
     this.wrongInBuffer = 0;
+    this.wrongAttempt = '';
     this.targetHadMistake = false;
   }
 
