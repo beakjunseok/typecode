@@ -37,9 +37,12 @@ function smoothNoise(position, seed) {
   return hash(cell, seed) * (1 - eased) + hash(cell + 1, seed) * eased;
 }
 
-// 색 차이가 작은 팔레트(한 가지 색, 또는 색상 30° 안·밝기 15 안으로 거의 같은 색들)는 같은 계열의 어두운·밝은 색을 더해 넷으로 늘리고,
+// 색 차이가 작은 팔레트(한 가지 색, 또는 색상 45° 안의 비슷한 색들)는 어두운 색과 양옆 색을 더해 넷으로 늘리고,
 // 채도도 최소 80으로 올린다. 그래야 웨이브·빗방울·스펙트럼처럼 색이 흐르는 무늬를 이런 스킨에 덮어써도 움직임이 보인다
 // (그대로면 모든 키가 거의 같은 색이라 '고정'과 똑같아 보였다). 결과는 팔레트마다 한 번만 만들어 둔다. O(팔레트 길이)
+const FLAT_HUE = 45;
+// 키캡의 이만큼이 빛과 같은 색이면 무늬가 묻힌다고 본다
+const HIDDEN_SHARE = 0.18;
 const expandedPalettes = new WeakMap();
 const hueGap = (first, second) => {
   const gap = Math.abs(first - second) % 360;
@@ -48,7 +51,7 @@ const hueGap = (first, second) => {
 export function isFlatPalette(palette) {
   if (!Array.isArray(palette) || !palette.length) return false;
   const [first] = palette;
-  return palette.every(([hue, , lightness]) => hueGap(hue, first[0]) <= 30 && Math.abs(lightness - first[2]) <= 15);
+  return palette.every(([hue]) => hueGap(hue, first[0]) <= FLAT_HUE);
 }
 export function expandPalette(palette) {
   if (!isFlatPalette(palette)) return palette;
@@ -59,11 +62,23 @@ export function expandPalette(palette) {
   const expanded = Object.freeze([
     palette[0],
     [hue, vivid, Math.max(22, lightness - 30)],
-    [(hue + 28) % 360, vivid, Math.min(82, lightness + 12)],
-    [(hue + 330) % 360, vivid, Math.max(30, lightness - 12)]
+    [(hue + 60) % 360, vivid, Math.min(78, lightness + 8)],
+    [(hue + 290) % 360, vivid, Math.max(36, lightness - 8)]
   ]);
   expandedPalettes.set(palette, expanded);
   return expanded;
+}
+
+// 산 무늬를 입힐 때 케이스에 묻히지 않게 빛의 밝기를 옮긴다: 밝은 케이스에서는 짙고 선명하게, 어두운 케이스에서는 밝게.
+// 밝은 키캡이 첫 색과 비슷하면(금색 키에 금빛) 반대색을 첫 색으로 쓴다. caps = 키캡 색 [h, s, l] 목록. O(키 수 + 팔레트 길이)
+export function paletteAgainstCase(palette, caseLightness, caps = []) {
+  if (!Array.isArray(palette)) return palette;
+  const light = caseLightness > 45;
+  const adjusted = palette.map(([hue, saturation, lightness]) => [hue, Math.max(saturation, light ? 90 : 80), light ? Math.min(lightness, 46) : Math.max(lightness, 62)]);
+  const hiding = hue => caps.filter(([capHue, saturation, lightness]) => saturation > 35 && lightness > 38 && hueGap(capHue, hue) < 32).length / Math.max(1, caps.length);
+  if (hiding(adjusted[0][0]) < HIDDEN_SHARE) return adjusted;
+  const [hue, saturation, lightness] = adjusted[0];
+  return [[(hue + 180) % 360, saturation, lightness], ...expandPalette(adjusted).slice(1)];
 }
 
 const toRgb = ({ h, s, l }) => {
@@ -128,6 +143,8 @@ const polar = key => {
   const dy = (key.y - BOARD.centerY) * 2.2;
   return { angle: Math.atan2(dy, dx), distance: Math.hypot(dx, dy) };
 };
+// 무늬의 밝은 골과 어두운 골(0~1, 한 바퀴 = 1). sharpness가 클수록 밝은 띠가 좁다
+const crest = (position, sharpness = 1) => (0.5 + 0.5 * Math.cos(position * TAU)) ** sharpness;
 const lit = (color, alpha = 1) => ({ ...color, a: clamp01(alpha) });
 // 회전하는 빛줄기: 각도 차이가 0일 때 1, 뒤로 갈수록 꼬리처럼 어두워진다
 const sweepTail = (angle, head, tail) => {
@@ -135,14 +152,23 @@ const sweepTail = (angle, head, tail) => {
   return behind < tail ? 1 - behind / tail : 0;
 };
 
+// 심장박동의 하트 모양: 줄마다 켜지는 키 가운데 좌표의 범위
+const HEART_ROWS = Object.freeze([[[4.4, 6.6], [8.4, 10.6]], [[3.9, 11.1]], [[4.9, 10.1]], [[6.2, 8.8]]]);
+const OUT_IN_COLOR_STEP = 0.3;
+
 // ---------- 평상시 무늬 ----------
 // 각 함수: (key, t초, env) → 색. env = { palette, bands(소리 대역 0~1 배열), level(소리 크기 0~1) }
 export const AMBIENT = Object.freeze({
   off: () => ({ h: 0, s: 0, l: 0, a: 0 }),
   // 고정: 한 가지 색
   static: (key, t, env) => lit(paletteColor(env.palette, 0), 0.8),
-  // 글자키·기능키 두 색
-  alphaMods: (key, t, env) => lit(paletteColor(env.palette, key.mod ? 0.5 : 0), 0.8),
+  // 글자키·기능키 두 색. 두 색이 비슷한 키보드에서는 기능키를 반대쪽 색으로 한다
+  alphaMods: (key, t, env) => {
+    const letters = paletteColor(env.palette, 0);
+    if (!key.mod) return lit(letters, 0.8);
+    const mods = paletteColor(env.palette, 0.5);
+    return lit(hueGap(letters.h, mods.h) < 70 ? { ...mods, h: (letters.h + 150) % 360, s: Math.max(80, mods.s) } : mods, 0.9);
+  },
   // 위아래·좌우 그라데이션
   gradient: (key, t, env) => lit(paletteRamp(env.palette, key.y / BOARD.height), 0.8),
   gradientSide: (key, t, env) => lit(paletteRamp(env.palette, key.x / BOARD.width), 0.8),
@@ -153,34 +179,48 @@ export const AMBIENT = Object.freeze({
     const breath = t / 4;
     return lit(paletteColor(env.palette, Math.floor(breath) * 0.21), 0.1 + 0.9 * Math.sin(fract(breath) * Math.PI) ** 2);
   },
-  // 심장박동: 쿵-쿵 두 번 뛰고 쉰다
+  // 심장박동: 가운데 하트가 쿵-쿵 두 번 뛰고, 뛸 때마다 둘레로 빛이 번진다
   heartbeat: (key, t, env) => {
     const beat = fract(t / 1.3);
-    const pulse = Math.exp(-((beat - 0.08) ** 2) / 0.003) + 0.7 * Math.exp(-((beat - 0.3) ** 2) / 0.004);
-    const reach = 1 - polar(key).distance / 12;
-    return lit(paletteColor(env.palette, 0), 0.12 + pulse * (0.4 + 0.6 * reach));
+    const pulse = Math.exp(-((beat - 0.12) ** 2) / 0.004) + 0.7 * Math.exp(-((beat - 0.36) ** 2) / 0.005);
+    const inHeart = (HEART_ROWS[key.y] ?? []).some(([from, to]) => key.x >= from && key.x <= to);
+    if (inHeart) return lit(paletteColor(env.palette, 0), 0.5 + 0.5 * pulse);
+    return lit(paletteColor(env.palette, 0), 0.03 + 0.4 * pulse * clamp01(1.1 - polar(key).distance / 9));
   },
   // 스펙트럼: 모든 키가 같은 색으로 천천히 순환
   spectrum: (key, t, env) => lit(paletteColor(env.palette, t * 0.14), 0.85),
-  // 웨이브: 왼쪽에서 오른쪽 / 위에서 아래 / 대각선
-  wave: (key, t, env) => lit(paletteColor(env.palette, key.x / BOARD.width - t * 0.22), 0.9),
-  waveVertical: (key, t, env) => lit(paletteColor(env.palette, key.y / BOARD.height * 0.7 - t * 0.22), 0.9),
-  waveDiagonal: (key, t, env) => lit(paletteColor(env.palette, (key.x + key.y * 2) / 22 - t * 0.2), 0.9),
-  // 화살표(갈매기) 무늬가 옆으로 흐른다
-  chevron: (key, t, env) => lit(paletteColor(env.palette, key.x / BOARD.width + Math.abs(key.y - BOARD.centerY) * 0.14 - t * 0.22), 0.9),
-  // 가운데에서 바깥으로 색이 퍼진다
-  outIn: (key, t, env) => lit(paletteColor(env.palette, polar(key).distance / 10 - t * 0.2), 0.9),
+  // 웨이브: 밝은 띠가 왼쪽에서 오른쪽 / 위에서 아래 / 대각선으로 지나간다
+  wave: (key, t, env) => lit(paletteColor(env.palette, key.x / BOARD.width - t * 0.22), 0.25 + 0.75 * crest(key.x / BOARD.width - t * 0.4)),
+  waveVertical: (key, t, env) => lit(paletteColor(env.palette, key.y / BOARD.height * 0.7 - t * 0.22), 0.2 + 0.8 * crest(key.y / 5 - t * 0.5)),
+  waveDiagonal: (key, t, env) => lit(paletteColor(env.palette, (key.x + key.y * 2) / 22 - t * 0.2), 0.15 + 0.85 * crest((key.x + key.y * 1.6) / 6.5 - t * 0.5, 1.5)),
+  // 화살표(갈매기): > 모양 띠가 옆으로 흐른다
+  chevron: (key, t, env) => {
+    const position = (key.x + Math.abs(key.y - BOARD.centerY) * 1.7) / 7.5 - t * 0.5;
+    return lit(paletteColor(env.palette, Math.round(position) * 0.25), 0.06 + 0.94 * crest(position, 2.5));
+  },
+  // 안에서 밖으로: 새 색이 가운데에서 차올라 앞 색을 덮는다
+  outIn: (key, t, env) => {
+    const turn = t / 1.8;
+    const step = Math.floor(turn);
+    const edge = fract(turn) * 13 - 1.5 - polar(key).distance;
+    const colorAt = index => paletteColor(env.palette, index * OUT_IN_COLOR_STEP);
+    const color = mixLight(colorAt(step), colorAt(step + 1), clamp01(edge / 2.5 + 0.5));
+    return lit(color, 0.55 + 0.45 * Math.max(0, 1 - Math.abs(edge) / 3));
+  },
   // 연못 물결: 가운데에서 밝은 고리가 계속 번져 나간다
   pond: (key, t, env) => {
     const ring = Math.sin(polar(key).distance * 1.1 - t * 3.2);
     return lit(paletteColor(env.palette, polar(key).distance / 14), 0.15 + 0.85 * Math.max(0, ring) ** 2);
   },
-  // 바람개비: 가운데를 축으로 색이 회전
-  pinwheel: (key, t, env) => lit(paletteColor(env.palette, polar(key).angle / TAU + t * 0.18), 0.9),
-  // 소용돌이: 회전하면서 바깥으로 말려 나간다
+  // 바람개비: 날개 세 장이 가운데를 축으로 돈다
+  pinwheel: (key, t, env) => {
+    const turn = polar(key).angle / TAU + t * 0.18;
+    return lit(paletteColor(env.palette, turn), 0.15 + 0.85 * clamp01((crest(turn * 3) - 0.5) * 2.2 + 0.5));
+  },
+  // 소용돌이: 휘어진 팔 두 개가 돌면서 바깥으로 말려 나간다
   spiral: (key, t, env) => {
     const { angle, distance } = polar(key);
-    return lit(paletteColor(env.palette, angle / TAU + distance * 0.09 - t * 0.2), 0.9);
+    return lit(paletteColor(env.palette, angle / TAU + distance * 0.09 - t * 0.2), 0.12 + 0.88 * crest(angle / TAU * 2 + distance * 0.17 - t * 0.5, 1.4));
   },
   // 등대 두 개: 반대 방향 두 빛줄기가 돈다
   dualBeacon: (key, t, env) => {
@@ -201,7 +241,7 @@ export const AMBIENT = Object.freeze({
     const path = key.y * BOARD.width + (key.y % 2 === 0 ? key.x : BOARD.width - key.x);
     const total = BOARD.width * (BOARD.height + 1);
     const behind = fract((t * 22 - path) / total) * total;
-    return lit(paletteColor(env.palette, path / total), 0.06 + 0.94 * Math.max(0, 1 - behind / 14) ** 2);
+    return lit(paletteColor(env.palette, path / total), 0.06 + 0.94 * Math.max(0, 1 - behind / 24) ** 1.3);
   },
   // 빗방울: 키마다 제멋대로 색이 바뀐다
   raindrops: (key, t, env) => {
@@ -237,13 +277,18 @@ export const AMBIENT = Object.freeze({
     const curtain = 0.5 + 0.5 * Math.sin(key.x * 0.45 + t * 0.5 + Math.sin(key.y * 0.9 - t * 0.3));
     return lit(paletteRamp(env.palette, curtain), 0.3 + 0.7 * curtain);
   },
-  // 플라즈마: 여러 물결이 겹친 무늬
+  // 플라즈마: 여러 물결이 겹쳐 얼룩덜룩하게 흐른다
   plasma: (key, t, env) => {
     const value = Math.sin(key.x * 0.5 + t) + Math.sin(key.y * 1.3 - t * 0.7) + Math.sin((key.x + key.y * 2) * 0.3 + t * 0.5);
-    return lit(paletteColor(env.palette, value / 6 + 0.5 + t * 0.03), 0.85);
+    return lit(paletteColor(env.palette, value / 6 + 0.5 + t * 0.03), 0.3 + 0.7 * crest(value / 3));
   },
-  // 진자: 색이 좌우로 흔들린다
-  pendulum: (key, t, env) => lit(paletteColor(env.palette, key.x / BOARD.width * 0.5 + 0.25 * Math.sin(t * 1.2)), 0.85),
+  // 진자: 위 가운데에 매달린 추가 좌우로 흔들린다
+  pendulum: (key, t, env) => {
+    const swing = Math.sin(t * 1.9);
+    const armX = BOARD.centerX + swing * (key.y + 0.6) * 1.45;
+    const near = clamp01(1.5 - Math.abs(key.x - armX) / (key.y >= 3 ? 1.9 : 1.1));
+    return lit(paletteColor(env.palette, near > 0.05 ? 0 : 0.5), near > 0.05 ? Math.max(0.14, near) : 0.14);
+  },
   // 체크무늬가 번갈아 깜빡인다
   checker: (key, t, env) => {
     const even = (Math.round(key.x) + key.y) % 2 === 0;

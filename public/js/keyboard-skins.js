@@ -44,10 +44,12 @@ export function hexToHsl(hex) {
   return [Math.round(hue * 60), Math.round(saturation * 100), Math.round(lightness * 100)];
 }
 
+const COLD_WHITE_HUE = 205;
 // LED 팔레트: 너무 어두운 색은 LED로 안 보이니 밝기를 45~70% 안으로 맞춘다
 const ledPalette = colors => colors === 'rainbow' ? 'rainbow' : colors.map(hex => {
   const [hue, saturation, lightness] = hexToHsl(hex);
-  return [hue, Math.max(saturation, 55), Math.min(70, Math.max(45, lightness))];
+  // 흰색·회색은 색상이 없다(0 = 빨강). 분홍으로 물들지 않게 차가운 흰빛으로 한다
+  return [saturation < 8 ? COLD_WHITE_HUE : hue, Math.max(saturation, 55), Math.min(70, Math.max(45, lightness))];
 });
 
 // [id, 이름, 등급, 설명, 글자키 바탕, 글자키 글자, 기능키 바탕, 기능키 글자, 포인트 바탕, 포인트 글자, 케이스, 소재, LED 무늬, 터치 반응, LED 색, 추가]
@@ -67,47 +69,47 @@ const ROWS = [
   ['olive-drab', '올리브 드랩', 'common', '군용 올리브 녹색', '#4b5320', '#e6e2c8', '#3b4219', '#d6d0ae', '#6b7445', '#f2efdc', '#2c3014', 'pbt', 'static', 'none', ['#b9d46a']],
   ['lavender-mist', '라벤더 미스트', 'common', '파스텔 보라 안개', '#c9b8e0', '#3b2f54', '#b39fd2', '#2c2340', '#9f88c4', '#ffffff', '#e9e3f2', 'pbt', 'gradient', 'simple', ['#c4a6ff', '#ffb8e6']],
   ['coral-reef', '코랄 리프', 'common', '산호색 바다', '#e8857a', '#3a1e1b', '#d9706b', '#2c1512', '#f2b8a0', '#3a1e1b', '#f6ece6', 'pbt', 'gradientSide', 'none', ['#ff7f6e', '#ffd0a6']],
-  ['mint-chip', '민트 칩', 'common', '민트 아이스크림에 초콜릿 칩', '#b8e0d2', '#3b2a1e', '#6f4e37', '#e9f5f0', '#6f4e37', '#e9f5f0', '#e9f5f0', 'pbt', 'alphaMods', 'simple', ['#7fffd4', '#c08a5a']],
   ['sky-blue', '스카이 블루', 'common', '맑은 하늘색이 천천히 밝아졌다 어두워진다', '#a9cbe0', '#1f3a5f', '#8fb4cf', '#1a3050', '#6f9cc0', '#ffffff', '#eef4f8', 'pbt', 'breathing', 'none', ['#7cc4ff']],
   ['slate', '슬레이트', 'common', '청회색 석판', '#4a5563', '#e2e8f0', '#3a4452', '#c9d3e0', '#64748b', '#ffffff', '#1f2937', 'shine', 'static', 'simple', ['#9fc3ff']],
   ['wine-cellar', '와인 셀러', 'common', '버건디와 크림. 촛불처럼 흔들린다', '#6b1f2e', '#f0d9c4', '#561824', '#e2c3a8', '#8d242f', '#ffe9d6', '#2a0d13', 'pbt', 'breathing', 'none', ['#ff5a6e']],
   ['amber-mono', '앰버 모노', 'common', '호박색 모노크롬 단말기. 친 글자가 잔상으로 남는다', '#1a1408', '#ffb000', '#140f05', '#c98a00', '#3a2a08', '#ffcc4d', '#0c0a05', 'shine', 'static', 'afterglow', ['#ffb000']],
+  ['green-phosphor', '그린 포스퍼', 'common', '녹색 인광 단말기. 글자가 잔상으로 남는다', '#0b1a0f', '#33ff66', '#08140b', '#22c24d', '#164d24', '#7dff9f', '#050c07', 'shine', 'static', 'afterglow', ['#33ff66']],
 
   ['carbon-fiber', '카본 파이버', 'uncommon', '크림·차콜에 오렌지 포인트', '#e3d9c6', '#575d5e', '#575d5e', '#ed6b21', '#ed6b21', '#2b2e2f', '#2b2e2f', 'pbt', 'alphaMods', 'simple', ['#ffd9b0', '#ff7a2e']],
   ['rose-cream', '로즈 크림', 'uncommon', '크림·블랙·핑크. 누른 키가 분홍 잔상으로 남는다', '#e1dbd1', '#2b2b2b', '#2b2b2b', '#e8bdb5', '#e8bdb5', '#2b2b2b', '#1c1c1c', 'pbt', 'breathing', 'afterglow', ['#ff9ec2']],
   ['bento', '도시락', 'uncommon', '크림 밥에 파랑·빨강 반찬. 체크무늬로 번갈아 빛난다', '#eee2d0', '#4f7ba0', '#4f7ba0', '#eee2d0', '#e0464e', '#eee2d0', '#f5efe6', 'pbt', 'checker', 'simple', ['#ff5a63', '#5b9bff']],
+  ['mint-chip', '민트 칩', 'uncommon', '민트 아이스크림에 초콜릿 칩', '#b8e0d2', '#3b2a1e', '#6f4e37', '#e9f5f0', '#6f4e37', '#e9f5f0', '#e9f5f0', 'pbt', 'alphaMods', 'simple', ['#7fffd4', '#c08a5a']],
   ['fusion-lilac', '퓨전 라일락', 'uncommon', '라이트그레이·보라·청록', '#c6c9c7', '#5d437e', '#727474', '#00a4a9', '#5d437e', '#ffffff', '#3a3c3c', 'pbt', 'gradientSide', 'wide', ['#9b6bff', '#00d1d6']],
   ['greenhouse', '온실', 'uncommon', '흰빛 잎과 세이지·숲색이 번갈아 숨쉰다', '#dde5ed', '#6f8a72', '#3e5d58', '#94a596', '#94a596', '#24372f', '#24372f', 'pbt', 'hueBreathing', 'simple', ['#7ddc8a', '#c8f0a0', '#3fb59a']],
   ['deep-sub', '심해 탐사선', 'uncommon', '네이비·청록·머스터드. 탐조등처럼 흔들린다', '#1b365d', '#00a4a9', '#1f2a44', '#e5a100', '#e5a100', '#1f2a44', '#101a2c', 'shine', 'pendulum', 'wide', ['#00c8cc', '#3d8bff']],
-  ['green-phosphor', '그린 포스퍼', 'uncommon', '녹색 인광 단말기. 글자가 잔상으로 남는다', '#0b1a0f', '#33ff66', '#08140b', '#22c24d', '#164d24', '#7dff9f', '#050c07', 'shine', 'static', 'afterglow', ['#33ff66']],
   ['moon-console', '달착륙 콘솔', 'uncommon', '크림·파우더블루에 빨강 경고등이 뛴다', '#e8dfc8', '#2f3e4e', '#5991ae', '#f4f1e8', '#ba1312', '#ffffff', '#d9d2bf', 'pbt', 'heartbeat', 'simple', ['#ff3b30']],
   ['teal-pulse', '틸 펄스', 'uncommon', '검정에 청록 맥박', '#1c1c1c', '#00a6b4', '#00a6b4', '#1c1c1c', '#ff6800', '#1c1c1c', '#0f0f0f', 'shine', 'heartbeat', 'wide', ['#00d6e8']],
+  ['blank-shadow', '블랭크 섀도', 'uncommon', '새까만 키에 파란 글자만 빛나고 레이더가 돈다', '#111216', '#7cc8ff', '#0c0d10', '#7cc8ff', '#2a2d36', '#7cc8ff', '#08090b', 'blank', 'radar', 'cross', ['#4fb6ff']],
   ['ink-hanji', '먹과 한지', 'uncommon', '극흑과 한지 흰색. 평소엔 꺼져 있다가 친 키만 밝힌다', '#0e0e10', '#f4f1ea', '#f4f1ea', '#0e0e10', '#c43d2f', '#f4f1ea', '#18181b', 'pbt', 'off', 'simple', ['#fff6e0']],
   ['soot-sprite', '숯검댕이', 'uncommon', '크림 알파에 검정 모디. 붉은 포인트 키', '#e9e2d0', '#2a2a2a', '#222222', '#e9e2d0', '#d9706b', '#ffffff', '#2a2a2a', 'pbt', 'gradient', 'simple', ['#ff8a7a', '#ffd6a0']],
   ['water-ripple', '물결', 'uncommon', '연청·진청·흰색 물살이 위에서 아래로', '#a9cbe0', '#1f3a5f', '#1f3a5f', '#a9cbe0', '#f4f4f0', '#1f3a5f', '#eaf2f7', 'pbt', 'waveVertical', 'wide', ['#5ab8ff', '#bfe6ff', '#2a6fdb']],
   ['rgb-granite', 'RGB 화강암', 'uncommon', '회색 키캡에 원색 빗방울', '#e6e6e6', '#3a3a3a', '#9a9c9e', '#ffffff', '#2a6fdb', '#ffffff', '#9a9c9e', 'pbt', 'raindrops', 'simple', ['#2a6fdb', '#d93a3a', '#3aa655', '#f2c230']],
-  ['dune', '듄', 'uncommon', '사막 모래와 테라코타. 저녁노을이 돈다', '#d9c7a3', '#5a4630', '#b5653a', '#f3e6cc', '#b5653a', '#f3e6cc', '#8a6a45', 'pbt', 'spectrum', 'afterglow', ['#ff9a3c', '#ff5f3c', '#ffd27a']],
 
   ['crimson-armor', '홍염 갑주', 'rare', '진홍 갑옷에 금장. 금빛 탐조등이 좌우로 훑는다', '#651d32', '#d9b46a', '#25282a', '#d9b46a', '#b9975b', '#3a0e1a', '#151517', 'metal', 'scanner', 'cross', ['#ffc85a', '#ff3b4e']],
   ['night-count', '자정의 백작', 'rare', '코드 에디터 다크 테마. 형광 색들이 물결친다', '#44475a', '#f8f8f2', '#282a36', '#bd93f9', '#ff79c6', '#282a36', '#1e1f29', 'shine', 'wave', 'nexus', ['#ff79c6', '#bd93f9', '#8be9fd', '#50fa7b', '#f1fa8c']],
   ['pudding-candy', '푸딩 캔디', 'rare', '옆면이 비치는 푸딩 키캡. 누를 때마다 키에 사탕 색이 칠해진다', '#f2f2f2', '#1a1a1a', '#e4e4e4', '#1a1a1a', '#ff6ad5', '#ffffff', '#111114', 'pudding', 'outIn', 'paint', ['#ff6ad5', '#a46bff']],
-  ['frosted-glass', '서리 유리', 'rare', '반투명 프로스트 케이스 안에서 빛이 연못처럼 번진다', '#1c1f26', '#e8f4ff', '#161920', '#9fd8ff', '#2c3442', '#ffffff', '#cfe0ff', 'frost', 'pond', 'rowSweep', ['#6fd3ff', '#b6a6ff']],
+  ['frosted-glass', '서리 유리', 'rare', '가장자리부터 서리가 끼었다. 빛이 연못처럼 번진다', '#1c1f26', '#e8f4ff', '#161920', '#9fd8ff', '#2c3442', '#ffffff', '#cfe0ff', 'frost', 'pond', 'rowSweep', ['#6fd3ff', '#b6a6ff']],
   ['aqua-crystal', '아쿠아 크리스탈', 'rare', '투명 키캡 아래 물빛이 대각선으로 흐른다', '#78dcff', '#ffffff', '#5ccaf0', '#ffffff', '#a0ebff', '#0a1620', '#0a1620', 'crystal', 'waveDiagonal', 'wide', ['#00e0ff', '#7cfff0', '#4f8dff']],
-  ['walnut-brass', '월넛 & 브라스', 'rare', '월넛 나무 케이스와 황동. 불씨 혜성이 달린다', '#efe6d6', '#3b2a1e', '#d9ccb4', '#3b2a1e', '#c9a24a', '#3b2a1e', '#5b3a24', 'wood', 'comet', 'drop', ['#ffc26b', '#ff8a3c']],
-  ['celadon', '청자', 'rare', '유광 세라믹 비취색. 두 줄기 빛이 돈다', '#a8c3b0', '#2f4a3c', '#7fa58c', '#f2f7f3', '#2f4a3c', '#e8efe9', '#e8efe9', 'ceramic', 'dualBeacon', 'simple', ['#7fffc4', '#bfe8ff']],
-  ['blank-shadow', '블랭크 섀도', 'rare', '새까만 키에 파란 글자만 빛나고 레이더가 돈다', '#111216', '#7cc8ff', '#0c0d10', '#7cc8ff', '#2a2d36', '#7cc8ff', '#08090b', 'blank', 'radar', 'cross', ['#4fb6ff']],
+  ['walnut-brass', '월넛 & 브라스', 'rare', '월넛 나무 키와 황동 스페이스. 불씨 혜성이 달린다', '#efe6d6', '#3b2a1e', '#d9ccb4', '#3b2a1e', '#c9a24a', '#3b2a1e', '#5b3a24', 'wood', 'comet', 'drop', ['#ffc26b', '#ff8a3c']],
+  ['celadon', '청자', 'rare', '금이 간 청자를 금으로 이었다. 두 줄기 빛이 돈다', '#a8c3b0', '#2f4a3c', '#7fa58c', '#f2f7f3', '#2f4a3c', '#e8efe9', '#e8efe9', 'ceramic', 'dualBeacon', 'simple', ['#7fffc4', '#bfe8ff']],
+  ['dune', '듄', 'rare', '해가 지는 사막. 모래 언덕 위로 저녁노을 빛이 돈다', '#d9c7a3', '#5a4630', '#b5653a', '#f3e6cc', '#b5653a', '#f3e6cc', '#8a6a45', 'pbt', 'spectrum', 'afterglow', ['#ff9a3c', '#ff5f3c', '#ffd27a']],
   ['anodized-violet', '아노다이즈 바이올렛', 'rare', '보라 알루미늄 케이스. 화살표 빛이 흐른다', '#e9e4f2', '#5b3e8f', '#cfc5e3', '#3b2560', '#5b3e8f', '#ffffff', '#5b3e8f', 'metal', 'chevron', 'nexus', ['#9b6bff', '#ff6bd5']],
 
   ['synth-laser', '신스 레이저', 'epic', '80년대 아웃런. 게임 소리와 음악에 맞춰 막대가 솟는다', '#1a1033', '#00e5ff', '#140a28', '#ff2a8a', '#7a2cff', '#ffffff', '#1a0730', 'shine', 'audio', 'ripple', ['#ff2a8a', '#7a2cff', '#00e5ff']],
-  ['aurora', '오로라', 'epic', '극지방 하늘. 녹색·보라 커튼이 일렁이고 누르면 불꽃이 튄다', '#0b1320', '#d6fff4', '#081019', '#2de2a6', '#7b5cff', '#ffffff', '#060b14', 'pudding', 'aurora', 'sparkle', ['#2de2a6', '#7b5cff', '#40c4ff']],
-  ['neon-district', '네온 디스트릭트', 'epic', '사이버펑크 클럽. 소리가 클수록 가운데가 번쩍인다', '#0a0a0a', '#fcee0a', '#121212', '#00f0ff', '#fcee0a', '#0a0a0a', '#121212', 'shine', 'audioPulse', 'shockwave', ['#fcee0a', '#00f0ff', '#ff2bd6']],
+  ['neon-district', '네온 디스트릭트', 'epic', '비 오는 밤거리. 창마다 불이 켜지고 소리가 클수록 가운데가 번쩍인다', '#0a0a0a', '#fcee0a', '#121212', '#00f0ff', '#fcee0a', '#0a0a0a', '#121212', 'shine', 'audioPulse', 'shockwave', ['#fcee0a', '#00f0ff', '#ff2bd6']],
   ['abyss-glow', '심해 발광', 'epic', '깊은 바다 생물처럼 키들이 반짝이고 물결이 번진다', '#0d2340', '#5ff3ff', '#081a31', '#e5a100', '#e5a100', '#081a31', '#061326', 'crystal', 'starlight', 'ripple', ['#5ff3ff', '#3d8bff', '#b7fff6']],
   ['code-rain', '코드 레인', 'epic', '녹색 문자비가 쏟아지고 친 글자가 잔상으로 남는다', '#050805', '#00ff41', '#030503', '#00c033', '#0f3d1a', '#00ff41', '#000000', 'blank', 'digitalRain', 'afterglow', ['#00ff41']],
+  ['gilded-artisan', '금빛 아티산', 'epic', '위에서 금이 녹아내린다. Enter와 Backspace는 루비다', '#f3e7c9', '#8a6514', '#d4af37', '#5a3d0c', '#d4af37', '#3a2608', '#b8862b', 'metal', 'fire', 'sparkle', ['#fff1b8', '#ffd24a', '#ff9f1c', '#c4610a']],
 
   ['prism-overdrive', '프리즘 오버드라이브', 'legendary', '진주빛 홀로그램 키보드. 무지개 바람개비가 돈다. 콤보가 오를수록 빨라진다', '#eceefa', '#6e64a0', '#dcdcf2', '#6e64a0', '#f4ecff', '#6e64a0', '#f1effa', 'shine', 'pinwheel', 'splash', 'rainbow', { underglow: true, energy: true }],
-  ['gilded-artisan', '금빛 아티산', 'legendary', '녹아내리는 금. 루비 박힌 금 케이스 위로 금가루가 튄다', '#f3e7c9', '#8a6514', '#d4af37', '#5a3d0c', '#d4af37', '#3a2608', '#b8862b', 'metal', 'fire', 'sparkle', ['#fff1b8', '#ffd24a', '#ff9f1c', '#c4610a'], { underglow: true }],
+  ['aurora', '오로라', 'legendary', '눈 덮인 산 위로 오로라가 일렁인다. 누르면 불꽃이 튄다', '#0b1320', '#d6fff4', '#081019', '#2de2a6', '#7b5cff', '#ffffff', '#060b14', 'pudding', 'aurora', 'sparkle', ['#2de2a6', '#7b5cff', '#40c4ff'], { underglow: true, energy: true }],
   ['event-horizon', '이벤트 호라이즌', 'legendary', '은하를 담은 케이스와 라일락 키캡. 뒤에서 블랙홀이 누른 곳의 빛을 삼킨다', '#cdbff2', '#3a2d63', '#b9a9ea', '#3a2d63', '#f0b9d8', '#3a2d63', '#0b0820', 'pudding', 'spiral', 'blackhole', ['#8f5bff', '#ff6bd5', '#5b8cff'], { underglow: true }],
-  ['gold-edition', '골드 에디션', 'legendary', '검은 알루미늄에 24K 금장을 두른 기념판. 명판에 TYPE//CODE가 새겨져 있다', '#16161a', '#ffd66b', '#d4af37', '#2a1d05', '#d4af37', '#2a1d05', '#0c0c0e', 'metal', 'spiral', 'sparkle', ['#fff1b8', '#ffc94d', '#d4a017'], { underglow: true, energy: true }],
+  ['gold-edition', '골드 에디션', 'legendary', '검은 알루미늄에 금빛 햇살을 새긴 기념판. 콤보가 오를수록 빨라진다', '#16161a', '#ffd66b', '#d4af37', '#2a1d05', '#d4af37', '#2a1d05', '#0c0c0e', 'metal', 'spiral', 'sparkle', ['#fff1b8', '#ffc94d', '#d4a017'], { underglow: true, energy: true }],
   ['typecode-overclock', 'TYPE//CODE 오버클럭', 'legendary', '이 게임의 시그니처. 투명 키캡 위로 이진수가 흩날린다. 자주 치는 키가 뜨겁게 달아오른다', '#2a2f3a', '#7ff6ff', '#232833', '#ff6be6', '#2a2f3a', '#ff6be6', '#2b2f37', 'shine', 'plasma', 'heatmap', ['#00f0ff', '#ff2bd6', '#39ff88'], { underglow: true, energy: true }]
 ];
 

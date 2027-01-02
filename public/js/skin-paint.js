@@ -1,5 +1,5 @@
 // 스킨마다 키캡 하나하나의 색을 정하고, 도감·뽑기용 키보드 그림을 SVG로 그린다. 그림 파일을 쓰지 않는다.
-// 기본은 글자키·기능키·포인트키 3색. 희귀 이상 몇몇은 실제 커스텀 키캡 세트처럼 줄·칸·글자로 배색한다.
+// 기본은 글자키·기능키·포인트키 3색. 희귀는 줄·칸마다 배색이 다르고, 영웅·전설은 키보드 전체가 그림 한 장이다.
 import { KEYS, ROW_UNITS } from './keyboard-layout.js';
 
 const parse = hex => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16));
@@ -33,6 +33,61 @@ const fromCenter = stops => key => blend(stops, Math.hypot((center(key) - 7.5) /
 const byRole = colors => key => colors[key.role] ?? null;
 const only = (letters, color) => key => (letters.includes(key.id) ? color : null);
 
+const GOLD = ['#fff0b8', '#ffd45a', '#e9a92c', '#b87418'];
+
+// 희귀: 금이 간 청자를 금으로 이었다
+function kintsugi(key) {
+  if (['6', 'y', 'g', 'v', 'b', 'n', 'j', 'k', 'o', '0'].includes(key.id)) return '#dfb455';
+  return blend(['#dcece2', '#a8cfba', '#6ba88c', '#3d7761'], (center(key) + key.y * 1.8) / (ROW_UNITS + 7.2));
+}
+
+// 희귀: 해가 진 사막. 모래 언덕 두 겹이 겹친다
+function desert(key) {
+  const x = center(key);
+  if (key.y > 3.1 + Math.sin(x * 0.55 + 2.4) * 0.9) return '#7d3a24';
+  if (key.y > 1.9 + Math.sin(x * 0.5) * 1.1) return '#c9703a';
+  return Math.hypot(x - 11, (key.y - 0.6) * 1.2) < 1.3 ? '#fff3cf' : blend(['#f7c98a', '#f3dcae'], key.y / 2);
+}
+
+// 영웅: 밤거리. 분홍 하늘 아래 건물 창에 불이 켜져 있다
+const SKYLINE = [3, 2, 2, 1, 3, 1, 1, 2, 3, 2, 0, 1, 3, 2, 2];
+const WINDOW_LIGHTS = ['#fcee0a', null, '#00e5ff', null, null, '#ff2bd6', null];
+function nightCity(key) {
+  const column = Math.min(SKYLINE.length - 1, Math.floor(center(key)));
+  if (key.y < SKYLINE[column]) return ['#3a0f6b', '#8a1a8c', '#e0338f'][key.y];
+  return WINDOW_LIGHTS[(column * 3 + key.y * 5) % WINDOW_LIGHTS.length] ?? '#10101c';
+}
+
+// 영웅: 위에서 녹아내리는 금. 아래는 검붉은 바탕이고 Enter·Backspace는 루비다
+const DRIPS = [3, 4, 2, 1, 3, 2, 4, 3, 1, 2, 4, 2, 1, 3, 4];
+function moltenGold(key) {
+  if (key.role === 'accent') return '#c3173a';
+  return key.y <= DRIPS[Math.min(DRIPS.length - 1, Math.floor(center(key)))] - 1 ? blend(GOLD, key.y / 3) : '#35120f';
+}
+
+// 전설: 아래 가운데에서 금빛 햇살이 부챗살로 퍼진다
+function sunburst(key) {
+  const x = center(key) - 7.5;
+  const rise = 5 - key.y;
+  const ray = Math.floor((Math.atan2(rise * 1.5, x) / Math.PI) * 9);
+  if (key.id === 'Space') return GOLD[0];
+  return ray % 2 === 0 ? blend(GOLD, Math.hypot(x, rise * 1.5) / 10) : '#15151a';
+}
+
+// 전설: 설산 위로 오로라 커튼이 걸린 밤하늘
+const PEAKS = [4, 3, 2, 3, 4, 4, 4, 4, 4, 3, 2, 1, 2, 3, 4];
+function northernLights(key) {
+  const x = center(key);
+  const peak = PEAKS[Math.min(PEAKS.length - 1, Math.floor(x))];
+  if (key.y === peak && peak < 4) return '#eef7ff';
+  if (key.y > peak || key.y === 4) return key.y === 4 ? '#1b3357' : '#5f82b3';
+  const curtain = blend(['#0c5a5e', '#17d08c', '#8dffb4', '#21b5c9', '#5b6bff', '#a14dff', '#f06bd8'], x / ROW_UNITS + Math.sin(key.y * 1.6) * 0.06);
+  return key.y === 0 ? mix(curtain, '#071026', 0.35) : curtain;
+}
+
+// 전설: 게임 이름의 글자만 빛난다. TYPE는 하늘, CODE는 분홍, / 는 흰색
+const NAME_LETTERS = { t: '#22cfe6', y: '#22cfe6', p: '#22cfe6', e: '#7d6bff', c: '#ff4fc8', o: '#ff4fc8', d: '#ff4fc8', '/': '#eef2f7' };
+
 // 스킨별 배색: 키 → 바탕색(null이면 기본 3색)
 const SCHEMES = Object.freeze({
   'night-count': key => (key.role === 'alpha' ? null : ['#ff79c6', '#bd93f9', '#8be9fd', '#50fa7b', '#f1fa8c'][key.y]),
@@ -41,14 +96,19 @@ const SCHEMES = Object.freeze({
   'aqua-crystal': byRow(['#e6faff', '#c3f0fc', '#97e2f6', '#67cfec', '#3eb6da']),
   'anodized-violet': only(['q', 'w', 'e', 'a', 's', 'd', 'Escape'], '#5b3e8f'),
   'synth-laser': byRow(['#25134f', '#6b1f7a', '#c22a78', '#f2643d', '#f9a72b']),
-  aurora: byColumn(['#0f3d3a', '#17705a', '#25805c', '#3566a8', '#5a3f97']),
-  'neon-district': byRole({ mod: '#fcee0a', accent: '#00d5e8' }),
+  'frosted-glass': fromCenter(['#16263f', '#4d78ab', '#b5d5f2', '#f6fbff']),
+  'walnut-brass': key => (key.id === 'Space' || key.role === 'accent' ? '#cfa449' : key.role === 'mod' ? ['#8a5633', '#7b4b2b', '#6b4024', '#5c361e', '#4e2d18'][key.y] : null),
+  celadon: kintsugi,
+  dune: desert,
+  aurora: northernLights,
+  'neon-district': nightCity,
   'abyss-glow': key => (key.id === 'Space' || key.role === 'accent' ? '#5ff3ff' : key.role === 'mod' ? '#0a2038' : '#15476b'),
   'code-rain': byRow(['#07200e', '#0c3a19', '#14602a', '#1f8f40', '#35c95f']),
-  'prism-overdrive': key => blend(['#ffc4d8', '#ffe3b0', '#d6f3c0', '#b8e6f5', '#cdc6f7', '#f6c4ec'], (center(key) + key.y * 1.4) / (ROW_UNITS + 5.6)),
-  'gilded-artisan': byRole({ mod: '#d4af37', accent: '#b8862b' }),
+  'prism-overdrive': key => blend(['#ff9ec4', '#ffcf87', '#c2ef97', '#8bdcf7', '#b0a2ff', '#f797df'], (center(key) + key.y * 1.4) / (ROW_UNITS + 5.6)),
+  'gilded-artisan': moltenGold,
+  'gold-edition': sunburst,
   'event-horizon': fromCenter(['#0b0713', '#2b1c52', '#8f7bd0', '#e9ddff']),
-  'typecode-overclock': key => (key.role === 'alpha' && key.id !== 'Space' ? null : blend(['#22cfe6', '#7d6bff', '#ff4fc8'], center(key) / ROW_UNITS))
+  'typecode-overclock': key => (key.role === 'alpha' && key.id !== 'Space' ? NAME_LETTERS[key.id] ?? null : blend(['#22cfe6', '#7d6bff', '#ff4fc8'], center(key) / ROW_UNITS))
 });
 
 export function keyColors(skin, key) {
