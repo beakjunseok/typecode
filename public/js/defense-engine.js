@@ -105,10 +105,10 @@ export const GUARDIAN_LEVEL = 3;
 
 // 설치 규칙(들판 좌표, 가로·세로 반지름이 다른 타원으로 잰다): 길과 띄울 거리, 타워끼리 띄울 거리, 컴퓨터 둘레
 // 자유 배치(BTD6식): 판정은 그림보다 작게. 길은 (길 반폭 + 타워 판정 0.7배)까지만 막아 가장자리에 붙여 놓을 수 있고,
-// 타워끼리는 15% 겹쳐도 되며, 컴퓨터는 책상·모니터 자체만 막는다(주변 여백 없음). 못 놓는 곳은 가장 가까운 빈자리로 밀어 준다
+// 타워끼리는 그림이 겹치지 않게 towerGap만큼 띄우고(그 안은 거절), 컴퓨터는 책상·모니터 자체만 막는다(주변 여백 없음). 길·컴퓨터를 누르면 가장 가까운 빈자리로 밀어 준다
 export const PLACEMENT = Object.freeze({
   pathClear: Object.freeze({ x: 0.035, y: 0.055 }),
-  towerGap: Object.freeze({ x: 0.04, y: 0.065 }),
+  towerGap: Object.freeze({ x: 0.08, y: 0.12 }),
   tapRadius: Object.freeze({ x: 0.045, y: 0.08 }),
   computerZone: Object.freeze({ x: 0.5, y: 0.87, rx: 0.08, ry: 0.1 }),
   margin: 0.015,
@@ -1278,7 +1278,7 @@ export class DefenseEngine extends TargetGameEngine {
     this.emit('word-done', { word: target, coins, combo: this.combo });
   }
 
-  // 상점 단축키(1~4)와 설치 모드 숫자(1~5 추천 자리), Esc 취소. 처리했으면 true
+  // 상점 단축키(1~7, 설치 모드에서는 다른 타워로 바꾸기), 카드·타워 고르기 번호, Esc 취소. 자리는 눌러서 고른다. 처리했으면 true
   hotkey(key) {
     if (this.status !== 'running') return false;
     if (key === 'Escape' && this.buildMode) {
@@ -1288,11 +1288,6 @@ export class DefenseEngine extends TargetGameEngine {
     if (!/^[1-9]$/.test(key)) return false;
     if (this.phase === 'draft') return this.chooseCard(Number(key) - 1);
     if (this.phase === 'tower-pick') return this.pickTower(this.towerPickCandidates()[Number(key) - 1]);
-    if (this.buildMode) {
-      const spot = this.spots[Number(key) - 1];
-      if (spot) this.placeAtSpot(spot);
-      return Boolean(spot);
-    }
     const item = this.shop.find(entry => entry.hotkey === key);
     if (!item) return false;
     this.selectShopItem(item.item);
@@ -1316,6 +1311,8 @@ export class DefenseEngine extends TargetGameEngine {
   resolvePlacement(point) {
     const problem = this.placementProblem(point);
     if (!problem) return { point, problem: null, nudged: false };
+    // 다른 타워에 너무 가까우면 옮기지 않고 거절한다
+    if (problem === 'blocked') return { point: null, problem, nudged: false };
     if (problem === 'outside' && !Number.isFinite(point?.x)) return { point: null, problem, nudged: false };
     const rings = 6, directions = 16;
     for (let ring = 1; ring <= rings; ring++) {
@@ -1362,7 +1359,7 @@ export class DefenseEngine extends TargetGameEngine {
     return Math.round(TOWER_TYPES[towerKey].price * factor * cardFactor * 1.5 ** (tower ? tower.level : 0));
   }
 
-  // 상점 낱말: 패치는 바로 수리, 타워는 설치 모드(추천 자리·같은 타워 위에 짧은 낱말, 화면을 눌러도 됨). 같은 타워를 다시 치면 취소
+  // 상점 낱말: 패치는 바로 수리, 타워는 설치 모드(빈 땅을 누르면 짓고, 같은 타워를 누르면 강화). 같은 타워를 다시 치면 취소
   selectShopItem(itemKey) {
     const item = SHOP_ITEMS[itemKey];
     if (!item) return { bought: false, reason: 'unknown' };
@@ -1387,11 +1384,8 @@ export class DefenseEngine extends TargetGameEngine {
     if (this.coins < cheapest) return deny('coins', cheapest);
     this.cancelBuild('switch', { silent: true });
     this.buildMode = { tower: item.tower, upgrade: !canBuild, until: this.gameTime + DEFENSE_RULES.buildModeSeconds };
-    const spots = [
-      ...(canBuild ? this.suggestedSpots().map(point => ({ x: point.x, y: point.y, towerId: null })) : []),
-      ...upgradable.map(tower => ({ x: tower.x, y: tower.y, towerId: tower.id }))
-    ];
-    this.spots = spots.map((spot, index) => ({ id: this.nextId++, kind: 'spot', ...spot, hotkey: String(index + 1) })).slice(0, 9);
+    // 강화할 수 있는 같은 종류 타워
+    this.spots = upgradable.map(tower => ({ id: this.nextId++, kind: 'spot', x: tower.x, y: tower.y, towerId: tower.id }));
     this.emit('build-mode', { tower: item.tower, upgrade: !canBuild, spots: this.spots.length });
     return { bought: false, buildMode: true };
   }
@@ -1414,8 +1408,8 @@ export class DefenseEngine extends TargetGameEngine {
   placeAtPoint(point) {
     const mode = this.buildMode;
     if (!mode) return { bought: false, reason: 'no-mode' };
-    const touched = this.towers.find(tower => Math.hypot((tower.x - point.x) / PLACEMENT.towerGap.x, (tower.y - point.y) / PLACEMENT.towerGap.y) < 0.6) ?? null;
-    // 같은 종류 타워를 누르면 강화, 다른 종류면 그 옆 빈자리로 밀어서 새로 짓는다
+    const touched = this.towerAt(point);
+    // 같은 종류 타워를 누르면 강화, 다른 종류면 너무 가까워서 거절
     if (touched?.type === mode.tower) return this.upgradeTower(touched);
     if (this.towers.length >= this.maxTowers()) return this.denyPlace('max-towers', point);
     const placement = this.resolvePlacement(point);
@@ -1502,7 +1496,8 @@ export class DefenseEngine extends TargetGameEngine {
   buy(itemKey, spotIndex = 0) {
     const result = this.selectShopItem(itemKey);
     if (!result.buildMode) return result;
-    return this.placeAtSpot(this.spots[spotIndex] ?? this.spots[0]);
+    const spots = [...(this.buildMode.upgrade ? [] : this.suggestedSpots()), ...this.spots];
+    return this.placeAtSpot(spots[spotIndex] ?? spots[0]);
   }
 
   // 승리 연출 중에는 입력을 받지 않는다

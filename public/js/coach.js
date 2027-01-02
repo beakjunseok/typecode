@@ -39,7 +39,7 @@ export function createCoach(stage, { setHold = () => {}, refocus = () => {}, onF
       <p class="coach-text"></p>
       <div class="coach-actions">
         <span class="coach-count"></span>
-        <button type="button" class="coach-skip">따라 하기 끄기</button>
+        <button type="button" class="coach-skip">튜토리얼 끄기</button>
         <button type="button" class="coach-next">Enter 계속</button>
       </div>
     </div>`;

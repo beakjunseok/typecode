@@ -42,6 +42,8 @@ export function createShop({ getState, commit, sound }) {
   const modal = byId('shopModal');
   const lists = { theme: byId('shopThemes'), sound: byId('shopSounds') };
   const note = byId('shopNote');
+  const tryInput = byId('shopTry');
+  let tryingSound = null;
 
   function wear() {
     const { shop } = getState();
@@ -49,14 +51,25 @@ export function createShop({ getState, commit, sound }) {
     sound.keySound = shop.sound;
   }
 
-  // 키 소리 미리 듣기: 잠깐 바꿔서 다섯 번 친다
+  // 아직 안 산 소리도 들려준다: 그 소리로 잠깐 바꿔 한 번 친다
+  function playKey(id, character) {
+    if (!sound.enabled) {
+      note.textContent = '소리가 꺼져 있다. 게임 화면 위쪽에서 소리를 켠다.';
+      return;
+    }
+    const before = sound.keySound;
+    sound.keySound = id;
+    sound.play('key', { character });
+    sound.keySound = before;
+  }
+
+  // 들어 보기: 몇 글자 들려주고, 쳐 보기 칸의 소리도 이것으로 바꾼다
   function listen(id) {
-    [...'type!'].forEach((character, index) => setTimeout(() => {
-      const before = sound.keySound;
-      sound.keySound = id;
-      sound.play('key', { character });
-      sound.keySound = before;
-    }, index * 130));
+    tryingSound = id;
+    [...'let key'].forEach((character, index) => setTimeout(() => playKey(id, character), index * 130));
+    render();
+    // 휴대폰에서는 자판이 목록을 가리므로 칸을 직접 누를 때만 연다
+    if (window.matchMedia('(hover: hover)').matches) tryInput.focus({ preventScroll: true });
   }
 
   function preview(goods) {
@@ -81,11 +94,12 @@ export function createShop({ getState, commit, sound }) {
   function row(goods, state) {
     const owned = state.shop.goods.includes(goods.id);
     const using = state.shop[goods.type] === goods.id;
-    const item = node('div', `shop-item${using ? ' using' : ''}`);
+    const item = node('div', `shop-item${using ? ' using' : ''}${goods.id === tryingSound ? ' trying' : ''}`);
     const look = node('button', 'shop-look');
     look.type = 'button';
     if (goods.type === 'theme') look.append(themeSample(goods));
     look.append(node('b', '', goods.name));
+    if (goods.type === 'sound') look.append(node('span', 'shop-listen', '▶ 들어 보기'));
     look.addEventListener('click', () => preview(goods));
     const action = node('button', `shop-buy${!owned && state.points >= goods.price ? ' affordable' : ''}`, using ? '쓰는 중' : owned ? '쓰기' : `${goods.price.toLocaleString('ko-KR')}P`);
     action.type = 'button';
@@ -101,10 +115,13 @@ export function createShop({ getState, commit, sound }) {
     byId('shopPoints').textContent = state.points.toLocaleString('ko-KR');
     lists.theme.replaceChildren(...THEMES.map(goods => row(goods, state)));
     lists.sound.replaceChildren(...KEY_SOUNDS.map(goods => row(goods, state)));
+    byId('shopTryName').textContent = goodsById(tryingSound)?.name ?? '';
   }
 
   function open() {
     note.textContent = '';
+    tryInput.value = '';
+    tryingSound = getState().shop.sound;
     render();
     modal.hidden = false;
     byId('shopClose').focus({ preventScroll: true });
@@ -116,6 +133,7 @@ export function createShop({ getState, commit, sound }) {
     wear();
   }
 
+  tryInput.addEventListener('input', event => playKey(tryingSound, event.data?.at(-1) ?? 'g'));
   byId('shopClose').addEventListener('click', close);
   modal.addEventListener('click', event => { if (event.target === modal) close(); });
   document.addEventListener('keydown', event => {

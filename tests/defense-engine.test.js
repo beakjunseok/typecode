@@ -88,7 +88,7 @@ test('막는 건 타워뿐: 타워 없이는 공격이 그대로 닿고, 낱말�
     engine.coins += 400;
     engine.hotkey(String(Object.keys(TOWER_TYPES).indexOf(tower) + 1));
     assert.ok(engine.buildMode, '숫자 키로 설치 모드');
-    engine.hotkey('1');
+    engine.placeAtPoint(firstSpot(engine));
   }
   assert.equal(engine.towers.length, 3);
   advance(engine, clock, 90, 0.1);
@@ -123,12 +123,19 @@ test('자유 배치: 길 가장자리까지 붙일 수 있고, 길·컴퓨터·�
   assert.equal(onPath.tower.level, 2);
   engine.selectShopItem('antivirus');
   const beside = engine.placeAtPoint({ x: onPath.tower.x + 0.005, y: onPath.tower.y });
-  assert.equal(beside.bought, true);
-  assert.ok(beside.nudged, '다른 타워 위면 옆으로');
+  assert.equal(beside.reason, 'blocked', '다른 타워와 너무 가까우면 거절한다');
+  const near = { x: onPath.tower.x + PLACEMENT.towerGap.x * 0.9, y: onPath.tower.y };
+  assert.equal(engine.placeAtPoint(near).bought, false, '띄울 거리 안쪽도 안 된다');
+  assert.ok(engine.buildMode, '거절돼도 고르던 타워는 그대로다');
+  engine.hotkey('Escape');
   assert.ok(events.some(event => event.type === 'tower-built' && event.payload.nudged));
   engine.selectShopItem('antivirus');
   engine.hotkey('Escape');
   assert.equal(engine.buildMode, null, 'Esc로 취소');
+  engine.hotkey('1');
+  engine.hotkey('3');
+  assert.equal(engine.buildMode.tower, 'antivirus', '고르는 중에 다른 번호를 누르면 그 타워로 바뀐다');
+  engine.hotkey('Escape');
   assert.ok(DEFENSE_PATH.at(-1).y < DEFENSE_COMPUTER.y, '길은 컴퓨터 위에서 끝난다');
   assert.ok(engine.suggestedSpots().every(spot => !isOnPath(spot)));
   engine.health = 10;

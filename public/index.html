@@ -52,6 +52,7 @@
       <button type="button" class="tool" id="handButton"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>내 기록</button>
       <button type="button" class="tool gacha-button" id="gachaButton"><svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg>키보드 뽑기</button>
       <button type="button" class="tool" id="shopButton"><svg class="ico" aria-hidden="true"><use href="#i-shop"/></svg>상점</button>
+      <button type="button" class="tool" id="tutorialButton"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>튜토리얼</button>
       <button type="button" class="my-board" id="collectionButton"><span class="my-board-picture" id="myBoardPicture" aria-hidden="true"></span><span><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg>내 키보드</span></button>
     </div>
     <div class="game-caps">
@@ -137,7 +138,7 @@
     <div class="tabbar"><span class="file" id="arcadeTitle">phone-throw.exe</span><span id="arcadeHint"></span></div>
     <canvas id="arcadeCanvas" class="arcade-canvas"></canvas>
     <div class="input-bar" id="inputBar" hidden aria-live="off">
-      <span class="prompt">&gt;</span><span class="dock-tag" id="inputTag" hidden></span><span class="typed" id="inputTyped"></span><span class="wrong" id="inputWrong"></span><span class="caret"></span><span class="rest" id="inputRest"></span><span class="dock-words" id="inputCandidates" hidden></span><span class="target-hint" id="inputTarget"></span>
+      <span class="prompt">&gt;</span><span class="typed" id="inputTyped"></span><span class="caret"></span><span class="wrong" id="inputWrong"></span><span class="rest" id="inputRest"></span><span class="dock-words" id="inputCandidates" hidden></span><span class="target-hint" id="inputTarget"></span>
       <button type="button" class="enlarge-game" id="enlargeGame" hidden></button>
       <button type="button" class="close-game" id="closeGame">닫기</button>
     </div>
@@ -192,7 +193,7 @@
       <ol class="song-list" role="listbox" aria-label="곡 목록"></ol>
       <div class="song-detail" aria-live="polite"></div>
     </div>
-    <div class="overlay" id="arcadeOverlay"><b class="start-key">눌러서 시작</b><span id="arcadeOverlayHint"></span><button type="button" class="guide-open coach-replay" id="coachReplay" hidden>따라 하기 다시 켜기</button></div>
+    <div class="overlay" id="arcadeOverlay"><b class="start-key">눌러서 시작</b><span id="arcadeOverlayHint"></span><button type="button" class="guide-open coach-replay" id="coachReplay" hidden>튜토리얼 다시 보기</button></div>
     <div class="battery-prep" id="batteryPrep" hidden>
       <p class="prep-line" id="prepRival"></p>
       <p class="prep-line" id="prepWeather"></p>
@@ -262,8 +263,16 @@
     <p class="shop-note" id="shopNote" role="status"></p>
     <h4>화면 색 <small>누르면 미리 보인다</small></h4>
     <div class="shop-list" id="shopThemes"></div>
-    <h4>키 소리 <small>누르면 들린다</small></h4>
+    <h4>키 소리</h4>
     <div class="shop-list" id="shopSounds"></div>
+    <label class="shop-try"><span><b id="shopTryName"></b> 쳐 보기</span><input id="shopTry" type="text" placeholder="여기에 아무거나 친다" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  </div>
+</div>
+<div class="modal" id="tutorialModal" hidden>
+  <div class="card tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+    <button type="button" class="modal-close" id="tutorialClose" aria-label="닫기" title="닫기">✕</button>
+    <h3 id="tutorialTitle">어느 게임을 배울까?</h3>
+    <div class="tutorial-list" id="tutorialList"></div>
   </div>
 </div>
 <div class="modal" id="handModal" hidden>
@@ -304,7 +313,7 @@
     <button type="button" class="modal-close" id="guideClose" aria-label="닫기" title="닫기 (Esc)">✕</button>
     <h3 id="guideTitle">게임 방법</h3>
     <div id="guideBody"></div>
-    <div class="actions"><button type="button" class="primary" id="guideStart">확인</button></div>
+    <div class="actions"><button type="button" class="primary" id="guideStart">확인</button><button type="button" id="guideReplay" hidden>튜토리얼 다시 보기</button></div>
   </div>
 </div>
 <div class="modal gacha-modal" id="gachaModal" hidden>

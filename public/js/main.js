@@ -37,12 +37,13 @@ import { rewardBreakdown, DIFFICULTY_NAMES } from './rewards.js';
 import { requestSession, submitScore, submitBalanceReport, fetchBoard, localBoard, preferences } from './api.js';
 import { createAccount } from './account.js';
 import { createCoach, coachDone } from './coach.js';
+import { COACH_MODES, COACH_SCRIPTS } from './coach-scripts.js';
 import { beginRectFrame, setFirstLetterHint, screenRect } from './game-view.js';
 import { buildReport } from './balance-report.js';
 import { createUi, TIER_COLORS } from './ui.js';
 import { getWeekLabel } from './week.js';
 import { createShop } from './shop-view.js';
-import { createGuide } from './guide.js';
+import { createGuide, GUIDES } from './guide.js';
 import { barZoom, designZoom, playFrame } from './play-frame.js';
 import { createPauseClock } from './pause-clock.js';
 import { createCloudSave } from './cloud-save.js';
@@ -90,7 +91,7 @@ const coach = createCoach(ui.elements.arcadeStage, {
   setHold: on => run.engine?.setCoachHold?.(on),
   refocus: () => ui.elements.hiddenInput.focus({ preventScroll: true }),
   onFinish: (mode, skipped) => {
-    ui.log('sys', skipped ? '따라 하기를 껐다. 시작 화면 🎯 버튼으로 다시 켠다.' : '따라 하기 끝.');
+    ui.log('sys', skipped ? '튜토리얼을 껐다. 처음 화면의 튜토리얼에서 다시 켠다.' : '튜토리얼 끝.');
     updateCoachReplay();
   }
 });
@@ -1339,7 +1340,7 @@ function handleDefenseEvent(type, payload) {
       return true;
     case 'place-denied':
       sound.play('error');
-      ui.log('warn', { path: '근처에 빈자리가 없다', computer: '근처에 빈자리가 없다', blocked: '근처에 빈자리가 없다', outside: '들판 밖이다', 'max-level': '이미 최고 레벨이다', 'max-towers': `타워는 ${DEFENSE_RULES.maxTowers}개까지다`, coins: `코인이 모자란다 (${payload.price}🪙)` }[payload.reason] ?? '여기에는 세울 수 없다');
+      ui.log('warn', { path: '근처에 빈자리가 없다', computer: '근처에 빈자리가 없다', blocked: '다른 타워와 너무 가깝다', outside: '들판 밖이다', 'max-level': '이미 최고 레벨이다', 'max-towers': `타워는 ${DEFENSE_RULES.maxTowers}개까지다`, coins: `코인이 모자란다 (${payload.price}🪙)` }[payload.reason] ?? '여기에는 세울 수 없다');
       return true;
     case 'build-cancel':
       ui.log('info', '설치 취소');
@@ -2117,76 +2118,75 @@ function renderInputBar() {
     return;
   }
   const target = engine.target;
-  const typed = engine.typed.join('');
-  const correctLength = target ? [...typed].findIndex((character, index) => character !== target.token.text[index]) : -1;
-  const goodPart = correctLength === -1 ? typed : typed.slice(0, correctLength);
-  const badPart = correctLength === -1 ? '' : typed.slice(correctLength);
+  const typed = target ? engine.typed.join('') : '';
+  const mismatch = target ? [...typed].findIndex((character, index) => character !== target.token.text[index]) : -1;
+  const goodLength = mismatch === -1 ? typed.length : mismatch;
+  const { lead, others } = dockWords(engine);
+  const word = target ? target.token.text : lead?.text ?? '';
   // 매 프레임 불리므로 바뀐 글자만 쓴다
   const setText = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
-  setText(ui.elements.inputTyped, goodPart);
-  setText(ui.elements.inputWrong, badPart);
-  // 틀렸을 때도 다시 쳐야 할 글자가 바로 보이게 한다
-  setText(ui.elements.inputRest, target ? target.token.text.slice(goodPart.length) : '');
-  const tag = document.getElementById('inputTag');
-  setText(tag, target ? (DOCK_KIND_LABELS[target.kind] ?? '조준 중') : '');
-  if (tag) tag.hidden = !target;
-  const candidatesNode = document.getElementById('inputCandidates');
-  if (target && candidatesNode && !candidatesNode.hidden) candidatesNode.hidden = true;
-  const shownCandidates = target ? 0 : renderDockCandidates(engine);
+  setText(ui.elements.inputTyped, word.slice(0, goodLength));
+  // 틀리면 쳐야 할 글자를 그 자리에서 빨갛게. 잘못 친 글자를 끼워 넣지 않아 낱말이 밀리지 않는다
+  setText(ui.elements.inputWrong, mismatch === -1 ? '' : word.slice(goodLength, goodLength + 1));
+  setText(ui.elements.inputRest, word.slice(mismatch === -1 ? goodLength : goodLength + 1));
+  renderOtherWords(others);
   const notice = run.inputNotice && run.inputNotice.until > Date.now() ? run.inputNotice.message : '';
   const idleHint = engine.status === 'finished' ? 'game over'
-    : shownCandidates ? '노란 첫 글자로 낱말을 잡는다'
-      : engine.status === 'ready' ? '아무 글자 키로 시작한다' : '낱말이 나오면 첫 글자를 친다';
-  setText(ui.elements.inputTarget, notice || (target || coach.active() ? '' : idleHint));
+    : engine.status === 'ready' ? '아무 글자 키로 시작한다'
+      : engine.correctKeystrokes > 0 ? '' : '낱말이 나오면 첫 글자를 친다';
+  setText(ui.elements.inputTarget, notice || (word || coach.active() ? '' : idleHint));
   ui.elements.inputTarget.classList.toggle('notice', Boolean(notice));
   updateArcadeKeyboardHint();
 }
 
-// 아래 낱말 칸에 붙는 '무엇을 노리는 중인지' 꼬리표
-const DOCK_KIND_LABELS = Object.freeze({ robot: '로봇', item: '아이템', pad: '보스 공격 막기', 'rival-cell': '뺏기', 'my-cell': '막기', word: '코인 낱말' });
-const DOCK_MAX_WORDS = 4;
+const DOCK_OTHER_WORDS = 2;
 
-// 아무것도 조준하지 않았을 때: 지금 칠 수 있는 낱말을 급한 순서로 크게(첫 글자 강조).
-// 화면에 보이는 모양 그대로(거울봇은 거꾸로, 해커봇 가리기 중엔 '?') 보여 줘서 특수 로봇 규칙을 깨지 않는다.
-// 같은 목록이면 DOM을 다시 만들지 않는다. 반환: 보여 준 낱말 수
-function renderDockCandidates(engine) {
-  const container = document.getElementById('inputCandidates');
-  if (!container) return 0;
+// 아래 줄에 보일 낱말: 지금 칠 것 하나(lead)와 고를 수 있는 다른 것 몇 개(others).
+// lead는 사라질 때까지 그대로 두어 글자가 바뀌며 깜박이지 않는다. 거울봇·해커봇 낱말은 화면에 보이는 모양을 쓴다. O(n log n)
+function dockWords(engine) {
   const renderer = renderers[settings.mode];
+  const shownText = entity => {
+    if (!renderer?.labelView) return entity.token.text;
+    return renderer.labelView(entity, engine.getCharacterStates(entity), engine)[0].token.text;
+  };
   const candidates = (engine.targetables?.() ?? [])
-    .filter(entity => entity.token?.text)
+    .filter(entity => entity.token?.text && entity !== engine.target)
     .sort((first, second) => engine.targetPriority(first) - engine.targetPriority(second));
-  const words = candidates.slice(0, DOCK_MAX_WORDS).map(entity => {
-    const states = engine.getCharacterStates(entity);
-    const [shown] = renderer?.labelView ? renderer.labelView(entity, states, engine) : [entity];
-    return { text: shown.token.text, first: entity.token.text[0] };
-  });
-  const extra = Math.max(0, candidates.length - DOCK_MAX_WORDS);
-  const signature = `${words.map(word => `${word.first}|${word.text}`).join('\n')}#${extra}`;
+  const kept = engine.target ?? candidates.find(entity => entity.id === run.dockLeadId) ?? candidates[0] ?? null;
+  run.dockLeadId = kept?.id ?? null;
+  const others = candidates.filter(entity => entity !== kept).slice(0, DOCK_OTHER_WORDS).sort((first, second) => first.id - second.id);
+  return {
+    lead: kept && { text: shownText(kept) },
+    others: others.map(entity => ({ text: shownText(entity), first: entity.token.text[0] }))
+  };
+}
+
+// 고를 수 있는 다른 낱말을 작게 늘어놓는다. 같은 목록이면 DOM을 다시 만들지 않는다
+function renderOtherWords(words) {
+  const container = document.getElementById('inputCandidates');
+  if (!container) return;
+  const signature = words.map(word => `${word.first}|${word.text}`).join('\n');
   if (container.dataset.signature !== signature) {
     container.dataset.signature = signature;
-    container.replaceChildren(...words.map((word, index) => {
+    container.replaceChildren(...words.map(word => {
       const chip = document.createElement('span');
-      chip.className = `dock-word${index === 0 ? ' urgent' : ''}`;
-      // 첫 글자를 노란 키캡으로. 거울봇처럼 화면에서 모양이 바뀐 낱말은 힌트 없이 보이는 그대로(특수 로봇 규칙 유지)
+      chip.className = 'dock-word';
+      // 거울봇처럼 모양이 바뀐 낱말은 첫 글자 표시 없이 보이는 그대로
       if (word.text.startsWith(word.first)) {
-        chip.append(Object.assign(document.createElement('b'), { textContent: word.first === ' ' ? '␣' : word.first }), document.createTextNode(word.text.slice(word.first.length)));
+        chip.append(Object.assign(document.createElement('b'), { textContent: word.first }), document.createTextNode(word.text.slice(word.first.length)));
       } else {
         chip.textContent = word.text;
       }
       return chip;
-    }), ...(extra ? [Object.assign(document.createElement('span'), { className: 'dock-word more', textContent: `+${extra}` })] : []));
+    }));
   }
   container.hidden = words.length === 0;
-  return words.length;
 }
 
 // 리듬: 입력창에 지금 만드는 낱말(친 글자 / 남은 글자)
 function renderRhythmInputBar(engine) {
-  for (const id of ['inputTag', 'inputCandidates']) {
-    const node = document.getElementById(id);
-    if (node && !node.hidden) node.hidden = true;
-  }
+  const others = document.getElementById('inputCandidates');
+  if (others && !others.hidden) others.hidden = true;
   const word = engine.status === 'running' ? engine.currentWord : null;
   const notes = word ? word.noteIds.map(id => engine.findEntity(id)) : [];
   const done = notes.findIndex(note => note.state === 'pending');
@@ -2351,11 +2351,53 @@ function keepGameFocus() {
   updateFocusState();
 }
 
+// 튜토리얼을 처음부터 다시 한다. 하던 판이 있으면 그만둘지 묻는다. 그만두지 않으면 false
+function replayTutorial() {
+  if (!confirmLeaveRun()) return false;
+  coach.replay(settings.mode);
+  resetGame();
+  focusTypingArea();
+  return true;
+}
+
+// 홈의 '튜토리얼': 게임을 고르면 그 게임을 튜토리얼부터 시작한다
+function bindTutorialPicker() {
+  const modal = document.getElementById('tutorialModal');
+  const close = () => { modal.hidden = true; };
+  document.getElementById('tutorialList').append(...COACH_MODES.map(mode => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.tutorial = mode;
+    const picture = document.querySelector(`[data-enter="${mode}"] .cap-demo svg`);
+    if (picture) button.append(picture.cloneNode(true));
+    button.append(document.createTextNode(GUIDES[mode].title));
+    button.addEventListener('click', () => {
+      close();
+      coach.replay(mode);
+      enterMode(mode);
+    });
+    return button;
+  }));
+  document.getElementById('tutorialButton').addEventListener('click', () => {
+    modal.hidden = false;
+    modal.querySelector('[data-tutorial]').focus({ preventScroll: true });
+  });
+  document.getElementById('tutorialClose').addEventListener('click', close);
+  modal.addEventListener('click', event => { if (event.target === modal) close(); });
+  document.addEventListener('keydown', event => {
+    if (modal.hidden || event.key !== 'Escape') return;
+    event.preventDefault();
+    close();
+  });
+}
+
 // 게임 방법·튜토리얼: ❓ 버튼이나 시작 화면의 버튼을 눌렀을 때만 연다.
 // 판이 진행 중이면 멈춰 놓고 연다(PvP 대결 중엔 열지 않음)
 function bindGuide() {
   const guide = createGuide(document.getElementById('guideModal'), {
-    onClose: () => { if (run.engine?.status !== 'finished') focusTypingArea(); }
+    onClose: () => { if (run.engine?.status !== 'finished') focusTypingArea(); },
+    canReplay: mode => Boolean(COACH_SCRIPTS[mode]) && !isPvp(),
+    onReplay: replayTutorial
   });
   const openGuide = event => {
     event.preventDefault();
@@ -2371,9 +2413,7 @@ function bindGuide() {
   const replay = document.getElementById('coachReplay');
   replay?.addEventListener('pointerdown', event => event.stopPropagation());
   replay?.addEventListener('click', () => {
-    coach.replay(settings.mode);
-    resetGame();
-    focusTypingArea();
+    replayTutorial();
   });
   document.querySelectorAll('[data-guide-open]').forEach(button => {
     // 시작 화면(오버레이) 클릭 = 입력 준비이므로, 이 버튼 누름은 오버레이까지 올라가지 않게 막는다
@@ -3119,6 +3159,7 @@ function bindEvents() {
   bindEnlarge();
   bindCloseGame();
   bindGuide();
+  bindTutorialPicker();
   // 게임 화면(캔버스)을 터치해도 입력창 포커스가 빠지지 않게: 터치 기본 동작(포커스 이동·흉내 마우스)을 막는다.
   // 포인터 이벤트(타워 놓기·강화 카드)는 그대로 온다
   elements.arcadeCanvas.addEventListener('touchstart', event => {

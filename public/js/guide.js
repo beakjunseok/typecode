@@ -37,10 +37,11 @@ const element = (tag, className, text) => {
   return node;
 };
 
-export function createGuide(root, { onOpen, onClose } = {}) {
+export function createGuide(root, { onOpen, onClose, canReplay = () => false, onReplay = () => {} } = {}) {
   const title = root.querySelector('#guideTitle');
   const body = root.querySelector('#guideBody');
   const start = root.querySelector('#guideStart');
+  const replay = root.querySelector('#guideReplay');
 
   function open(mode) {
     const guide = GUIDES[mode];
@@ -70,6 +71,7 @@ export function createGuide(root, { onOpen, onClose } = {}) {
       more.append(element('summary', '', `아이템 ${ALL_ITEMS.length}가지`), list);
       parts.push(more);
     }
+    replay.hidden = !canReplay(mode);
     body.replaceChildren(...parts);
     root.hidden = false;
     onOpen?.();
@@ -84,6 +86,9 @@ export function createGuide(root, { onOpen, onClose } = {}) {
 
   root.querySelector('#guideClose').addEventListener('click', close);
   start.addEventListener('click', close);
+  replay.addEventListener('click', () => {
+    if (onReplay() !== false) close();
+  });
   root.addEventListener('click', event => { if (event.target === root) close(); });
   // 포커스가 어디 있든 Esc는 이 창부터 닫는다(게임의 Esc 재시작으로 새지 않게)
   document.addEventListener('keydown', event => {

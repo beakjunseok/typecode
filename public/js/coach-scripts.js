@@ -92,10 +92,9 @@ export const COACH_SCRIPTS = Object.freeze({
       id: 'place', hold: true, back: 'buy',
       find: ctx => {
         if (!ctx.engine.buildMode) return null;
-        const spot = ctx.engine.spots?.find(item => ctx.rect(`spot-${item.hotkey}`));
-        return spot ? { key: `spot-${spot.hotkey}`, hotkey: spot.hotkey } : null;
+        return ctx.rect('build-spot') ? { key: 'build-spot' } : null;
       },
-      text: anchor => (isTouch() ? ['빛나는 자리를 눌러 세운다.'] : [{ key: anchor.hotkey }, ' 키나 빛나는 자리를 눌러 세운다.']),
+      text: () => [isTouch() ? '초록 땅은 다 세울 수 있다. 여기를 눌러 세운다.' : '초록 땅은 다 세울 수 있다. 마우스로 여기를 눌러 세운다.'],
       done: type => type === 'tower-built'
     },
     outroStep('타워가 알아서 쏜다. 계속 낱말을 쳐서 타워를 늘린다.')

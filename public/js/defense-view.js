@@ -14,6 +14,8 @@ const SHOP_HEIGHT = 46;
 const PANEL_RATIO = 0.25;
 const STRIP_HEIGHT = 52;
 const WIDE_LAYOUT = 640;
+// 타워를 놓을 수 있는 땅 표시: 칸 크기(px), 색, 안쪽·테두리 진하기(0~255)
+const BUILD_ZONE = Object.freeze({ cell: 3, color: Object.freeze([77, 240, 166]), fillAlpha: 52, blocked: [255, 93, 115, 70], edgeAlpha: 210 });
 const STAGE_ART = loadArt('/art/defense-stage.webp');
 // 그림 속 방패 돔(컴퓨터) 중심과 반지름(그림 크기 비율)
 const ART_DOME = Object.freeze({ x: 0.502, y: 0.846, radius: 0.117 });
@@ -390,7 +392,7 @@ export class DefenseRenderer {
     } else if (type === 'place-denied') {
       const point = this.toScreen(payload);
       juice.ring(point.x, point.y, { color: SCENE.danger, radius: 26, width: 3, life: 0.3 });
-      juice.popup(point.x, point.y - 18, { path: '길 위 ✕', computer: '컴퓨터 옆 ✕', blocked: '겹침 ✕', outside: '밖 ✕', 'max-level': 'MAX', 'max-towers': '가득', coins: '코인 부족' }[payload.reason] ?? '✕', { color: SCENE.danger, size: 13, life: 0.7 });
+      juice.popup(point.x, point.y - 18, { path: '길 위 ✕', computer: '컴퓨터 옆 ✕', blocked: '너무 가깝다', outside: '밖 ✕', 'max-level': 'MAX', 'max-towers': '가득', coins: '코인 부족' }[payload.reason] ?? '✕', { color: SCENE.danger, size: 13, life: 0.7 });
     } else if (type === 'shop-denied') {
       juice.shake(0.12);
       const reasons = { coins: `코인 부족 (${payload.price}🪙)`, 'no-slot': '설치·업그레이드할 자리가 없다', full: '체력이 가득하다' };
@@ -1000,9 +1002,8 @@ export class DefenseRenderer {
     if (!mode) return;
     const label = TOWER_TYPES[mode.tower].label;
     const left = Math.max(0, mode.until - engine.gameTime);
-    const text = width < 560
-      ? `${label} ${mode.upgrade ? '업그레이드' : '설치'}: 빈 곳 탭 · 번호 키 · ${Math.ceil(left)}s`
-      : `${label} ${mode.upgrade ? '업그레이드할' : '설치할'} 곳을 누르거나 번호 키(자리 표시)를 누른다 · Esc 취소 · ${Math.ceil(left)}s`;
+    const action = mode.upgrade ? '강화할 타워를 누른다' : '초록 땅을 누르면 세운다';
+    const text = width < 560 ? `${label}: ${action} · ${Math.ceil(left)}초` : `${label}: 마우스로 ${action} · Esc 취소 · ${Math.ceil(left)}초`;
     context.font = canvasFont(12, 'ui', 600);
     const textWidth = context.measureText(text).width + 24;
     const center = this.field().left + this.field().width / 2;
@@ -1018,14 +1019,11 @@ export class DefenseRenderer {
     context.fillText(text, center, HUD_HEIGHT + 14);
   }
 
-  // 설치 모드: 고를 수 있는 자리 위에 낱말
+  // 설치 모드: 강화할 수 있는 타워 표시
   drawSpotLabels(context, engine) {
-    const narrow = this.surface.width < 520;
     for (const spot of engine.spots) {
       const { x, y } = this.toScreen(spot);
-      const spotRadius = 20 * this.unit();
-      recordRect(context, `spot-${spot.hotkey}`, x - spotRadius, y - spotRadius - 18 * this.unit(), spotRadius * 2, spotRadius * 2 + 18 * this.unit());
-      // 추천 자리 표시: 타워 색으로 맥박치는 육각 테두리
+      // 타워 색으로 맥박치는 육각 테두리
       const pulse = 0.5 + 0.5 * Math.sin(wallSeconds() * 6 + spot.id);
       context.save();
       context.strokeStyle = TOWER_STYLE[engine.buildMode?.tower] ?? this.accent;
@@ -1041,21 +1039,21 @@ export class DefenseRenderer {
       context.closePath();
       context.stroke();
       context.restore();
-      // 번호 배지(그 숫자 키를 누르면 여기에 설치·업그레이드)
+      // 강화 표시
       const color = TOWER_STYLE[engine.buildMode?.tower] ?? this.accent;
       const badgeY = y - 26 * this.unit();
       context.fillStyle = 'rgba(14, 18, 34, 0.92)';
       context.beginPath();
-      context.arc(x, badgeY, narrow ? 9 : 10, 0, Math.PI * 2);
+      context.arc(x, badgeY, 10, 0, Math.PI * 2);
       context.fill();
       context.strokeStyle = color;
       context.lineWidth = 1.5;
       context.stroke();
       context.fillStyle = color;
-      context.font = canvasFont(narrow ? 11 : 12, 'code', 700);
+      context.font = canvasFont(13, 'code', 700);
       context.textAlign = 'center';
       context.textBaseline = 'middle';
-      context.fillText(spot.towerId != null ? `${spot.hotkey}↑` : spot.hotkey, x, badgeY + 0.5);
+      context.fillText('↑', x, badgeY + 0.5);
     }
   }
 
@@ -2010,20 +2008,47 @@ export class DefenseRenderer {
     }
   }
 
-  // 설치 모드: 길 금지 띠를 붉게, 마우스 자리에 유령 타워(놓을 수 있으면 타워 색, 없으면 빨강 ×)
+  // 타워를 놓을 수 있는 땅 전체를 초록으로 칠한 그림. 타워가 늘거나 화면 크기·길이 바뀔 때만 다시 만든다.
+  // 규칙은 엔진의 placementProblem 그대로라, 칠한 곳은 누르면 반드시 지어진다. O(칸 수 × (길 구간 + 타워 수))
+  buildZone(engine) {
+    const field = this.field();
+    const columns = Math.max(1, Math.round(field.width / BUILD_ZONE.cell));
+    const rows = Math.max(1, Math.round(field.height / BUILD_ZONE.cell));
+    const key = [columns, rows, ...engine.towers.map(tower => tower.id)].join(',');
+    if (this.zone?.key === key && this.zone.path === engine.path) return this.zone.canvas;
+    const canvas = Object.assign(document.createElement('canvas'), { width: columns, height: rows });
+    const context = canvas.getContext('2d');
+    const problems = Array.from({ length: columns * rows }, (_, index) =>
+      engine.placementProblem({ x: (index % columns + 0.5) / columns, y: (Math.floor(index / columns) + 0.5) / rows }));
+    const isOpen = (column, row) => column >= 0 && row >= 0 && column < columns && row < rows && !problems[row * columns + column];
+    const image = context.createImageData(columns, rows);
+    for (let index = 0; index < problems.length; index++) {
+      // 세운 타워 둘레: 너무 가까워서 못 놓는 곳은 빨갛게
+      if (problems[index] === 'blocked') image.data.set(BUILD_ZONE.blocked, index * 4);
+      if (problems[index]) continue;
+      const column = index % columns, row = Math.floor(index / columns);
+      const edge = !isOpen(column - 1, row) || !isOpen(column + 1, row) || !isOpen(column, row - 1) || !isOpen(column, row + 1);
+      image.data.set([...BUILD_ZONE.color, edge ? BUILD_ZONE.edgeAlpha : BUILD_ZONE.fillAlpha], index * 4);
+    }
+    context.putImageData(image, 0, 0);
+    this.zone = { key, path: engine.path, canvas, goodSpot: engine.suggestedSpots()[0] ?? null };
+    return canvas;
+  }
+
+  // 설치 모드: 놓을 수 있는 땅 전체를 초록으로, 마우스 자리에 유령 타워(놓을 수 있으면 타워 색, 없으면 빨강 ×)
   drawBuildPreview(context, engine) {
     const mode = engine.buildMode;
     if (!mode) return;
-    const points = (engine.path?.points ?? DEFENSE_PATH).map(point => this.toScreen(point));
-    context.save();
-    context.strokeStyle = 'rgba(255, 77, 109, 0.14)';
-    context.lineWidth = this.pathWidth() + 26;
-    context.lineJoin = 'round';
-    context.lineCap = 'round';
-    context.beginPath();
-    points.forEach((point, index) => (index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y)));
-    context.stroke();
-    context.restore();
+    if (!mode.upgrade) {
+      const field = this.field();
+      context.drawImage(this.buildZone(engine), field.left, field.top, field.width, field.height);
+      // 따라 하기가 가리킬 좋은 자리 하나
+      if (this.zone.goodSpot) {
+        const { x, y } = this.toScreen(this.zone.goodSpot);
+        const radius = 20 * this.unit();
+        recordRect(context, 'build-spot', x - radius, y - radius, radius * 2, radius * 2);
+      }
+    }
     if (!this.pointer) return;
     const field = this.toField(this.pointer.x, this.pointer.y);
     const sameTower = engine.towers.find(tower => tower.type === mode.tower && Math.hypot((tower.x - field.x) * this.field().width, (tower.y - field.y) * this.field().height) < 26);
