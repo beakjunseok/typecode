@@ -43,6 +43,7 @@ import { createUi, TIER_COLORS } from './ui.js';
 import { getWeekLabel } from './week.js';
 import { createShop } from './shop-view.js';
 import { createGuide } from './guide.js';
+import { barZoom, designZoom, playFrame } from './play-frame.js';
 import { createPauseClock } from './pause-clock.js';
 import { createCloudSave } from './cloud-save.js';
 import { LEVEL_SPEEDS, levelForSpeed, suggestedLevel } from './suggested-level.js';
@@ -790,7 +791,7 @@ async function flushBalanceReport() {
 
 function handleFinish(summary) {
   // 판이 끝나면 숨겼던 메뉴를 다시 보여 준다(결과창·랭킹)
-  queueMicrotask(updateMobilePlay);
+  queueMicrotask(updateImmersive);
   try {
     queueBalanceReport(summary);
   } catch (error) {
@@ -875,6 +876,7 @@ function showLastResult() {
 function renderStats() {
   const engine = run.engine;
   if (!engine) return;
+  updateImmersive();
   document.getElementById('pauseButton').disabled = engine.status !== 'running' || isPvp();
   const snapshot = isArcade() ? engine.snapshot() : engine.snapshot(now());
   ui.renderStats(snapshot);
@@ -1055,7 +1057,8 @@ function bindDefensePointer(canvas) {
   if (!canvas) return;
   const localPoint = event => {
     const rect = canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    const zoom = designZoom(rect.width, rect.height);
+    return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
   };
   const activeRenderer = () => (settings.mode === 'defense' && (run.engine?.buildMode || run.engine?.phase === 'draft' || run.engine?.phase === 'tower-pick' || renderers.defense?.deckRect) && run.engine.status === 'running' ? renderers.defense : null);
   canvas.addEventListener('pointermove', event => {
@@ -2201,41 +2204,69 @@ function showInputNotice(message) {
 
 // 터치 화면(휴대폰·태블릿)인가. 화면 키보드가 게임을 가리는 기기
 const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
-// 휴대폰으로 아케이드·리듬을 치는 중: 위쪽 메뉴·화면 키보드 그림 등을 숨기고 게임 화면만 남긴다(body.mobile-play)
-const isMobilePlay = () => document.body.classList.contains('mobile-play');
+// 게임 중에는 위쪽 메뉴와 화면 키보드를 숨기고 게임이 창을 꽉 채운다(body.immersive).
+// 휴대폰은 자판이 뜨는 순간부터, 컴퓨터는 판이 시작된 뒤부터다. 휴대폰 타자 연습은 메뉴만 숨긴다(body.typing)
+const isImmersive = () => document.body.classList.contains('immersive');
+const PLAY_MARGIN = 4;
 
-function updateMobilePlay() {
-  const playing = isTouchDevice() && isArcade() && document.activeElement === ui.elements.hiddenInput
-    && run.engine?.status !== 'finished';
-  if (playing === isMobilePlay()) return;
-  document.body.classList.toggle('mobile-play', playing);
+function updateImmersive() {
+  const finished = run.engine?.status === 'finished';
+  const typing = isTouchDevice() && document.activeElement === ui.elements.hiddenInput && !finished;
+  const playing = isArcade() && document.body.dataset.screen === 'play' && !run.closingGame && (typing || run.engine?.status === 'running');
+  document.body.classList.toggle('typing', typing && !isArcade());
+  if (playing === isImmersive()) return;
+  document.body.classList.toggle('immersive', playing);
+  document.getElementById('closeGame').textContent = playing ? '멈춤' : '닫기';
   if (!playing) revealActiveTab();
   fitArcadeCanvas();
-  if (playing) requestAnimationFrame(pinArcadeStage);
 }
 
-// 게임 화면 윗변을 보이는 영역 맨 위에 맞춘다
-function pinArcadeStage() {
-  const stage = ui.elements.arcadeStage;
-  const viewportTop = window.visualViewport?.offsetTop ?? 0;
-  const target = window.scrollY + stage.getBoundingClientRect().top - viewportTop - 4;
-  window.scrollTo({ top: Math.max(0, target), behavior: 'auto' });
-  fitArcadeCanvas();
-}
-
-// 게임 화면 높이: 모바일 키보드가 올라오면(visualViewport 축소) 그만큼 줄여서 입력창이 키보드 바로 위에 오게 한다.
-// 보이는 영역 = [offsetTop, offsetTop + height] (레이아웃 뷰포트 기준)
+// 보이는 영역(휴대폰 자판이 뜨면 그만큼 줄어든다)에 맞춰 게임 크기를 정한다
 function fitArcadeCanvas() {
   if (!isArcade()) return;
+  if (isImmersive()) fitImmersive();
+  else fitInPage();
+}
+
+// 창 전체를 쓴다: 기록 줄 + 캔버스 + 입력 줄을 보이는 영역 가운데에 놓는다
+function fitImmersive() {
+  const viewport = window.visualViewport;
+  const width = (viewport?.width ?? window.innerWidth) - PLAY_MARGIN * 2;
+  const height = (viewport?.height ?? window.innerHeight) - PLAY_MARGIN * 2;
+  document.body.style.setProperty('--bar-zoom', barZoom(width, height).toFixed(2));
+  const statsHeight = document.querySelector('.stats').getBoundingClientRect().height;
+  const barHeight = Math.ceil(statsHeight + (ui.elements.inputBar?.getBoundingClientRect().height || 40)) + 2;
+  suggestPortrait(height);
+  const frame = playFrame({ width, height, barHeight });
+  const top = (viewport?.offsetTop ?? 0) + PLAY_MARGIN + Math.max(0, (height - frame.height - barHeight) / 2);
+  const left = (viewport?.offsetLeft ?? 0) + PLAY_MARGIN + (width - frame.width) / 2;
+  const style = document.body.style;
+  style.setProperty('--play-left', `${Math.round(left)}px`);
+  style.setProperty('--play-width', `${frame.width}px`);
+  style.setProperty('--play-stats-top', `${Math.round(top)}px`);
+  style.setProperty('--play-top', `${Math.round(top + statsHeight)}px`);
+  ui.elements.arcadeCanvas.style.height = `${frame.height}px`;
+}
+
+// 휴대폰을 가로로 들면 자판이 화면을 거의 다 가린다. 한 번만 알려 준다
+const CRAMPED_HEIGHT = 260;
+let portraitSuggested = false;
+function suggestPortrait(height) {
+  if (portraitSuggested || !isTouchDevice() || height >= CRAMPED_HEIGHT) return;
+  portraitSuggested = true;
+  showInputNotice('세로로 들면 더 크게 보인다');
+}
+
+// 시작 전: 메뉴 아래 남은 높이에 맞춘다
+function fitInPage() {
   const canvas = ui.elements.arcadeCanvas;
   const viewport = window.visualViewport;
   const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-  const top = isMobilePlay() ? Math.max(viewport?.offsetTop ?? 0, canvas.getBoundingClientRect().top) : canvas.getBoundingClientRect().top;
-  const reserved = (ui.elements.inputBar?.offsetHeight || 40) + (isMobilePlay() ? 6 : 34);
-  const available = Math.round(visibleBottom - Math.max(0, top) - reserved);
+  const reserved = (ui.elements.inputBar?.offsetHeight || 40) + 34;
+  const available = Math.round(visibleBottom - Math.max(0, canvas.getBoundingClientRect().top) - reserved);
   const narrow = window.innerWidth < NARROW_WIDTH;
-  const minimum = isMobilePlay() ? 200 : narrow ? 300 : 360;
-  const height = Math.max(minimum, Math.min(narrow ? 640 : 560, available));
+  const tallest = narrow ? 640 : Math.max(560, Math.round(canvas.clientWidth * 0.56));
+  const height = Math.max(narrow ? 300 : 360, Math.min(tallest, available));
   if (Math.abs(canvas.clientHeight - height) > 2) canvas.style.height = `${height}px`;
 }
 
@@ -2253,19 +2284,9 @@ function focusTypingArea() {
   if (document.activeElement === ui.elements.hiddenInput) return;
   resetInputBuffer();
   ui.elements.hiddenInput.focus({ preventScroll: true });
-  // 모바일: 키보드가 올라온 뒤 게임 화면이 보이도록 맞추고 높이를 다시 잰다(키보드 애니메이션이 끝날 즈음 한 번 더)
-  if (isArcade()) {
-    for (const delay of [350, 700]) {
-      setTimeout(() => {
-        if (isMobilePlay()) pinArcadeStage();
-        else {
-          // 데스크톱은 위쪽 버튼이 보이게 두고 게임 높이만 맞춘다
-          if (isTouchDevice()) ui.elements.arcadeStage.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-          fitArcadeCanvas();
-        }
-      }, delay);
-    }
-  }
+  // 모바일: 자판이 다 올라온 뒤 크기를 다시 잰다
+  if (isArcade()) for (const delay of [350, 700]) setTimeout(fitArcadeCanvas, delay);
+  else if (isTouchDevice()) window.scrollTo({ top: 0 });
 }
 
 // 게임 중에 입력창 포커스가 빠지면(화면 다른 곳을 눌렀을 때) 곧바로 되돌린다.
@@ -2331,7 +2352,8 @@ function bindCloseGame() {
     run.closingGame = true;
     ui.elements.hiddenInput.blur();
     if (confirmLeavePvp()) showPvpMenu();
-    document.body.classList.remove('mobile-play');
+    document.body.classList.remove('immersive');
+    document.getElementById('closeGame').textContent = '닫기';
     revealActiveTab();
     fitArcadeCanvas();
     setTimeout(() => { run.closingGame = false; }, 300);
@@ -2344,7 +2366,7 @@ function updateFocusState() {
     finished: run.engine.status === 'finished',
     arcade: isArcade()
   });
-  updateMobilePlay();
+  updateImmersive();
   // 리듬은 시작 전 안내를 곡 선택 화면이 대신한다
   if (settings.mode === 'rhythm' && run.engine.status === 'ready') ui.elements.arcadeOverlay.hidden = true;
   updateSongSelect();
@@ -2825,7 +2847,8 @@ function quitToHome() {
   lobby.hide();
   stopRoomListPolling();
   showScreen('home');
-  updateMobilePlay();
+  updateImmersive();
+  updateImmersive();
   run.closingGame = false;
   window.scrollTo({ top: 0 });
 }
@@ -3033,10 +3056,10 @@ function bindEvents() {
   elements.arcadeCanvas.addEventListener('mousedown', event => {
     if (isArcade() && run.engine?.status === 'running') event.preventDefault();
   });
-  window.visualViewport?.addEventListener('resize', () => {
-    fitArcadeCanvas();
-    if (isMobilePlay()) requestAnimationFrame(pinArcadeStage);
-  });
+  window.visualViewport?.addEventListener('resize', fitArcadeCanvas);
+  // 안내 글이 길어 입력 줄이 두 줄이 되면 그만큼 게임 그림을 줄인다
+  if (typeof ResizeObserver === 'function' && elements.inputBar) new ResizeObserver(fitArcadeCanvas).observe(elements.inputBar);
+  window.visualViewport?.addEventListener('scroll', fitArcadeCanvas);
   window.addEventListener('resize', fitArcadeCanvas);
   elements.inputBar?.addEventListener('click', focusTypingArea);
 }

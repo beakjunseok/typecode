@@ -1,6 +1,7 @@
 // 아케이드 캔버스 공통 도구: 고해상도(DPR) 캔버스, 토큰 라벨, 파티클, HUD(생명·아이템 게이지).
 // 2D 컨텍스트가 없는 환경(테스트용 가상 DOM 등)에서는 모든 그리기가 아무 일도 하지 않는다.
 import { TOKEN_KINDS } from './tokens.js';
+import { designZoom } from './play-frame.js';
 
 export const LABEL_FONT = "600 14px 'Icons', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
 // 캔버스 글꼴 역할: display = Galmuri11 픽셀 글꼴(12px 격자라 12의 배수에서 또렷함), ui = Pretendard, code = JetBrains Mono
@@ -22,22 +23,28 @@ export function seededRandom(seed) {
   };
 }
 const MAX_PARTICLES = 400;
+// 아주 큰 화면에서도 매 프레임 칠할 점의 수를 이만큼으로 묶는다
+const MAX_CANVAS_PIXELS = 4200000;
 
 export function setupCanvas(canvas) {
   const context = canvas?.getContext?.('2d') ?? null;
+  // width·height는 그리는 코드가 쓰는 크기(화면 크기 ÷ zoom), ratio는 그 1칸이 차지하는 실제 점 수
   // maxRatio: 화면 배율 상한(기본 2). 느린 기기에서는 낮춰 픽셀 수를 줄인다
-  const surface = { canvas, context, width: 0, height: 0, ratio: 1, maxRatio: 2 };
+  const surface = { canvas, context, width: 0, height: 0, ratio: 1, zoom: 1, maxRatio: 2 };
   const resize = () => {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const ratio = Math.min(globalThis.devicePixelRatio || 1, surface.maxRatio);
-    const width = Math.max(1, Math.round(rect.width));
-    const height = Math.max(1, Math.round(rect.height));
+    const zoom = designZoom(rect.width, rect.height);
+    const sharpness = Math.min(globalThis.devicePixelRatio || 1, surface.maxRatio, Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, rect.width * rect.height)));
+    const ratio = sharpness * zoom;
+    const width = Math.max(1, Math.round(rect.width / zoom));
+    const height = Math.max(1, Math.round(rect.height / zoom));
     // 크기가 같으면 캔버스를 다시 할당하지 않는다(매 프레임 호출돼도 비용 없음).
     if (width === surface.width && height === surface.height && ratio === surface.ratio) return;
     surface.width = width;
     surface.height = height;
     surface.ratio = ratio;
+    surface.zoom = zoom;
     canvas.width = Math.round(surface.width * ratio);
     canvas.height = Math.round(surface.height * ratio);
     context?.setTransform(ratio, 0, 0, ratio, 0, 0);

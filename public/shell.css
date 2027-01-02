@@ -424,7 +424,6 @@ tr.me td { color: var(--blue); font-weight: 700; }
   #keyboardToggle { font-size: 12px; } .battery-prep { bottom: 78px; }
 }
 body:not([data-mode='practice'], [data-mode='throw']) .timer-bar { display: none; }
-body.mobile-play .tabs { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .cap-demo *, .guide-picture *, .key.next { animation: none !important; }
@@ -467,4 +466,32 @@ body.mobile-play .tabs { display: none; }
   .shop-list { grid-template-columns: 1fr; }
   .home-tools > button { flex-direction: column; gap: 4px !important; font-size: 13px !important; }
   .my-board > span:last-child { flex-direction: column; gap: 4px; }
+}
+
+/* ---------- 게임 중: 창을 꽉 채운다. 자리는 main.js의 fitImmersive가 정한다 ---------- */
+body.immersive { overflow: hidden; }
+body.immersive::before { content: ''; position: fixed; inset: 0; z-index: 4; background: var(--desk); }
+body.immersive :is(header, .tabs, .controls, .timer-bar, .keyboard-section, .board, .dev-log, #arcadeStage > .tabbar) { display: none !important; }
+body.immersive #arcadeStage { position: fixed; z-index: 5; margin: 0; top: var(--play-top); left: var(--play-left); width: var(--play-width); box-sizing: border-box; }
+body.immersive[data-mode] .stats { position: fixed; z-index: 5; margin: 0; top: var(--play-stats-top); left: var(--play-left); width: var(--play-width); box-sizing: border-box; padding: 5px 8px 7px; }
+body.immersive .overlay { inset-block-start: 0; }
+body.immersive #inputBar, body.immersive .stats > .stat { zoom: var(--bar-zoom, 1); }
+body.typing :is(header, .tabs, .controls, .keyboard-section, .board) { display: none !important; }
+@media (max-width: 760px) {
+  body.immersive .stats .stat, body.immersive .stats .stat:first-child { flex-direction: row; gap: 5px; align-items: baseline; }
+  body.immersive .stats .stat .value { font-size: 15px; } body.immersive .stats .stat .label { font-size: 11px; }
+}
+/* 가로로 든 휴대폰: 기록 줄을 빼고 입력 줄을 낮춘다 */
+@media (max-height: 419px) {
+  body.immersive[data-mode] .stats { display: none; }
+  body.immersive .input-bar { min-height: 40px; padding: 2px 10px; font-size: 20px; }
+  body.immersive .input-bar .dock-word { font-size: 18px; } body.immersive .input-bar .caret { height: 22px; } body.immersive .input-bar .close-game { height: 32px; padding-block: 0; }
+  body.typing .stats { margin: 0; } body.typing :is(.history, .combo-meter, #stage > .tabbar) { display: none; }
+  body.typing { padding-top: 4px; } body.typing .track { padding-block: 4px; } body.typing .current { font-size: 30px; } body.typing .queue span:nth-child(n+3) { display: none; }
+  body.typing .code-view { max-height: 120px; }
+}
+/* 큰 모니터: 처음 화면과 연습도 함께 커진다 */
+@media (min-width: 1700px) and (min-height: 860px) {
+  .app { max-width: 1280px; } .home { zoom: 1.25; }
+  .current { font-size: 56px; } .history, .queue { font-size: 24px; } .code-view { font-size: 23px; line-height: 38px; max-height: 560px; }
 }
