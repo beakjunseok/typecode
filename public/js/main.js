@@ -175,6 +175,7 @@ const settings = {
   languageKey: LANGUAGES[preferences.get('lang', 'javascript')] ? preferences.get('lang', 'javascript') : 'javascript',
   durationSeconds: DURATIONS.includes(preferences.get('duration', 60)) ? preferences.get('duration', 60) : 60,
   codePiece: preferences.get('codePiece', 'stars'),
+  enlarged: preferences.get('enlarged', false) === true,
   practiceVariant: PRACTICE_VARIANTS.includes(preferences.get('practiceVariant', 'timed')) ? preferences.get('practiceVariant', 'timed') : 'timed',
   // 직접 고른 적이 없으면 연습 타수에 맞춘다(처음이면 쉬움)
   level: DIFFICULTY_LEVELS[preferences.get('level', null)] ? Number(preferences.get('level', null)) : suggestedLevel(preferences.get('skill', null)?.runs),
@@ -2205,18 +2206,19 @@ function showInputNotice(message) {
 // 터치 화면(휴대폰·태블릿)인가. 화면 키보드가 게임을 가리는 기기
 const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 // 게임 중에는 위쪽 메뉴와 화면 키보드를 숨기고 게임이 창을 꽉 채운다(body.immersive).
-// 휴대폰은 자판이 뜨는 순간부터, 컴퓨터는 판이 시작된 뒤부터다. 휴대폰 타자 연습은 메뉴만 숨긴다(body.typing)
+// 휴대폰은 자판이 화면을 가리므로 늘 그렇게 하고, 컴퓨터는 '화면 확대'를 켠 사람만 판이 시작된 뒤에 한다. 휴대폰 타자 연습은 메뉴만 숨긴다(body.typing)
 const isImmersive = () => document.body.classList.contains('immersive');
 const PLAY_MARGIN = 4;
 
 function updateImmersive() {
   const finished = run.engine?.status === 'finished';
   const typing = isTouchDevice() && document.activeElement === ui.elements.hiddenInput && !finished;
-  const playing = isArcade() && document.body.dataset.screen === 'play' && !run.closingGame && (typing || run.engine?.status === 'running');
+  const running = run.engine?.status === 'running';
+  const playing = isArcade() && document.body.dataset.screen === 'play' && !run.closingGame && (typing || (running && (isTouchDevice() || settings.enlarged)));
+  document.getElementById('closeGame').textContent = running && !isPvp() ? '멈춤' : '닫기';
   document.body.classList.toggle('typing', typing && !isArcade());
   if (playing === isImmersive()) return;
   document.body.classList.toggle('immersive', playing);
-  document.getElementById('closeGame').textContent = playing ? '멈춤' : '닫기';
   if (!playing) revealActiveTab();
   fitArcadeCanvas();
 }
@@ -2337,6 +2339,26 @@ function bindGuide() {
 }
 
 // 아래쪽 단추: 치는 중이면 멈추고(이어하기·그만하기를 고른다), 아니면 처음 화면으로 돌아간다
+// 컴퓨터의 '화면 확대' 단추. 치는 도중에 눌러도 판이 끊기지 않는다
+function bindEnlarge() {
+  const button = document.getElementById('enlargeGame');
+  const render = () => {
+    button.hidden = isTouchDevice();
+    button.textContent = settings.enlarged ? '원래 크기' : '화면 확대';
+    button.setAttribute('aria-pressed', String(settings.enlarged));
+  };
+  button.addEventListener('pointerdown', event => event.stopPropagation());
+  button.addEventListener('mousedown', event => event.preventDefault());
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    settings.enlarged = !settings.enlarged;
+    preferences.set('enlarged', settings.enlarged);
+    render();
+    updateImmersive();
+  });
+  render();
+}
+
 function bindCloseGame() {
   const button = document.getElementById('closeGame');
   if (!button) return;
@@ -3046,6 +3068,7 @@ function bindEvents() {
   elements.hiddenInput.addEventListener('focus', updateFocusState);
   elements.hiddenInput.addEventListener('blur', keepGameFocus);
   bindPause();
+  bindEnlarge();
   bindCloseGame();
   bindGuide();
   // 게임 화면(캔버스)을 터치해도 입력창 포커스가 빠지지 않게: 터치 기본 동작(포커스 이동·흉내 마우스)을 막는다.
