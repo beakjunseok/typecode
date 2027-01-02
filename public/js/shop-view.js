@@ -71,7 +71,7 @@ export function createShop({ getState, commit, sound }) {
     const result = owned ? useGoods(state, goods.id) : buyGoods(state, goods.id);
     if (!result.ok) return;
     commit(result.state);
-note.textContent = owned ? '' : '샀다. 바로 바뀌었다.';
+    note.textContent = owned ? '' : '샀다. 바로 바뀌었다.';
     wear();
     if (goods.type === 'sound') listen(goods.id);
     else sound.play('click');
@@ -125,5 +125,5 @@ note.textContent = owned ? '' : '샀다. 바로 바뀌었다.';
     close();
   }, true);
   wear();
-  return { open, close, isOpen: () => !modal.hidden };
+  return { open, close, wear, isOpen: () => !modal.hidden };
 }

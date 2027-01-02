@@ -13,7 +13,9 @@ const PUT_OPTIONS = Object.freeze({ access: 'public', addRandomSuffix: false, al
 // 보드 이름: 예전 주간 경로(lb-…)와 겹치지 않는 새 이름이라 익명 기록은 새 랭킹에 나오지 않는다
 export function rankBoard(mode, level = null) {
   const resolved = resolveMode(mode);
-  const suffix = MODES[resolved].leveled ? `-l${level ?? 2}` : '';
+  // 리듬의 매우 어려움은 난이도를 나누기 전부터 쓰던 이름 그대로다
+  const rhythmSuffix = resolved === 'rhythm' && level && level !== 4 ? `-l${level}` : '';
+  const suffix = MODES[resolved].leveled ? `-l${level ?? 2}` : rhythmSuffix;
   return `rank-${resolved}${suffix}`;
 }
 

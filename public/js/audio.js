@@ -100,6 +100,8 @@ export class SoundEngine {
     this.keySound = 'sound-default';
     this.volume = volume;
     this.context = null;
+    // 게임을 멈춘 동안 true: 소리를 내려 해도 오디오를 다시 켜지 않는다
+    this.held = false;
     this.master = null;
     this.noiseBuffer = null;
   }
@@ -111,7 +113,7 @@ export class SoundEngine {
   // 첫 사용자 입력 이후에만 생성된다(브라우저 자동재생 정책). 실패하면 무음으로 동작.
   ensureContext() {
     if (this.context) {
-      if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+      if (this.context.state === 'suspended' && !this.held) this.context.resume().catch(() => {});
       return this.context;
     }
     const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -124,6 +126,13 @@ export class SoundEngine {
     } catch (error) {
       return null;
     }
+  }
+
+  // 오디오 시계까지 통째로 멈췄다 잇는다(박자에 맞춰 예약해 둔 소리도 그 자리에서 선다)
+  hold(held) {
+    this.held = held;
+    if (held) this.context?.suspend().catch(() => {});
+    else this.context?.resume().catch(() => {});
   }
 
   // 출력 그래프: 효과음·BGM(master → compressor)과 키 소리(keyOut → limiter)를 나눈다. 렌더링 테스트에서도 그대로 쓴다

@@ -1234,7 +1234,9 @@ export class BatteryRenderer {
     context.fillStyle = SIDE_STYLE.me.label;
     context.fillText(`${Math.round(ratio('me') * 100)}%`, 74, middle);
 
-    const rivalName = isPvp(engine) ? rivalLabel(engine).slice(0, 8) : engine.persona ? `${PERSONAS[engine.persona].icon} ${PERSONAS[engine.persona].name}` : drainBotFor(engine.level).name;
+    // 좁은 화면에서는 가운데 날씨와 겹치지 않게 상대 그림과 날씨 이름을 뺀다
+    const narrow = width < 480;
+    const rivalName = isPvp(engine) ? rivalLabel(engine).slice(0, narrow ? 4 : 8) : engine.persona ? `${narrow ? '' : `${PERSONAS[engine.persona].icon} `}${PERSONAS[engine.persona].name}` : drainBotFor(engine.level).name;
     this.drawGauge(context, width - 40, middle, ratio('rival'), SIDE_STYLE.rival.label, true);
     context.textAlign = 'right';
     context.fillStyle = SCENE.fog;
@@ -1244,7 +1246,7 @@ export class BatteryRenderer {
     context.fillText(percentText, width - 52 - context.measureText(rivalName).width, middle);
 
     const weather = WEATHERS[engine.weather];
-    const center = isPvp(engine) ? `${engine.round}판 ${engine.wins.mine}:${engine.wins.theirs}` : engine.persona ? `${weather?.icon ?? ''} ${weather?.name ?? ''}` : `STAGE ${engine.stage}`;
+    const center = isPvp(engine) ? `${engine.round}판 ${engine.wins.mine}:${engine.wins.theirs}` : engine.persona ? narrow ? weather?.icon ?? '' : `${weather?.icon ?? ''} ${weather?.name ?? ''}` : `STAGE ${engine.stage}`;
     context.textAlign = 'center';
     const pillWidth = context.measureText(center).width + 22;
     context.fillStyle = 'rgba(28, 34, 64, 0.95)';

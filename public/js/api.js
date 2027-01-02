@@ -89,7 +89,15 @@ function writeStorage(key, value) {
 
 export const preferences = {
   get: (key, fallbackValue) => readStorage(`typecode:${key}`, fallbackValue),
-  set: (key, value) => writeStorage(`typecode:${key}`, value)
+  set: (key, value) => writeStorage(`typecode:${key}`, value),
+  // 앞글자가 같은 키 이름들
+  keys(prefix) {
+    try {
+      return Object.keys(globalThis.localStorage).filter(key => key.startsWith(`typecode:${prefix}`)).map(key => key.slice('typecode:'.length));
+    } catch {
+      return [];
+    }
+  }
 };
 
 // 모드별 로컬 랭킹. practice는 예전 키를 그대로 써서 기존 기록을 유지한다. 난이도별 모드는 Lv.2 외에 :L레벨을 붙인다

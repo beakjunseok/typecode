@@ -6,7 +6,7 @@
 import { TargetGameEngine } from './target-game.js';
 import { getMultiplier, getTierProgress } from './engine.js';
 import { describeKey } from './keyboard.js';
-import { getSong, RHYTHM_DIFFICULTIES, CHORD_ACCENT_SONGS, audioTimeAtBeat } from './rhythm-songs.js';
+import { getSong, RHYTHM_DIFFICULTIES, DIFFICULTY_ORDER, CHORD_ACCENT_SONGS, audioTimeAtBeat } from './rhythm-songs.js';
 
 export const RHYTHM_RULES = Object.freeze({
   // 기본 곡(beat-compiler.wav)의 템포. 곡마다 bpm·박자가 다르다(rhythm-songs.js)
@@ -176,6 +176,40 @@ export class BeatClock {
   }
 }
 
+// 선율이 성긴 곡은 두 난이도가 거의 같은 악보가 된다. 바로 위 난이도의 DENSITY_STEP배를 넘지 않을 때까지 간격을 벌린다.
+// 반환: minGap·wordRest에 곱할 값. 곡과 난이도마다 한 번만 센다. O(선율 음 수 × 단계)
+const DENSITY_STEP = 0.88;
+const SPACING_STEPS = Object.freeze([1, 1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.65, 1.8, 2, 2.3, 2.7, 3.2, 3.8, 4.5]);
+const TYPICAL_WORD_LENGTH = 6;
+const spacingCache = new Map();
+
+// 여섯 글자 낱말만 나온다고 보고 악보에 놓일 글자 수를 센다
+function countPlacedNotes(song, { minGap, wordRest, grid }, spacing) {
+  const secondsPerBeat = 60 / song.bpm;
+  let lastTime = -Infinity;
+  let count = 0;
+  for (const { beat } of song.melody) {
+    if (Math.abs(beat / grid - Math.round(beat / grid)) > 1e-6) continue;
+    const gap = (count % TYPICAL_WORD_LENGTH === 0 ? Math.max(minGap, wordRest) : minGap) * spacing;
+    if (beat * secondsPerBeat - lastTime < gap) continue;
+    lastTime = beat * secondsPerBeat;
+    count++;
+  }
+  return count;
+}
+
+export function chartSpacing(song, difficultyKey) {
+  const harderKey = DIFFICULTY_ORDER[DIFFICULTY_ORDER.indexOf(difficultyKey) + 1];
+  if (!harderKey) return 1;
+  const key = `${song.id}:${difficultyKey}`;
+  if (!spacingCache.has(key)) {
+    const limit = countPlacedNotes(song, RHYTHM_DIFFICULTIES[harderKey], chartSpacing(song, harderKey)) * DENSITY_STEP;
+    const fits = SPACING_STEPS.find(spacing => countPlacedNotes(song, RHYTHM_DIFFICULTIES[difficultyKey], spacing) <= limit);
+    spacingCache.set(key, fits ?? SPACING_STEPS.at(-1));
+  }
+  return spacingCache.get(key);
+}
+
 export class RhythmEngine extends TargetGameEngine {
   constructor({ getAudioContext = () => null, songId, difficulty = 'normal', narrow = false, rhythmOptions = null, ...options }) {
     const song = getSong(songId);
@@ -231,7 +265,10 @@ export class RhythmEngine extends TargetGameEngine {
     const words = [];
     const notes = [];
     const autoNotes = [];
-    const { minGap, wordRest, grid } = this.chart;
+    const { grid } = this.chart;
+    const spacing = chartSpacing(this.song, this.difficultyKey);
+    const minGap = this.chart.minGap * spacing;
+    const wordRest = this.chart.wordRest * spacing;
     let word = null;
     let characters = [];
     let lastKeyed = -Infinity;

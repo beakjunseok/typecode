@@ -4528,11 +4528,13 @@ export class DefenseRenderer {
     context.textAlign = 'left';
     context.fillStyle = SCENE.ink;
     context.fillText(`WAVE ${engine.wave}/${DEFENSE_RULES.waves}`, 12, middle);
+    // 좁은 화면에서는 코인과 체력이 겹치지 않게 빠르기를 빼고 막대를 줄인다
+    const narrow = width < 480;
     context.fillStyle = SCENE.fog;
-    context.fillText(`♩ ${engine.bpm()}`, 104, middle);
+    if (!narrow) context.fillText(`♩ ${engine.bpm()}`, 104, middle);
     context.fillStyle = SCENE.coin;
-    context.fillText(`🪙 ${engine.coins}`, 160, middle);
-    const barWidth = Math.min(160, width * 0.28);
+    context.fillText(`🪙 ${engine.coins}`, narrow ? 102 : 160, middle);
+    const barWidth = Math.min(160, width * (narrow ? 0.2 : 0.28));
     const left = width - barWidth - 12;
     const ratio = Math.max(0, this.displayHealth / engine.maxHealth);
     context.fillStyle = 'rgba(255, 255, 255, 0.08)';

@@ -11,7 +11,7 @@ export const POST = withErrorHandling(async request => {
     durationSeconds = Number(body.durationSeconds);
     if (!DURATIONS.includes(durationSeconds)) throw new HttpError(422, 'invalid_duration', '지원하지 않는 시간입니다');
   }
-  const level = resolveLevel(mode, body.level);
+  const level = MODES[mode].leveled ? resolveLevel(mode, body.level) : null;
   const difficulty = resolveDifficulty(mode, body.difficulty);
   const { token, session } = issueSessionToken({ mode, language: body.language, durationSeconds, level, difficulty });
   return jsonResponse({ token, mode, level, difficulty, startedAt: session.startedAt });

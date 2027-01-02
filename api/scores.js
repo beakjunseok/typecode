@@ -1,5 +1,5 @@
 import {
-  BOARD_SIZE, HttpError, assertRankedSession, jsonResponse, readJsonBody, resolveMode, resolveLevel, resolveLanguage,
+  BOARD_SIZE, HttpError, jsonResponse, readJsonBody, resolveMode, resolveLevel, rankLevel, resolveLanguage,
   validateSubmission, verifySessionToken, withErrorHandling
 } from './_lib.js';
 import { loadProfile, requestUserId, requireUserId } from './_auth.js';
@@ -26,17 +26,16 @@ export const GET = withErrorHandling(async request => {
     entries: ranked.slice(0, BOARD_SIZE).map((entry, index) => toPublicRankEntry(entry, index, uid)),
     mine: findMine(ranked, uid)
   };
-  return jsonResponse(body, 200, uid ? {} : { 'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=30' });
+  return jsonResponse(body, 200, uid ? {} : { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=30' });
 });
 
-// 점수 제출: 세션 서명(401) → 랭킹 난이도(403) → 값 검증(422) → 로그인(401) → 닉네임(409) → 중복 세션(409)
+// 점수 제출: 세션 서명(401) → 난이도(403) → 값 검증(422) → 로그인(401) → 닉네임(409) → 중복 세션(409)
 // → 신기록이면 덮어쓰고 예전 기록 삭제, 아니면 그대로. 응답에 이번 기록·예전 최고·내 순위를 담는다.
 export const POST = withErrorHandling(async request => {
   const body = await readJsonBody(request);
   const session = verifySessionToken(body.token);
   const mode = resolveMode(session.mode);
-  const level = resolveLevel(mode, session.level);
-  assertRankedSession(mode, session);
+  const level = rankLevel(mode, session);
   const verified = validateSubmission(session, body);
   const uid = requireUserId(request);
   const profile = await loadProfile(uid);

@@ -26,7 +26,7 @@ test('제출 검증: 시간·속도·점수 상한, 서버가 WPM·정확도 재
   assert.equal(verified.accuracy, 95.2);
   const at = session.startedAt + 31000;
   assert.throws(() => lib.validateSubmission(session, base, session.startedAt + 10000), error => error.code === 'too_early');
-  assert.throws(() => lib.validateSubmission(session, base, session.startedAt + 30000 + 11 * 60000), error => error.code === 'session_expired');
+  assert.throws(() => lib.validateSubmission(session, base, session.startedAt + 30000 + 61 * 60000), error => error.code === 'session_expired');
   assert.throws(() => lib.validateSubmission(session, { ...base, correctKeystrokes: 9999, score: 1 }, at), error => error.code === 'implausible_speed');
   assert.throws(() => lib.validateSubmission(session, { ...base, score: 4001 }, at), error => error.code === 'implausible_score');
   assert.throws(() => lib.validateSubmission(session, { ...base, score: -1 }, at), error => error.status === 422);
@@ -141,16 +141,14 @@ test('난이도별 랭킹: throw·battery만 레벨을 받고, Lv.2는 예전 �
   assert.equal(bad.status, 422);
 });
 
-test('랭킹 등록은 가장 어려운 난이도만: Lv.4·EXPERT만 통과, 연습은 제한 없음', async () => {
-  const blocked = error => error.status === 403 && error.code === 'unranked_level';
-  assert.throws(() => lib.assertRankedSession('battery', { level: 3 }), blocked);
-  assert.throws(() => lib.assertRankedSession('defense', {}), blocked, '레벨 없는 예전 세션도 막는다');
-  assert.doesNotThrow(() => lib.assertRankedSession('throw', { level: 4 }));
-  assert.throws(() => lib.assertRankedSession('rhythm', { difficulty: 'hard' }), blocked);
-  assert.throws(() => lib.assertRankedSession('rhythm', {}), blocked);
-  assert.doesNotThrow(() => lib.assertRankedSession('rhythm', { difficulty: 'expert' }));
-  assert.doesNotThrow(() => lib.assertRankedSession('practice', {}));
-  assert.doesNotThrow(() => lib.assertRankedSession('timeattack', {}));
+test('난이도마다 순위표가 따로다: 서명된 난이도로 순위표를 고른다', async () => {
+  assert.equal(lib.rankLevel('battery', { level: 1 }), 1);
+  assert.equal(lib.rankLevel('throw', { level: 4 }), 4);
+  assert.equal(lib.rankLevel('rhythm', { difficulty: 'easy' }), 1);
+  assert.equal(lib.rankLevel('rhythm', { difficulty: 'expert' }), 4);
+  assert.equal(lib.rankLevel('practice', {}), null);
+  assert.throws(() => lib.rankLevel('rhythm', {}), error => error.status === 403 && error.code === 'unranked_level');
+  assert.equal(lib.resolveLevel('rhythm', undefined), 4, '예전 화면은 난이도 없이 물어본다');
 
   const response = await sessionRoute.POST(post({ mode: 'rhythm', language: 'go', difficulty: 'expert' }));
   const body = await response.json();

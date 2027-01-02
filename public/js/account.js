@@ -49,7 +49,7 @@ function loadGoogleScript() {
  * 계정 관리자. elements: 헤더 자리(area), 로그인 창(dialog, googleSlot, nicknameForm, nicknameInput, message, close)
  * onChange(state)는 로그인·닉네임이 바뀔 때마다 불린다.
  */
-export function createAccount(elements, { onChange = () => {}, log = () => {} } = {}) {
+export function createAccount(elements, { onChange = () => {}, beforeLogout = async () => {}, log = () => {} } = {}) {
   const state = { ready: false, configured: false, clientId: null, loggedIn: false, nickname: null };
   let googleInitialized = false;
   let waiters = [];
@@ -126,6 +126,7 @@ export function createAccount(elements, { onChange = () => {}, log = () => {} } 
   }
 
   async function logout() {
+    await beforeLogout();
     try {
       await authApi('POST', { action: 'logout' });
     } catch (error) {
@@ -144,7 +145,7 @@ export function createAccount(elements, { onChange = () => {}, log = () => {} } 
     elements.googleSlot.hidden = view !== 'login';
     elements.title.textContent = view === 'login' ? '구글로 로그인' : state.nickname ? '닉네임 바꾸기' : '닉네임 정하기';
     if (view === 'login') {
-      setMessage(reason || (state.configured ? '로그인하면 기록이 랭킹에 자동 저장된다. 신기록이면 예전 기록을 바꾼다.' : '구글 로그인이 아직 설정되지 않았다(관리자 설정 필요).'), state.configured ? '' : 'warn');
+      setMessage(reason || (state.configured ? '로그인하면 키보드, 포인트, 기록이 계정에 저장되고 순위에도 오른다.' : '구글 로그인이 아직 설정되지 않았다(관리자 설정 필요).'), state.configured ? '' : 'warn');
       renderGoogleButton(elements.googleSlot, { size: 'large', text: 'continue_with' });
     } else {
       elements.nicknameInput.value = state.nickname ?? '';
@@ -165,7 +166,7 @@ export function createAccount(elements, { onChange = () => {}, log = () => {} } 
     if (!state.ready) return;
     if (!state.loggedIn) {
       const button = Object.assign(document.createElement('button'), { type: 'button', className: 'account-login', textContent: '구글 로그인' });
-      button.title = '로그인하면 최고 기록이 랭킹에 자동 저장된다';
+      button.title = '로그인하면 키보드와 포인트가 계정에 저장된다';
       button.addEventListener('click', () => openDialog('login'));
       area.append(button);
       return;

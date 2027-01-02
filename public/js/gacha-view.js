@@ -627,6 +627,7 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
       state = next;
       save();
       refreshButtons();
+      applyEquipped();
     },
     firstClears: () => [...state.firstClears],
     openGacha,

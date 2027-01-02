@@ -13,7 +13,8 @@ import { MAX_POINTS_PER_CHARACTER as DEFENSE_MAX_POINTS_PER_CHARACTER } from '..
 export { DURATIONS, getWeekLabel };
 export const LANGUAGES = LANGUAGE_KEYS;
 export const BOARD_SIZE = 10;
-const MAX_SUBMIT_DELAY_MS = 10 * 60 * 1000;
+// 판을 멈춰 둔 시간도 여기에 들어간다
+const MAX_SUBMIT_DELAY_MS = 60 * 60 * 1000;
 const START_TOLERANCE_MS = 3000;
 const MAX_CHARS_PER_SECOND = 25;
 const MIN_ARCADE_SECONDS = 3;
@@ -34,7 +35,7 @@ export const MODES = Object.freeze({
   // leveled: 난이도(Lv.1~4)마다 랭킹이 따로다
   throw: Object.freeze({ prefix: 'lb-throw', timed: false, leveled: true, maxPointsPerCharacter: THROW_MAX_POINTS_PER_CHARACTER }),
   battery: Object.freeze({ prefix: 'lb-battery', timed: false, leveled: true, maxPointsPerCharacter: BATTERY_MAX_POINTS_PER_CHARACTER }),
-  rhythm: Object.freeze({ prefix: 'lb-rhythm', timed: false, maxPointsPerCharacter: RHYTHM_MAX_POINTS_PER_CHARACTER }),
+  rhythm: Object.freeze({ prefix: 'lb-rhythm', timed: false, defaultLevel: 4, maxPointsPerCharacter: RHYTHM_MAX_POINTS_PER_CHARACTER }),
   defense: Object.freeze({ prefix: 'lb-defense', timed: false, leveled: true, maxPointsPerCharacter: DEFENSE_MAX_POINTS_PER_CHARACTER })
 });
 
@@ -58,10 +59,11 @@ export const filterByLanguage = (entries, language) => (language ? entries.filte
 // 난이도를 나누기 전 기록은 Lv.2(보통) 랭킹으로 이어 쓴다(예전 경로 그대로)
 const LEGACY_LEVEL = 2;
 
-// 난이도별 랭킹 모드면 1~4 정수만 받는다(없으면 Lv.2). 아니면 null
+// 난이도별 랭킹 모드면 1~4 정수만 받는다(없으면 Lv.2, 리듬은 예전에 매우 어려움만 올렸으므로 4). 아니면 null
 export function resolveLevel(mode, rawLevel) {
-  if (!MODES[resolveMode(mode)].leveled) return null;
-  if (rawLevel === undefined || rawLevel === null || rawLevel === '') return LEGACY_LEVEL;
+  const { leveled, defaultLevel = LEGACY_LEVEL } = MODES[resolveMode(mode)];
+  if (!leveled && !MODES[mode].defaultLevel) return null;
+  if (rawLevel === undefined || rawLevel === null || rawLevel === '') return defaultLevel;
   const level = Number(rawLevel);
   if (!LEVELS.includes(level)) throw new HttpError(422, 'invalid_level', '지원하지 않는 난이도입니다');
   return level;
@@ -74,17 +76,12 @@ export function resolveDifficulty(mode, rawDifficulty) {
   return RHYTHM_DIFFICULTY_KEYS.includes(rawDifficulty) ? rawDifficulty : null;
 }
 
-// 랭킹 등록은 가장 어려운 난이도만: 난이도별 모드는 Lv.4, 리듬은 expert. 난이도가 없는 연습 모드는 제한 없음
-export const RANKED_LEVEL = 4;
-export const RANKED_RHYTHM_DIFFICULTY = 'expert';
-export function assertRankedSession(mode, session) {
-  const resolved = resolveMode(mode);
-  if (MODES[resolved].leveled && Number(session.level) !== RANKED_LEVEL) {
-    throw new HttpError(403, 'unranked_level', '랭킹은 매우 어려움만 등록된다');
-  }
-  if (resolved === 'rhythm' && session.difficulty !== RANKED_RHYTHM_DIFFICULTY) {
-    throw new HttpError(403, 'unranked_level', '랭킹은 매우 어려움만 등록된다');
-  }
+// 이 세션이 오를 순위표의 난이도(1~4). 리듬은 서명된 난이도 이름에서, 나머지는 서명된 레벨에서 얻는다. 난이도가 없는 모드는 null
+export function rankLevel(mode, session) {
+  if (resolveMode(mode) !== 'rhythm') return resolveLevel(mode, session.level);
+  const index = RHYTHM_DIFFICULTY_KEYS.indexOf(session.difficulty);
+  if (index < 0) throw new HttpError(403, 'unranked_level', '난이도를 알 수 없는 판은 순위에 올릴 수 없다');
+  return index + 1;
 }
 
 export class HttpError extends Error {

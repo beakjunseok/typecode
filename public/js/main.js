@@ -21,7 +21,7 @@ import { BatteryRenderer } from './battery-view.js';
 import { RhythmEngine, normalizeRhythmOptions, RHYTHM_LANES, RHYTHM_RULES, RHYTHM_GAUGES, laneOfCharacter, lampOrder } from './rhythm-engine.js';
 import { RhythmRenderer } from './rhythm-view.js';
 import { RhythmMusic, midiToFrequency, createPreview } from './rhythm-music.js';
-import { RHYTHM_DIFFICULTIES, SONG_BY_ID, DEFAULT_SONG_ID, getSong } from './rhythm-songs.js';
+import { RHYTHM_DIFFICULTIES, DIFFICULTY_ORDER, SONG_BY_ID, DEFAULT_SONG_ID, getSong } from './rhythm-songs.js';
 import { renderSongSelect, stepSong, stepDifficulty, stepSpeed, LAMP_LABELS, lampOfRecord } from './song-select.js';
 import { createInputDiffer, INPUT_SENTINEL, createShiftTracker } from './input.js';
 import { SoundEngine } from './audio.js';
@@ -43,6 +43,9 @@ import { createUi, TIER_COLORS } from './ui.js';
 import { getWeekLabel } from './week.js';
 import { createShop } from './shop-view.js';
 import { createGuide } from './guide.js';
+import { createPauseClock } from './pause-clock.js';
+import { createCloudSave } from './cloud-save.js';
+import { LEVEL_SPEEDS, levelForSpeed, suggestedLevel } from './suggested-level.js';
 
 const TICK_INTERVAL_MS = 100;
 const NARROW_WIDTH = 520;
@@ -130,6 +133,10 @@ function coachContext() {
   };
 }
 
+// 방금 받은 순위표는 잠깐 다시 쓴다(난이도를 이리저리 바꿔 볼 때 서버를 매번 부르지 않게)
+const BOARD_CACHE_MS = 30000;
+const boardCache = new Map();
+
 // 랭킹 계정(구글 로그인 · 닉네임). 로그인 상태가 바뀌면 순위표를 다시 받고(내 기록 강조),
 // 끝난 판의 결과창이 열려 있고 아직 등록 전이면 그 기록을 바로 등록한다
 const account = createAccount({
@@ -143,8 +150,12 @@ const account = createAccount({
   close: document.getElementById('accountClose')
 }, {
   log: (level, message) => ui.log(level, message),
+  beforeLogout: () => cloudSave.sync(),
   onChange: state => {
     if (!state.ready) return;
+    if (state.loggedIn) cloudSave.start();
+    else cloudSave.stop();
+    boardCache.clear();
     refreshBoard();
     const waitingResult = run.engine?.status === 'finished' && !ui.elements.resultModal.hidden && !run.submitted && !run.submitting;
     if (state.canRank && waitingResult) handleSave(null, { auto: true });
@@ -164,7 +175,8 @@ const settings = {
   durationSeconds: DURATIONS.includes(preferences.get('duration', 60)) ? preferences.get('duration', 60) : 60,
   codePiece: preferences.get('codePiece', 'stars'),
   practiceVariant: PRACTICE_VARIANTS.includes(preferences.get('practiceVariant', 'timed')) ? preferences.get('practiceVariant', 'timed') : 'timed',
-  level: DIFFICULTY_LEVELS[preferences.get('level', 2)] ? Number(preferences.get('level', 2)) : 2,
+  // 직접 고른 적이 없으면 연습 타수에 맞춘다(처음이면 쉬움)
+  level: DIFFICULTY_LEVELS[preferences.get('level', null)] ? Number(preferences.get('level', null)) : suggestedLevel(preferences.get('skill', null)?.runs),
   batteryVariant: preferences.get('batteryVariant', 'ai') === 'pvp' ? 'pvp' : 'ai',
   keyboardVisible: preferences.get('keyboard', true) !== false,
   // 게임(휴대폰 던지기·배터리 구조) 화면의 키보드는 기본으로 숨긴다
@@ -179,7 +191,8 @@ const settings = {
   rhythmLastDeltaMs: Number.isFinite(preferences.get('rhythmLastDelta', null)) ? preferences.get('rhythmLastDelta', null) : null
 };
 const run = { engine: null, generation: 0, sessionPromise: null, submitted: false, submitting: false, tickId: null, frameId: null, highlightId: null, lastTier: 0, powerActive: false, lastImeWarning: 0 };
-const now = () => performance.now();
+const clock = createPauseClock();
+const now = clock.now;
 const modeConfig = () => MODE_CONFIG[settings.mode];
 const isArcade = () => modeConfig().arcade;
 const isTimeAttack = () => settings.mode === 'practice' && settings.practiceVariant === 'timeattack';
@@ -189,27 +202,17 @@ const isCoding = () => settings.mode === 'practice' && settings.practiceVariant 
 const boardMode = () => (isTimeAttack() ? 'timeattack' : settings.mode);
 // 휴대폰 던지기·배터리 구조는 난이도마다 랭킹이 따로다(그 외 모드는 null)
 const LEVELED_BOARDS = Object.freeze(['throw', 'battery', 'defense']);
-// 랭킹 등록은 가장 어려운 난이도(매우 어려움)만. 연습(시간 고정·연장)은 난이도가 없어 그대로
-const RANKED_LEVEL = 4;
-const RANKED_RHYTHM_DIFFICULTY = 'expert';
 // 이번 판 난이도(세션에 서명되는 값)
 const playLevel = (mode = boardMode()) => (LEVELED_BOARDS.includes(mode) ? settings.level : null);
-// 랭킹 보드는 늘 등록 가능한 난이도의 보드를 보여 준다
-const boardLevel = (mode = boardMode()) => (LEVELED_BOARDS.includes(mode) ? RANKED_LEVEL : null);
+// 순위표는 지금 고른 난이도의 것을 보여 준다. 리듬은 난이도 이름을 1~4로 바꾼다
+const boardLevel = (mode = boardMode()) => (mode === 'rhythm' ? DIFFICULTY_ORDER.indexOf(settings.rhythmDifficulty) + 1 : playLevel(mode));
 // 이번 판을 랭킹에 올릴 수 있는가
-function isRankedRun(mode = boardMode()) {
-  if (isDrill() || isCoding()) return false;
-  if (LEVELED_BOARDS.includes(mode)) return settings.level === RANKED_LEVEL;
-  if (mode === 'rhythm') return settings.rhythmDifficulty === RANKED_RHYTHM_DIFFICULTY;
-  return true;
-}
-const UNRANKED_NOTE = mode => (isDrill() ? '훈련은 순위에 올리지 않는다.' : isCoding() ? '코드 쓰기는 순위에 올리지 않는다.' : mode === 'rhythm'
-  ? '랭킹은 매우 어려움만 등록된다. 포인트와 개인 기록은 쌓인다.'
-  : `랭킹은 ${DIFFICULTY_LEVELS[RANKED_LEVEL]?.label ?? '매우 어려움'}만 등록된다. 포인트와 개인 기록은 쌓인다.`);
+const isRankedRun = () => !isDrill() && !isCoding();
+const unrankedNote = () => (isDrill() ? '훈련은 순위에 올리지 않는다.' : '코드 쓰기는 순위에 올리지 않는다.');
 // 랭킹은 언어마다 따로다: 제목에 언어도 붙인다
 const boardLabel = (mode = boardMode(), level = boardLevel(mode), language = settings.languageKey) => {
   const head = `${BOARD_LABELS[mode] ?? mode} ${LANGUAGES[language]?.label ?? language}`;
-  return level ? `${head} ${DIFFICULTY_LEVELS[level]?.label ?? `Lv.${level}`} 기록만 올라간다` : head;
+  return level ? `${head} ${DIFFICULTY_LEVELS[level]?.label ?? ''}` : head;
 };
 // 배터리 구조 PvP(친구와 1:1). 연결·경기 단계는 pvp 객체 하나에 모은다
 const isPvp = () => settings.mode === 'battery' && settings.batteryVariant === 'pvp';
@@ -560,7 +563,7 @@ async function handleSave(event, { auto = false } = {}) {
   const engine = run.engine;
   if (!engine || engine.status !== 'finished' || run.submitted || run.submitting || engine.score <= 0) return;
   if (!isRankedRun()) {
-    ui.setSaveStatus(UNRANKED_NOTE(boardMode()), 'warn');
+    ui.setSaveStatus(unrankedNote(), 'warn');
     return;
   }
   const generation = run.generation;
@@ -596,6 +599,7 @@ async function handleSave(event, { auto = false } = {}) {
     const result = await submitScore(buildSubmission(summary, token, nickname));
     if (generation !== run.generation) return;
     run.submitted = true;
+    boardCache.clear();
     ui.renderBoard(result.entries, { isLive: true, mine: result.mine, signedIn: true, modeLabel: boardLabel(mode, level) });
     ui.setSaveButton({ label: result.improved ? '신기록 저장됨' : '등록 완료', disabled: true });
     const rankText = result.myRank ? ` · 전체 ${result.myRank}위` : '';
@@ -641,8 +645,12 @@ async function refreshBoard() {
   const modeLabel = boardLabel(mode, level, language);
   // 응답이 오는 사이 모드·난이도·언어를 바꿨으면 그리지 않는다
   const stale = () => mode !== boardMode() || level !== boardLevel() || language !== settings.languageKey;
+  const key = `${mode}:${level}:${language}`;
+  const cached = boardCache.get(key);
   try {
-    const result = await fetchBoard(mode, level, language);
+    const fresh = cached && Date.now() - cached.at < BOARD_CACHE_MS;
+    const result = fresh ? cached.result : await fetchBoard(mode, level, language);
+    if (!fresh) boardCache.set(key, { at: Date.now(), result });
     if (stale()) return;
     ui.renderBoard(result.entries, { isLive: true, mine: result.mine, signedIn: account.state().loggedIn, modeLabel });
   } catch (error) {
@@ -711,11 +719,18 @@ function resultHeading(summary) {
   return {};
 }
 
-// 결과창 머리 + 랭킹 등록 가능 여부(가장 어려운 난이도가 아니면 등록 폼을 숨기고 안내)
+// 진 판이 타수에 비해 어려운 난이도였으면 낮춰 보라고 알려 준다
+function withLevelAdvice(heading, summary) {
+  const better = levelForSpeed(summary.charactersPerMinute);
+  if (!LEVELED_BOARDS.includes(summary.mode) || arcadeWon(summary) || better >= settings.level) return heading;
+  return { ...heading, subtitle: `${heading.subtitle}\n지금 타수에는 ${DIFFICULTY_LEVELS[better].label}이 맞는다.` };
+}
+
+// 결과창 머리 + 랭킹 등록 가능 여부(훈련·코드 쓰기는 등록 폼을 숨기고 안내)
 function resultOptions(summary) {
-  const heading = resultHeading(summary);
+  const heading = withLevelAdvice(resultHeading(summary), summary);
   if (heading.saveable === false || isRankedRun()) return heading;
-  return { ...heading, saveable: false, unsavedNote: UNRANKED_NOTE(boardMode()) };
+  return { ...heading, saveable: false, unsavedNote: unrankedNote() };
 }
 
 // 모드별 개인 최고 점수를 기기에 저장하고, 이번 판이 그 기록을 넘었는지 돌려준다(첫 판은 0점이 아니면 기록)
@@ -860,6 +875,7 @@ function showLastResult() {
 function renderStats() {
   const engine = run.engine;
   if (!engine) return;
+  document.getElementById('pauseButton').disabled = engine.status !== 'running' || isPvp();
   const snapshot = isArcade() ? engine.snapshot() : engine.snapshot(now());
   ui.renderStats(snapshot);
   if (!isArcade()) {
@@ -909,6 +925,126 @@ function startFrameLoop() {
   };
   run.frameId = requestAnimationFrame(loop);
 }
+
+// ---------- 멈추기 ----------
+const RESUME_COUNT_SECONDS = 3;
+const pause = { countTimer: null };
+const canPause = () => run.engine?.status === 'running' && !isPvp() && document.body.dataset.screen === 'play';
+
+// 게임 시계와 화면, 소리를 세우고 멈춤 창을 연다. 친구와 하는 대결은 상대가 있으므로 멈추지 않는다
+function pauseRun() {
+  if (!canPause()) return false;
+  cancelResumeCount();
+  clock.pause();
+  cancelAnimationFrame(run.frameId);
+  if (settings.mode === 'rhythm') sound.hold(true);
+  else bgm.stop();
+  document.getElementById('pauseModal').hidden = false;
+  ui.elements.hiddenInput.blur();
+  document.getElementById('pauseResume').focus({ preventScroll: true });
+  return true;
+}
+
+function cancelResumeCount() {
+  clearInterval(pause.countTimer);
+  pause.countTimer = null;
+  document.getElementById('pauseCount').hidden = true;
+}
+
+// 멈춤을 완전히 푼다(이어서 하거나 새 판을 시작할 때)
+function endPause() {
+  cancelResumeCount();
+  document.getElementById('pauseModal').hidden = true;
+  if (!clock.isPaused()) return;
+  clock.resume();
+  sound.hold(false);
+}
+
+// 이어하기: 게임은 셋을 센 뒤에, 연습은 첫 글자를 치는 순간 시계가 다시 간다
+function resumeRun() {
+  if (!clock.isPaused() || pause.countTimer) return;
+  document.getElementById('pauseModal').hidden = true;
+  focusTypingArea();
+  if (!isArcade()) return;
+  const count = document.getElementById('pauseCount');
+  let left = RESUME_COUNT_SECONDS;
+  count.textContent = left;
+  count.hidden = false;
+  pause.countTimer = setInterval(() => {
+    left--;
+    count.textContent = left;
+    if (left > 0) return;
+    endPause();
+    startFrameLoop();
+  }, 1000);
+}
+
+function bindPause() {
+  const modal = document.getElementById('pauseModal');
+  document.getElementById('pauseButton').addEventListener('click', pauseRun);
+  document.getElementById('pauseResume').addEventListener('click', resumeRun);
+  document.getElementById('pauseRestart').addEventListener('click', () => {
+    resetGame();
+    focusTypingArea();
+  });
+  document.getElementById('pauseQuit').addEventListener('click', quitToHome);
+  // Esc로 멈추고 Esc로 잇는다. 위에 다른 창(방법·상점 등)이 떠 있으면 그 창이 먼저 쓴다
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
+    if (!modal.hidden && document.querySelectorAll('.modal:not([hidden])').length === 1) {
+      event.preventDefault();
+      resumeRun();
+    } else if (modal.hidden && !document.querySelector('.modal:not([hidden])') && pauseRun()) event.preventDefault();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseRun();
+  });
+  // 컴퓨터에서 다른 창으로 옮겨 가면 멈춘다. 휴대폰은 자판이 뜨고 질 때도 오는 신호라 쓰지 않는다
+  window.addEventListener('blur', () => {
+    if (!isTouchDevice() && isArcade()) setTimeout(() => { if (!document.hasFocus()) pauseRun(); }, 0);
+  });
+}
+
+// ---------- 계정 저장 ----------
+const BEST_PREFIX = 'best:';
+
+function readProgress() {
+  return {
+    gacha: collection.getState(),
+    bests: Object.fromEntries(preferences.keys(BEST_PREFIX).map(key => [key, Number(preferences.get(key, 0))])),
+    songs: preferences.get('rhythmBest', {}),
+    skill: hand.profile,
+    batteryLadder: batteryPrep.ladder
+  };
+}
+
+// 계정에서 받아 합친 진행 상황을 이 기기에 적는다
+function writeProgress(save) {
+  for (const key of preferences.keys(BEST_PREFIX)) if (!Object.hasOwn(save.bests, key)) preferences.set(key, 0);
+  for (const [key, value] of Object.entries(save.bests)) preferences.set(key, value);
+  preferences.set('rhythmBest', save.songs);
+  saveHand(save.skill);
+  batteryPrep.ladder = save.batteryLadder;
+  preferences.set('batteryLadder', save.batteryLadder);
+  collection.commit(save.gacha);
+  shop.wear();
+  renderPieceSelect();
+  updateSongSelect();
+}
+
+const cloudSave = createCloudSave({
+  read: readProgress,
+  write: writeProgress,
+  // 진행 상황은 지워졌는데 맞춘 표시만 남아 있으면 '다 써 버렸다'로 읽혀 계정 것까지 준다. 그때는 표시를 버리고 계정 것을 받는다
+  loadMeta: () => (preferences.get('gacha', null) ? preferences.get('cloud', null) : null),
+  saveMeta: meta => preferences.set('cloud', meta),
+  onStatus: status => {
+    const line = document.getElementById('saveLine');
+    line.hidden = false;
+    line.textContent = status.ok ? '키보드와 포인트를 계정에 저장했다.' : '계정에 저장하지 못했다. 이 기기에는 남아 있다.';
+    if (!status.ok) ui.log('warn', `account save failed: ${status.message}`);
+  }
+});
 
 // C major 한 옥타브: 낱말 안 몇 번째 글자인지로 음을 고른다(도레미…)
 const C_MAJOR_MIDI = Object.freeze([72, 74, 76, 77, 79, 81, 83, 84]);
@@ -1388,6 +1524,7 @@ const hand = { profile: normalizeProfile(preferences.get('skill', null)), record
 function saveHand(profile) {
   hand.profile = profile;
   preferences.set('skill', profile);
+  cloudSave.changed();
 }
 
 // 고정 시간 연습에서만 지난 최고 기록과 경주한다
@@ -1495,6 +1632,7 @@ function createEngine() {
 }
 
 function resetGame() {
+  endPause();
   keepUnfinishedSamples();
   hand.ghost = currentGhost();
   flushBalanceReport();
@@ -1641,6 +1779,7 @@ function chooseRhythm({ songId = settings.rhythmSong, difficulty = settings.rhyt
   preferences.set('rhythmSong', songId);
   preferences.set('rhythmDifficulty', difficulty);
   resetGame();
+  refreshBoard();
   sound.play('uiClick');
   if (songChanged) {
     startMusic();
@@ -1783,6 +1922,10 @@ function warnIme() {
 const pvpInputBlocked = () => isPvp() && pvp.phase !== 'playing';
 
 function applyCharacter(character) {
+  if (clock.isPaused()) {
+    if (isArcade()) return;
+    endPause();
+  }
   if (pvpInputBlocked()) return;
   run.lastCharacter = character;
   startMusic();
@@ -1814,6 +1957,7 @@ function applyCharacter(character) {
 }
 
 function applyBackspace(wholeToken) {
+  if (clock.isPaused() && isArcade()) return;
   if (pvpInputBlocked()) return;
   const engine = run.engine;
   if (!engine.backspace(now(), { wholeToken }).accepted) return;
@@ -1831,7 +1975,7 @@ function applyBackspace(wholeToken) {
 // 데스크톱은 keydown, 모바일은 줄바꿈 문자로 들어올 수 있어 둘 다 받되, 50ms 안의 중복은 한 번으로 친다
 const ENTER_DEDUPE_MS = 50;
 function applyEnter() {
-  if (pvpInputBlocked()) return;
+  if (pvpInputBlocked() || (clock.isPaused() && isArcade())) return;
   const time = now();
   if (time - (run.lastEnterAt ?? -Infinity) < ENTER_DEDUPE_MS) return;
   run.lastEnterAt = time;
@@ -1920,11 +2064,7 @@ function handleKeyDown(event) {
   }
   if (handleSongSelectKey(event)) return;
   if (handleDefenseHotkey(event)) return;
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    if (!isPvp()) resetGame();
-    return;
-  }
+  if (event.key === 'Escape') return;
   if (event.key === 'Enter' && !event.isComposing) {
     event.preventDefault();
     applyEnter();
@@ -2100,6 +2240,8 @@ function fitArcadeCanvas() {
 }
 
 function focusTypingArea() {
+  // 멈춤 창이 떠 있으면 거기서 고르게 둔다
+  if (!document.getElementById('pauseModal').hidden) return;
   startMusic();
   if (run.engine.status === 'finished') {
     // 끝난 판의 결과창을 실수로 닫았으면(바깥 클릭·Esc 등) 화면을 누를 때 다시 보여 준다
@@ -2129,12 +2271,12 @@ function focusTypingArea() {
 // 게임 중에 입력창 포커스가 빠지면(화면 다른 곳을 눌렀을 때) 곧바로 되돌린다.
 // 닫기 버튼을 눌렀거나, 다른 입력칸(설정·채팅 등)으로 옮겼거나, 판이 끝났으면 그대로 둔다
 function keepGameFocus() {
-  const playing = isArcade() && run.engine?.status === 'running' && !run.closingGame;
+  const playing = isArcade() && run.engine?.status === 'running' && !run.closingGame && document.getElementById('pauseModal').hidden;
   if (playing) {
     setTimeout(() => {
       const active = document.activeElement;
       const typingElsewhere = active && active !== ui.elements.hiddenInput && active !== document.body && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName);
-      if (!typingElsewhere && run.engine?.status === 'running' && !run.closingGame) ui.elements.hiddenInput.focus({ preventScroll: true });
+      if (!typingElsewhere && run.engine?.status === 'running' && !run.closingGame && document.getElementById('pauseModal').hidden) ui.elements.hiddenInput.focus({ preventScroll: true });
       updateFocusState();
     }, 0);
     return;
@@ -2143,7 +2285,7 @@ function keepGameFocus() {
 }
 
 // 게임 방법·튜토리얼: ❓ 버튼이나 시작 화면의 버튼을 눌렀을 때만 연다.
-// 판이 진행 중이면 멈출 수 없으므로 한 번 묻고 판을 처음으로 돌린 뒤 연다(PvP 대결 중엔 열지 않음)
+// 판이 진행 중이면 멈춰 놓고 연다(PvP 대결 중엔 열지 않음)
 function bindGuide() {
   const guide = createGuide(document.getElementById('guideModal'), {
     onClose: () => { if (run.engine?.status !== 'finished') focusTypingArea(); }
@@ -2153,11 +2295,7 @@ function bindGuide() {
     event.stopPropagation();
     const running = run.engine?.status === 'running';
     if (running && isPvp()) return;
-    if (running && !window.confirm('방법을 보면 지금 판은 처음부터 다시 한다. 볼까?')) {
-      ui.elements.hiddenInput.focus({ preventScroll: true });
-      return;
-    }
-    if (running) resetGame();
+    if (running) pauseRun();
     ui.elements.hiddenInput.blur();
     sound.play('uiClick');
     guide.open(settings.mode);
@@ -2177,7 +2315,7 @@ function bindGuide() {
   });
 }
 
-// 닫기 버튼: 진행 중이면 한 번 묻고, 판을 끝내 처음 화면(설정·게임 고르기)으로 돌아간다
+// 아래쪽 단추: 치는 중이면 멈추고(이어하기·그만하기를 고른다), 아니면 처음 화면으로 돌아간다
 function bindCloseGame() {
   const button = document.getElementById('closeGame');
   if (!button) return;
@@ -2189,7 +2327,7 @@ function bindCloseGame() {
   button.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
-    if (!isPvp()) return showHome();
+    if (!isPvp()) return pauseRun() ? undefined : showHome();
     run.closingGame = true;
     ui.elements.hiddenInput.blur();
     if (confirmLeavePvp()) showPvpMenu();
@@ -2622,10 +2760,18 @@ function showScreen(name) {
   document.getElementById('play').hidden = name !== 'play';
 }
 
+// 난이도를 직접 고른 적이 없으면 연습한 타수를 따라간다
+function followSuggestedLevel() {
+  if (preferences.get('level', null) !== null) return;
+  settings.level = suggestedLevel(hand.profile.runs);
+  ui.elements.levelSelect.value = String(settings.level);
+}
+
 // 게임을 고르면 바로 칠 수 있게 입력 칸까지 잡는다(휴대폰 자판은 누른 그 순간에만 띄울 수 있다)
 function enterMode(mode) {
   if (!MODE_CONFIG[mode]) return;
   songPreview.stop();
+  followSuggestedLevel();
   settings.mode = mode;
   preferences.set('mode', mode);
   run.highlightId = null;
@@ -2666,7 +2812,10 @@ function openTab(mode) {
 }
 
 function showHome() {
-  if (!confirmLeaveRun()) return;
+  if (confirmLeaveRun()) quitToHome();
+}
+
+function quitToHome() {
   run.closingGame = true;
   ui.elements.hiddenInput.blur();
   resetGame();
@@ -2714,11 +2863,15 @@ function bindSettings() {
   ui.elements.levelSelect.replaceChildren(...Object.entries(DIFFICULTY_LEVELS).map(([level, config]) => {
     const option = document.createElement('option');
     option.value = level;
-    option.textContent = config.label;
+    option.textContent = `${config.label} ${LEVEL_SPEEDS[level]}타`;
     return option;
   }));
   ui.elements.levelSelect.value = String(settings.level);
   ui.elements.levelSelect.addEventListener('change', () => {
+    if (!confirmLeaveRun()) {
+      ui.elements.levelSelect.value = String(settings.level);
+      return;
+    }
     settings.level = Number(ui.elements.levelSelect.value);
     preferences.set('level', settings.level);
     resetGame();
@@ -2760,6 +2913,10 @@ function bindSettings() {
     resetGame();
   }));
   ui.elements.languageSelect.addEventListener('change', () => {
+    if (!confirmLeaveRun()) {
+      ui.elements.languageSelect.value = settings.languageKey;
+      return;
+    }
     settings.languageKey = ui.elements.languageSelect.value;
     preferences.set('lang', settings.languageKey);
     resetGame();
@@ -2810,6 +2967,8 @@ function bindSettings() {
 function bindEvents() {
   const { elements } = ui;
   const restart = () => {
+    // 치던 게임은 바로 지우지 않고 멈춤 창에서 고르게 한다
+    if (isArcade() && pauseRun()) return;
     if (isPvp()) {
       if (confirmLeavePvp()) showPvpMenu();
       return;
@@ -2830,6 +2989,9 @@ function bindEvents() {
   elements.resultClose.addEventListener('click', closeResult);
   document.getElementById('balanceConsentInput')?.addEventListener('change', event => preferences.set('balanceStats', event.target.checked));
   window.addEventListener('pagehide', () => flushBalanceReport());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cloudSave.flush();
+  });
   elements.resultModal.addEventListener('click', event => { if (event.target === elements.resultModal) closeResult(); });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || elements.resultModal.hidden) return;
@@ -2860,6 +3022,7 @@ function bindEvents() {
   elements.hiddenInput.addEventListener('paste', event => event.preventDefault());
   elements.hiddenInput.addEventListener('focus', updateFocusState);
   elements.hiddenInput.addEventListener('blur', keepGameFocus);
+  bindPause();
   bindCloseGame();
   bindGuide();
   // 게임 화면(캔버스)을 터치해도 입력창 포커스가 빠지지 않게: 터치 기본 동작(포커스 이동·흉내 마우스)을 막는다.
@@ -2869,9 +3032,6 @@ function bindEvents() {
   }, { passive: false });
   elements.arcadeCanvas.addEventListener('mousedown', event => {
     if (isArcade() && run.engine?.status === 'running') event.preventDefault();
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && document.body.dataset.screen === 'play' && document.activeElement !== elements.hiddenInput && !isPvp()) restart();
   });
   window.visualViewport?.addEventListener('resize', () => {
     fitArcadeCanvas();
@@ -2893,7 +3053,10 @@ const collection = createKeyboardCollection({
     keyboard.setSkin(skin, ledOverride);
     document.getElementById('myBoardPicture').innerHTML = skinPicture(skin);
   },
-  onOpen: () => ui.elements.hiddenInput.blur(),
+  onOpen: () => {
+    pauseRun();
+    ui.elements.hiddenInput.blur();
+  },
   onClose: () => {
     if (document.body.dataset.screen === 'play' && run.engine?.status !== 'finished' && !isPvp()) focusTypingArea();
   }
@@ -2904,9 +3067,14 @@ function renderPointsTotal(points = collection.points()) {
   const element = document.getElementById('pointsTotal');
   if (element) element.textContent = `${Number(points || 0).toLocaleString('ko-KR')}`;
 }
-document.addEventListener('typecode:points', event => renderPointsTotal(event.detail?.points));
+document.addEventListener('typecode:points', event => {
+  renderPointsTotal(event.detail?.points);
+  cloudSave.changed();
+});
+document.getElementById('accountArea').addEventListener('click', pauseRun, true);
 const shop = createShop({ getState: collection.getState, commit: collection.commit, sound });
 for (const id of ['pointsTotal', 'shopButton', 'gachaToShop']) document.getElementById(id).addEventListener('click', () => {
+  pauseRun();
   ui.elements.hiddenInput.blur();
   document.getElementById('gachaClose').click();
   shop.open();
@@ -2935,4 +3103,4 @@ refreshBoard();
 account.init();
 
 // 자동화 테스트·디버깅용 읽기 창구(게임 상태 조회). 게임 로직은 이 값에 의존하지 않는다.
-globalThis.__TYPECODE__ = { run, settings, renderers, pvp, collection, keyboard, bgm };
+globalThis.__TYPECODE__ = { run, clock, cloudSave, settings, renderers, pvp, collection, keyboard, bgm };

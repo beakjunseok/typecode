@@ -249,6 +249,15 @@ tr.me td { color: var(--blue); font-weight: 700; }
 .card h3 { font: 800 21px/1.25 var(--font-ui); letter-spacing: -0.4px; color: var(--paper); }
 .card h4 { margin: 20px 0 10px; font-size: 15px; }
 .modal-close, .modal-close:hover { border: 0; background: none; font-size: 17px; }
+/* 멈춘 동안 칠 글자를 미리 읽지 못하게 뒤를 다 가린다 */
+.pause-modal { z-index: 9; background: var(--desk); }
+.pause-card { width: min(320px, calc(100vw - 32px)); text-align: center; }
+.pause-card h3 { padding: 0; margin: 0; }
+.pause-actions { display: grid; gap: 8px; margin-top: 16px; }
+.pause-actions button { height: 46px; }
+.pause-count { position: fixed; left: 50%; top: 18%; z-index: 9; translate: -50% 0; width: 84px; height: 84px; display: grid; place-items: center; border-radius: 50%; background: var(--yellow); color: #1e1f22; font: 800 42px/1 var(--font-ui); pointer-events: none; }
+.pause-count[hidden] { display: none; }
+.tool:disabled { opacity: 0.4; cursor: default; }
 .result-grid { border: 1px solid var(--rule-soft); background: var(--desk); border-radius: 6px; }
 .result-grid .stat .value { font-size: 27px; margin-top: 4px; }
 .result-grid .stat:first-child .value { color: var(--green); }
@@ -398,7 +407,7 @@ tr.me td { color: var(--blue); font-weight: 700; }
   .cap-key { padding-right: 6px; font-size: 14px; } .cap-demo { height: 50px; }
   .cap-code { padding-left: 14px; gap: 6px; font-size: 18px; } .cap-code i, .cap-code em { display: none; } .cap-what { font-size: 14px; }
   .pick { font-size: 0; gap: 0; } .pick:not([hidden]) { flex: 1; } .controls { gap: 8px; } .controls select { flex: 1; font-size: 14px; }
-  .icon-buttons { flex: 1 0 100%; margin: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+  .icon-buttons { flex: 1 0 100%; margin: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
   .icon-buttons .tool { flex-direction: column; gap: 3px; padding: 7px 0; font-size: 12px; justify-content: center; }
   .segmented:not([hidden]) { flex: 1 0 100%; display: flex; } #durationGroup:not([hidden]) { display: grid; grid-template-columns: repeat(3, 1fr); } #durationGroup button:nth-child(4) { border-left: 0; } #durationGroup button:nth-child(n+4) { border-top: 1px solid var(--rule); } #piecePick select { max-width: none; } .code-view { max-height: 290px; font-size: 15px; line-height: 27px; } .code-row { min-height: 27px; padding: 0 8px 0 calc(40px + var(--indent) * 1ch); } .code-row::before { width: 28px; font-size: 13px; } .segmented button { flex: 1; padding: 9px 2px; font-size: 13px; }
   #batteryVariantGroup:not([hidden]) { flex: 1 0 100%; }
