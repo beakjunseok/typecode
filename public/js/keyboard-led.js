@@ -10,6 +10,12 @@ const FAR_HUE_EDGE = 0.3;
 // 누른 키의 빛은 평상시 빛보다 이만큼 밝다(같은 색이어도 눌린 것이 보이게)
 const HIT_BRIGHTER = 16;
 // 무늬와 색이 비슷하면 누른 빛을 더 밝게 한다
+const SOUND_PATTERNS = new Set(['audio', 'audioPulse']);
+const SOUND_BANDS = 8;
+const SOUND_FALL_PER_SECOND = 2.6;
+// 이보다 조용한 소리는 크게 펴지 않는다(잡음이 번쩍이지 않게)
+const QUIET_PEAK = 0.2;
+const PULSE_REACH = 9;
 const HIT_OVER_SAME_HUE = 74;
 // 어떤 반응이든 누른 키 자신은 이 시간 동안 켜진다
 const PRESSED_KEY_SECONDS = 0.45;
@@ -244,20 +250,24 @@ export const AMBIENT = Object.freeze({
     const swing = 0.5 + 0.5 * Math.sin(t * 2.2);
     return lit(paletteColor(env.palette, even ? 0 : 0.5), 0.12 + 0.88 * (even ? swing : 1 - swing));
   },
-  // 소리 반응: 게임 소리·음악의 대역별 크기만큼 막대가 솟는다. 소리가 없으면 낮게 숨쉰다
+  // 소리 막대: 소리의 대역별 크기만큼 아래에서 막대가 솟고 꼭대기는 밝다. 조용하면 아래 두 줄에서 낮게 출렁인다
   audio: (key, t, env) => {
-    const bands = env.bands;
-    if (!bands?.length) return lit(paletteColor(env.palette, key.x / BOARD.width), 0.1 + 0.15 * Math.sin(t * 1.5) ** 2);
+    const bands = env.bands ?? [];
     const band = bands[Math.min(bands.length - 1, Math.floor(key.x / BOARD.width * bands.length))] ?? 0;
+    const column = Math.floor(key.x / BOARD.width * (bands.length || SOUND_BANDS));
+    const top = Math.max(band, 0.22 + 0.16 * Math.sin(t * 2.4 + column * 0.9));
     const height = (BOARD.height - key.y + 0.5) / (BOARD.height + 1);
-    const on = clamp01((band * 1.25 - height) * 6 + 0.5);
-    return lit(paletteRamp(env.palette, key.x / BOARD.width), 0.07 + 0.93 * on);
+    const on = clamp01((top - height) * 8 + 0.6);
+    const color = paletteRamp(env.palette, key.x / BOARD.width);
+    const isTop = top - height < 0.2;
+    return lit(isTop ? { ...color, l: Math.min(84, color.l + 16) } : color, 0.04 + 0.96 * on);
   },
-  // 소리 맥박: 소리가 클수록 가운데에서 크게 번쩍인다
+  // 소리 맥박: 소리가 날 때마다 가운데에서 빛 덩어리가 커졌다 줄어든다. 조용하면 가운데만 작게 뛴다
   audioPulse: (key, t, env) => {
-    const level = env.level ?? 0;
-    const reach = clamp01(1.15 - polar(key).distance / (2 + level * 14));
-    return lit(paletteColor(env.palette, t * 0.05 + polar(key).distance / 20), 0.08 + 0.92 * reach * (0.3 + level));
+    const level = Math.max(env.level ?? 0, 0.12 + 0.08 * Math.sin(t * 2.4));
+    const distance = polar(key).distance;
+    const on = clamp01((level * PULSE_REACH - distance) * 0.9 + 0.5);
+    return lit(paletteRamp(env.palette, clamp01(distance / PULSE_REACH)), 0.04 + 0.96 * on);
   }
 });
 
@@ -392,6 +402,38 @@ const HEAT_PER_HIT = 0.34;
 const HEAT_SPREAD = 0.12;
 const HEAT_COOLING_PER_SECOND = 0.16;
 
+// 소리 무늬가 읽는 눈금: 소리를 대역마다 최근 평균·최고에 견줘 0~1로 편다(작은 음악도 크게 움직인다).
+// 빨리 오르고 천천히 내린다. 키를 치면 그 자리 막대가 바로 솟으므로 소리를 꺼도 움직인다. O(대역 수)
+function createSoundMeter() {
+  const shown = new Float32Array(SOUND_BANDS);
+  const mean = new Float32Array(SOUND_BANDS);
+  const peak = new Float32Array(SOUND_BANDS).fill(QUIET_PEAK);
+  let level = 0;
+
+  function bump(position) {
+    const center = position * SOUND_BANDS - 0.5;
+    for (let band = 0; band < SOUND_BANDS; band++) shown[band] = Math.max(shown[band], 1 - Math.abs(band - center) * 0.3);
+    level = 1;
+  }
+
+  function read(env, dt) {
+    let total = 0;
+    for (let band = 0; band < SOUND_BANDS; band++) {
+      const value = clamp01(env.bands?.[band] ?? 0);
+      mean[band] += (value - mean[band]) * Math.min(1, dt * 1.5);
+      peak[band] = Math.max(value, QUIET_PEAK, peak[band] - dt * 0.15);
+      const floor = mean[band] * 0.7;
+      const target = value < 0.02 ? 0 : clamp01((value - floor) / Math.max(0.05, peak[band] - floor));
+      shown[band] = Math.max(target, shown[band] - dt * SOUND_FALL_PER_SECOND);
+      total += target;
+    }
+    level = Math.max(Math.min(1, total / SOUND_BANDS * 1.3), level - dt * SOUND_FALL_PER_SECOND);
+    return { bands: shown, level };
+  }
+
+  return { bump, read };
+}
+
 // 키보드 하나의 LED 상태(누른 기록·열·물감)를 들고 매 프레임 키 색을 계산한다. O(키 수 × 남은 타격 수)
 export function createLedState(keys) {
   let hits = [];
@@ -400,9 +442,11 @@ export function createLedState(keys) {
   let paint = new Int16Array(keys.length).fill(-1);
   let lastTime = null;
   let duck = 0;
+  let meter = createSoundMeter();
 
   function reset() {
     hits = [];
+    meter = createSoundMeter();
     duck = 0;
     heat = new Float32Array(keys.length);
     paint = new Int16Array(keys.length).fill(-1);
@@ -416,6 +460,7 @@ export function createLedState(keys) {
     order++;
     hits.push({ x: key.x, y: key.y, index, time, ok, order });
     if (hits.length > MAX_HITS) hits.shift();
+    meter.bump(key.x / BOARD.width);
     heat[index] = Math.min(1, heat[index] + HEAT_PER_HIT);
     for (const other of keys) {
       const distance = Math.hypot(other.x - key.x, (other.y - key.y) * 1.6);
@@ -435,15 +480,19 @@ export function createLedState(keys) {
     const typing = reactive && hits.some(entry => time - entry.time < DUCK_HOLD_SECONDS);
     duck = clamp01(duck + dt * (typing ? DUCK_IN_PER_SECOND : -DUCK_OUT_PER_SECOND));
     const ambient = AMBIENT[led.pattern] ?? AMBIENT.off;
+    // 소리 무늬는 칠 때 나는 소리로 움직이므로 치는 동안에도 어둡게 하지 않는다
+    const followsSound = SOUND_PATTERNS.has(led.pattern);
+    const sound = followsSound ? meter.read(env, dt) : null;
+    const dimming = followsSound ? 1 : 1 - DUCK_AMOUNT * duck;
     // 스킨 원래 무늬는 설계한 색 그대로, 다른 무늬를 덮어썼을 때만 비슷한 색 팔레트를 늘린다
-    const scene = { palette: led.overridden ? expandPalette(led.palette) : led.palette, reactivePalette: led.reactivePalette, bands: env.bands, level: env.level };
+    const scene = { palette: led.overridden ? expandPalette(led.palette) : led.palette, reactivePalette: led.reactivePalette, bands: sound?.bands, level: sound?.level };
     const speed = (led.speed ?? 1) * (1 + (env.energy ?? 0) * (led.energy ? 1.5 : 0));
     const strength = (led.strength ?? 1) * (led.energy ? 0.7 + 0.3 * (env.energy ?? 0) : 1);
 
     for (const key of keys) {
       const color = ambient(key, time * speed, scene);
       let { h, s, l } = color;
-      let alpha = color.a * strength * (1 - DUCK_AMOUNT * duck);
+      let alpha = color.a * strength * dimming;
       // hit: 누른 반응의 세기(0~1). 화면에서는 키 윗면까지 이 빛으로 물들인다
       let hitLight = 0;
       if (reactive) {

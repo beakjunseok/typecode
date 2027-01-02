@@ -110,3 +110,23 @@ test('LED: 어떤 무늬 위에서도 터치 반응이 또렷하다(키 윗면�
     assert.ok(visible >= 6, `${pattern}+${reactive}: ${visible}프레임`);
   }
 });
+
+test('LED: 소리 무늬는 음악이 작아도, 소리를 꺼도 눈에 띄게 움직이고 치는 동안 어두워지지 않는다', () => {
+  const litKeys = colors => colors.filter(color => color.a > 0.5).length;
+  for (const pattern of ['audio', 'audioPulse']) {
+    const led = { pattern, reactive: 'none', palette: [[200, 90, 60], [320, 90, 60]], overridden: true };
+    const run = (bandsAt, pressAt = null) => {
+      const state = createLedState(LED_KEYS);
+      const counts = [];
+      for (let step = 0; step < 180; step++) {
+        if (step === pressAt) state.hit(PRESSED, step / 60);
+        counts.push(litKeys(state.frame(step / 60, led, { bands: bandsAt(step) }, [])));
+      }
+      return counts;
+    };
+    const quietMusic = run(step => new Array(8).fill(step % 30 < 6 ? 0.35 : 0.1)).slice(60);
+    assert.ok(Math.max(...quietMusic) - Math.min(...quietMusic) > 20, `${pattern}: 작은 음악에 안 움직인다`);
+    const silent = run(() => null, 90);
+    assert.ok(silent[91] - silent[89] > 8, `${pattern}: 소리를 끄면 쳐도 안 움직인다`);
+  }
+});

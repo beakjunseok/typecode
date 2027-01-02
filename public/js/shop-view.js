@@ -44,6 +44,10 @@ const SHELVES = Object.freeze({ theme: THEMES, sound: KEY_SOUNDS, pattern: PATTE
 const LED_TYPES = Object.freeze(['pattern', 'reactive']);
 const DEMO_KEYS = 'type code';
 const DEMO_KEY_MS = 170;
+const SOUND_PATTERN_NOTES = Object.freeze({
+  audio: '게임 소리와 음악에 맞춰 막대가 솟는다. 키를 쳐도 솟는다.',
+  audioPulse: '게임 소리와 음악에 맞춰 가운데 빛이 커진다. 키를 쳐도 커진다.'
+});
 
 export function createShop({ getState, commit, sound, equippedSkin }) {
   const modal = byId('shopModal');
@@ -97,8 +101,10 @@ export function createShop({ getState, commit, sound, equippedSkin }) {
   function showLed({ demo }) {
     stopDemo();
     const mode = type => goodsById(trying[type])?.mode ?? null;
+    // 소리 무늬는 소리가 나야 보이므로 체험할 때 키 소리도 낸다
+    const sounds = tab === 'pattern' && Boolean(SOUND_PATTERN_NOTES[mode('pattern')]);
     trialKeyboard.setSkin(equippedSkin(), { pattern: mode('pattern'), reactive: mode('reactive') });
-    if (demo) demoTimers = [...DEMO_KEYS].map((character, index) => setTimeout(() => trialKeyboard.press(character, true), 250 + index * DEMO_KEY_MS));
+    if (demo || sounds) demoTimers = [...(sounds ? DEMO_KEYS.repeat(3) : DEMO_KEYS)].map((character, index) => setTimeout(() => (sounds ? pressTrial(character) : trialKeyboard.press(character, true)), 250 + index * DEMO_KEY_MS));
   }
 
   function preview(goods) {
@@ -149,7 +155,8 @@ export function createShop({ getState, commit, sound, equippedSkin }) {
     list.replaceChildren(...SHELVES[tab].map(goods => row(goods, state)));
     list.scrollTop = scrolled;
     byId('shopTryName').textContent = goodsById(trying.sound)?.name ?? '';
-    byId('shopTrialText').textContent = `${goodsById(trying.pattern)?.name} 무늬 + ${goodsById(trying.reactive)?.name} 반응. 키를 누르거나 쳐 본다.`
+    const soundNote = SOUND_PATTERN_NOTES[goodsById(trying.pattern)?.mode];
+    byId('shopTrialText').textContent = tab === 'pattern' && soundNote ? soundNote : `${goodsById(trying.pattern)?.name} 무늬 + ${goodsById(trying.reactive)?.name} 반응. 키를 누르거나 쳐 본다.`
       .replace('키보드 기본 무늬', '기본 무늬').replace('키보드 기본 반응', '기본 반응');
   }
 
