@@ -1,8 +1,9 @@
 // 키보드 뽑기 화면(연출·효과음)과 키보드 도감. 규칙은 gacha.js, 스킨은 keyboard-skins.js, 그리기는 keyboard.js.
 import { skinPicture } from './skin-paint.js';
 import { createKeyboard } from './keyboard.js';
-import { SKINS, COLLECTIBLE_SKINS, RARITIES, RARITY_ORDER, getSkin, unlockedLedModes, skinsWithLedMode, MATERIALS } from './keyboard-skins.js';
-import { AMBIENT_NAMES, REACTIVE_NAMES, LED_LABELS } from './keyboard-led.js';
+import { SKINS, COLLECTIBLE_SKINS, RARITIES, RARITY_ORDER, getSkin, MATERIALS } from './keyboard-skins.js';
+import { LED_LABELS } from './keyboard-led.js';
+import { PATTERNS, REACTIVES, grantLegacyLed, ledOverrideOf, useGoods } from './shop.js';
 import { isComplete, normalizeGachaState, canDraw, draw, drawWithPoints, addPoints, markFirstClear, buy, equip, dayKey, PITY, COSTS, legendaryChance } from './gacha.js';
 
 const CHARGE_SECONDS = [1.2, 1.35, 1.6, 1.9, 2.4];
@@ -137,7 +138,7 @@ function createParticles(canvas) {
 // 앱의 키보드 수집 기능 전체. onSkinChange(skin, ledOverride)로 메인 화면 키보드를 갈아입힌다
 export function createKeyboardCollection({ sound, preferences, onSkinChange, onOpen, onClose }) {
   let state = normalizeGachaState(preferences.get('gacha', null));
-  let ledOverride = sanitizeOverride(preferences.get('ledOverride', null));
+  state = grantLegacyLed(state, preferences.get('ledOverride', null));
   let selectedId = state.equipped;
   let filter = 'all';
   let drawing = null;
@@ -163,29 +164,16 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
   const revealKeyboard = createKeyboard(elements.gachaPreview, { compact: true, interactive: true });
   const previewKeyboard = createKeyboard(elements.collectionPreview, { compact: true, interactive: true });
 
-  function sanitizeOverride(value) {
-    if (!value || typeof value !== 'object') return null;
-    const pattern = AMBIENT_NAMES.includes(value.pattern) ? value.pattern : null;
-    const reactive = REACTIVE_NAMES.includes(value.reactive) ? value.reactive : null;
-    return pattern || reactive ? { pattern, reactive } : null;
-  }
-
   // 저장할 때마다 보유 포인트가 바뀌었을 수 있으니 화면(오른쪽 위 포인트)에 알린다
   function save() {
     preferences.set('gacha', state);
-    preferences.set('ledOverride', ledOverride);
+    preferences.set('ledOverride', null);
     document.dispatchEvent(new CustomEvent('typecode:points', { detail: { points: state.points } }));
   }
 
   const equippedSkin = () => getSkin(state.equipped);
-  // 가진 스킨이 쓰지 않는 LED 모드를 덮어쓰고 있으면(저장값 조작 등) 무시한다
-  function effectiveOverride() {
-    if (!ledOverride) return null;
-    const unlocked = unlockedLedModes(state.owned);
-    const pattern = ledOverride.pattern && unlocked.patterns.has(ledOverride.pattern) ? ledOverride.pattern : null;
-    const reactive = ledOverride.reactive && unlocked.reactives.has(ledOverride.reactive) ? ledOverride.reactive : null;
-    return pattern || reactive ? { pattern, reactive } : null;
-  }
+  // 상점에서 산 무늬·반응(없으면 null = 키보드가 원래 가진 것)
+  const effectiveOverride = () => ledOverrideOf(state.shop);
   const applyEquipped = () => onSkinChange?.(equippedSkin(), effectiveOverride());
 
   // ---------- 헤더 버튼 ----------
@@ -427,17 +415,13 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
   }
 
   function renderLedSettings() {
-    const unlocked = unlockedLedModes(state.owned);
-    const option = (kind, name, set) => {
-      const open = set.has(name);
-      const source = open ? '' : ` — 🔒 ${skinsWithLedMode(kind, name)[0]?.name ?? ''}`;
-      return `<option value="${name}"${open ? '' : ' disabled'}>${LED_LABELS[name]}${source}</option>`;
+    const fill = (select, goodsList, own, using) => {
+      select.innerHTML = goodsList.filter(goods => state.shop.goods.includes(goods.id))
+        .map(goods => `<option value="${goods.id}">${goods.mode ? goods.name : `${goods.name} (${LED_LABELS[own]})`}</option>`).join('');
+      select.value = using;
     };
-    const current = effectiveOverride();
-    elements.ledPattern.innerHTML = `<option value="">스킨 기본 (${LED_LABELS[equippedSkin().led.pattern]})</option>${AMBIENT_NAMES.map(name => option('pattern', name, unlocked.patterns)).join('')}`;
-    elements.ledReactive.innerHTML = `<option value="">스킨 기본 (${LED_LABELS[equippedSkin().led.reactive]})</option>${REACTIVE_NAMES.map(name => option('reactive', name, unlocked.reactives)).join('')}`;
-    elements.ledPattern.value = current?.pattern ?? '';
-    elements.ledReactive.value = current?.reactive ?? '';
+    fill(elements.ledPattern, PATTERNS, equippedSkin().led.pattern, state.shop.pattern);
+    fill(elements.ledReactive, REACTIVES, equippedSkin().led.reactive, state.shop.reactive);
   }
 
   function renderCollection() {
@@ -575,8 +559,10 @@ export function createKeyboardCollection({ sound, preferences, onSkinChange, onO
     renderCollection();
     refreshButtons();
   });
-  const onLedChange = () => {
-    ledOverride = sanitizeOverride({ pattern: elements.ledPattern.value || null, reactive: elements.ledReactive.value || null });
+  const onLedChange = event => {
+    const next = useGoods(state, event.target.value);
+    if (!next.ok) return;
+    state = next.state;
     save();
     applyEquipped();
     if (selectedId === state.equipped) previewKeyboard.setSkin(equippedSkin(), effectiveOverride());

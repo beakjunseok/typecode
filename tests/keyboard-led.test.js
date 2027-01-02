@@ -97,3 +97,16 @@ test('LED: 모든 무늬 × 모든 반응을 덮어써도 값이 깨지지 않�
     }
   }
 });
+
+test('LED: 어떤 무늬 위에서도 터치 반응이 또렷하다(키 윗면까지 켜지고 무늬는 어두워진다)', () => {
+  for (const pattern of AMBIENT_NAMES) for (const reactive of REACTIVE_NAMES) {
+    if (reactive === 'none') continue;
+    const led = { pattern, reactive, palette: [[200, 90, 60], [320, 90, 60]], overridden: true };
+    const calm = frames(led);
+    const played = frames(led, 20);
+    const strongest = Math.max(...played.slice(21, 45).flat().map(color => color.hit));
+    assert.ok(strongest >= 0.5, `${pattern}+${reactive}: ${strongest.toFixed(2)}`);
+    const visible = played.slice(21, 45).filter((colors, step) => Math.max(...colors.map((color, index) => gap(color, calm[21 + step][index]))) > 45).length;
+    assert.ok(visible >= 6, `${pattern}+${reactive}: ${visible}프레임`);
+  }
+});

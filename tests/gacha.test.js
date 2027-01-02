@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKINS, COLLECTIBLE_SKINS, RARITIES, RARITY_ORDER, DEFAULT_SKIN_ID, MATERIALS, unlockedLedModes, hexToHsl } from '../public/js/keyboard-skins.js';
+import { SKINS, COLLECTIBLE_SKINS, RARITIES, RARITY_ORDER, DEFAULT_SKIN_ID, MATERIALS, hexToHsl } from '../public/js/keyboard-skins.js';
 import { AMBIENT, AMBIENT_NAMES, REACTIVE_NAMES, LED_LABELS, createLedState, paletteColor } from '../public/js/keyboard-led.js';
 import { createGachaState, normalizeGachaState, draw, drawWithPoints, addPoints, pointsForGame, buy, equip, canDraw, legendaryChance, PITY, COSTS, EARNING } from '../public/js/gacha.js';
 
@@ -26,18 +26,27 @@ test('스킨 51종: 등급별 개수, 고유 아이디, 색·소재·LED 값이 
   assert.deepEqual(hexToHsl('#ff0000'), [0, 100, 50]);
 });
 
-test('모든 LED 무늬·터치 반응은 이름이 있고, 적어도 한 스킨에서 열린다', () => {
-  const all = unlockedLedModes(SKINS.map(skin => skin.id));
-  for (const name of AMBIENT_NAMES) {
-    assert.ok(LED_LABELS[name], `${name} 이름`);
-    assert.ok(all.patterns.has(name), `${name}를 주는 스킨이 없음`);
+test('모든 LED 무늬·터치 반응은 이름이 있고 상점에서 판다', () => {
+  for (const [names, shelf] of [[AMBIENT_NAMES, PATTERNS], [REACTIVE_NAMES, REACTIVES]]) {
+    for (const name of names) {
+      assert.ok(LED_LABELS[name], `${name} 이름`);
+      assert.ok(shelf.some(goods => goods.mode === name), `${name}을 안 판다`);
+    }
   }
-  for (const name of REACTIVE_NAMES) {
-    assert.ok(LED_LABELS[name], `${name} 이름`);
-    assert.ok(all.reactives.has(name), `${name}를 주는 스킨이 없음`);
-  }
-  const starter = unlockedLedModes([DEFAULT_SKIN_ID]);
-  assert.ok(starter.patterns.has('off') && starter.patterns.has('wave') && !starter.patterns.has('audio'));
+  assert.equal(ledOverrideOf(createGachaState().shop), null, '처음에는 키보드가 원래 가진 불빛');
+});
+
+test('상점: 무늬와 반응을 따로 사서 쓰고, 안 산 것은 못 쓴다. 예전에 고른 것은 산 것으로 친다', () => {
+  const rich = { ...createGachaState(), points: 2000 };
+  assert.equal(useGoods(rich, 'pattern-fire').ok, false);
+  const bought = buyGoods(buyGoods(rich, 'pattern-wave').state, 'reactive-ripple').state;
+  assert.deepEqual(ledOverrideOf(bought.shop), { pattern: 'wave', reactive: 'ripple' });
+  assert.equal(bought.points, 400);
+  assert.equal(ledOverrideOf(useGoods(useGoods(bought, 'pattern-skin').state, 'reactive-skin').state.shop), null);
+  assert.deepEqual(normalizeGachaState(JSON.parse(JSON.stringify(bought))).shop, bought.shop);
+  const kept = grantLegacyLed(createGachaState(), { pattern: 'aurora', reactive: null });
+  assert.deepEqual(ledOverrideOf(normalizeGachaState(kept).shop), { pattern: 'aurora', reactive: null });
+  assert.deepEqual(grantLegacyLed(createGachaState(), { pattern: 'nope' }), createGachaState());
 });
 
 test('LED: 모든 무늬가 모든 키·시각에서 올바른 색을 내고, 터치 반응은 누른 키를 밝힌다', () => {
@@ -61,7 +70,7 @@ test('LED: 모든 무늬가 모든 키·시각에서 올바른 색을 내고, �
     led.hit(17, 1, true);
     led.frame(1.02, { pattern: 'off', reactive, palette: 'rainbow' }, {}, out);
     const brightest = Math.max(...out.map(color => color.a));
-    if (reactive === 'none' || reactive === 'blackhole') assert.ok(brightest < 0.01, `${reactive}는 꺼진 배경에서 빛나지 않음`);
+    if (reactive === 'none') assert.ok(brightest < 0.01, '반응 없음은 빛나지 않음');
     else assert.ok(out[17].a > 0.3 || brightest > 0.3, `${reactive}: 눌러도 안 빛남`);
     led.frame(9, { pattern: 'off', reactive, palette: 'rainbow' }, {}, out);
     if (reactive !== 'paint') assert.ok(Math.max(...out.map(color => color.a)) < 0.05, `${reactive}: 시간이 지나도 안 꺼짐`);
@@ -226,7 +235,7 @@ test('플레이 시간 대비 공정: 보통 난이도에서 끝까지 깬 판�
   assert.ok(firstClearScale('defense') > firstClearScale('throw') && firstClearScale('throw') > firstClearScale('battery'));
 });
 
-import { THEMES, KEY_SOUNDS, buyGoods, useGoods } from '../public/js/shop.js';
+import { THEMES, KEY_SOUNDS, PATTERNS, REACTIVES, buyGoods, grantLegacyLed, ledOverrideOf, useGoods } from '../public/js/shop.js';
 test('상점: 포인트로 사면 바로 쓰고, 모자라거나 이미 있으면 못 산다. 저장값도 검증한다', () => {
   const fresh = createGachaState();
   const goods = THEMES[1];

@@ -3298,12 +3298,18 @@ document.addEventListener('typecode:points', event => {
   cloudSave.changed();
 });
 document.getElementById('accountArea').addEventListener('click', pauseRun, true);
-const shop = createShop({ getState: collection.getState, commit: collection.commit, sound });
+const shop = createShop({ getState: collection.getState, commit: collection.commit, sound, equippedSkin: collection.equippedSkin });
 for (const id of ['pointsTotal', 'shopButton', 'gachaToShop']) document.getElementById(id).addEventListener('click', () => {
   pauseRun();
   ui.elements.hiddenInput.blur();
   document.getElementById('gachaClose').click();
   shop.open();
+});
+// 도감에서 상점으로: 무늬 칸을 바로 연다
+document.getElementById('collectionToShop').addEventListener('click', () => {
+  document.getElementById('collectionClose').click();
+  ui.elements.hiddenInput.blur();
+  shop.open('pattern');
 });
 renderPointsTotal();
 

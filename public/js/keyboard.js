@@ -136,6 +136,7 @@ export function createKeyboard(container, { compact = false, interactive = false
       const color = colors[key.index];
       setIfChanged(key, '--led', ledCss(color));
       setIfChanged(key, '--led-a', (color.a * ledGlow).toFixed(2));
+      setIfChanged(key, '--led-hit', color.hit.toFixed(2));
       if (shine && key.darkCap) setIfChanged(key, '--led-text', ledCss({ ...color, l: Math.max(color.l, 72) }));
     }
   }
@@ -192,6 +193,7 @@ export function createKeyboard(container, { compact = false, interactive = false
       ...(override?.reactive ? { reactive: override.reactive } : {}),
       overridden: Boolean(override?.pattern && override.pattern !== skin.led.pattern)
     };
+    board.dataset.reactive = ledConfig.reactive;
     led.reset();
     paintLeds(clock());
     startLeds();

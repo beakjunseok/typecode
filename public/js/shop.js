@@ -1,5 +1,6 @@
-// 포인트 상점: 화면 색과 키 소리. 뽑기와 달리 고른 것을 정해진 값에 산다.
+// 포인트 상점: 화면 색, 키 소리, 키보드 불빛 무늬, 터치 반응. 뽑기와 달리 고른 것을 정해진 값에 산다.
 // 산 물건은 뽑기 저장값(gacha.js의 state)에 포인트와 함께 둔다. 이 파일은 DOM을 모르는 순수 함수라 테스트로 검증한다.
+import { AMBIENT_NAMES, REACTIVE_NAMES, LED_LABELS } from './keyboard-led.js';
 
 const theme = (id, name, price, ink, desk, paper, cursor, kinds) => Object.freeze({
   id: `theme-${id}`, type: 'theme', name, price, ink, desk, paper, cursor,
@@ -27,16 +28,41 @@ export const KEY_SOUNDS = Object.freeze([
   keySound('typewriter', '타자기', 1500)
 ]);
 
-const GOODS = new Map([...THEMES, ...KEY_SOUNDS].map(goods => [goods.id, goods]));
-const FREE_IDS = ['theme-default', 'sound-default'];
+// 불빛 무늬와 터치 반응. '키보드 기본'은 끼운 키보드가 원래 가진 것을 쓴다
+const LED_PRICES = Object.freeze({
+  pattern: {
+    0: ['off'], 300: ['static', 'alphaMods', 'gradient', 'gradientSide', 'breathing'],
+    600: ['hueBreathing', 'heartbeat', 'spectrum', 'wave', 'waveVertical', 'waveDiagonal', 'chevron', 'pendulum', 'checker', 'outIn'],
+    1000: ['pond', 'pinwheel', 'spiral', 'dualBeacon', 'radar', 'scanner', 'comet', 'raindrops', 'starlight'],
+    1500: ['digitalRain', 'fire', 'aurora', 'plasma', 'audio', 'audioPulse']
+  },
+  reactive: {
+    0: ['none'], 300: ['simple', 'afterglow'], 600: ['wide', 'cross', 'rowSweep', 'drop'],
+    1000: ['nexus', 'ripple', 'shockwave', 'paint'], 1500: ['splash', 'sparkle', 'blackhole', 'heatmap']
+  }
+});
+function ledGoods(type, names) {
+  const priceOf = new Map(Object.entries(LED_PRICES[type]).flatMap(([price, list]) => list.map(name => [name, Number(price)])));
+  const sorted = names.filter(name => priceOf.has(name)).sort((first, second) => priceOf.get(first) - priceOf.get(second));
+  return Object.freeze([
+    Object.freeze({ id: `${type}-skin`, type, mode: null, name: '키보드 기본', price: 0 }),
+    ...sorted.map(name => Object.freeze({ id: `${type}-${name}`, type, mode: name, name: LED_LABELS[name], price: priceOf.get(name) }))
+  ]);
+}
+export const PATTERNS = ledGoods('pattern', AMBIENT_NAMES);
+export const REACTIVES = ledGoods('reactive', REACTIVE_NAMES);
+
+const GOODS = new Map([...THEMES, ...KEY_SOUNDS, ...PATTERNS, ...REACTIVES].map(goods => [goods.id, goods]));
+const DEFAULTS = Object.freeze({ theme: 'theme-default', sound: 'sound-default', pattern: 'pattern-skin', reactive: 'reactive-skin' });
+const FREE_IDS = [...GOODS.values()].filter(goods => goods.price === 0).map(goods => goods.id);
 export const goodsById = id => GOODS.get(id) ?? null;
-export const freshShop = () => ({ goods: [...FREE_IDS], theme: FREE_IDS[0], sound: FREE_IDS[1] });
+export const freshShop = () => ({ goods: [...FREE_IDS], ...DEFAULTS });
 
 // 저장값 검사: 없는 물건·안 산 물건을 쓰고 있으면 기본으로 돌린다
 export function normalizeShop(saved) {
   const goods = [...new Set([...FREE_IDS, ...(Array.isArray(saved?.goods) ? saved.goods.filter(id => GOODS.has(id)) : [])])];
   const using = type => (goods.includes(saved?.[type]) && GOODS.get(saved[type]).type === type ? saved[type] : freshShop()[type]);
-  return { goods, theme: using('theme'), sound: using('sound') };
+  return { goods, ...Object.fromEntries(Object.keys(DEFAULTS).map(type => [type, using(type)])) };
 }
 
 // 산다. 사면 바로 쓴다. state = 뽑기 저장값({ points, shop, ... })
@@ -53,4 +79,18 @@ export function useGoods(state, id) {
   const goods = GOODS.get(id);
   if (!goods || !state.shop.goods.includes(id)) return { ok: false, reason: 'not_owned', state };
   return { ok: true, state: { ...state, shop: { ...state.shop, [goods.type]: id } } };
+}
+
+// 지금 쓰는 무늬·반응. 둘 다 '키보드 기본'이면 null
+export function ledOverrideOf(shop) {
+  const pattern = GOODS.get(shop?.pattern)?.mode ?? null;
+  const reactive = GOODS.get(shop?.reactive)?.mode ?? null;
+  return pattern || reactive ? { pattern, reactive } : null;
+}
+
+// 상점이 생기기 전에 골라 둔 무늬·반응은 산 것으로 쳐 준다
+export function grantLegacyLed(state, legacy) {
+  const ids = ['pattern', 'reactive'].filter(type => legacy?.[type] && GOODS.has(`${type}-${legacy[type]}`)).map(type => [type, `${type}-${legacy[type]}`]);
+  if (!ids.length) return state;
+  return { ...state, shop: { ...state.shop, goods: [...new Set([...state.shop.goods, ...ids.map(([, id]) => id)])], ...Object.fromEntries(ids) } };
 }

@@ -122,19 +122,3 @@ export const DEFAULT_SKIN_ID = 'base';
 export const SKIN_BY_ID = new Map(SKINS.map(skin => [skin.id, skin]));
 export const COLLECTIBLE_SKINS = Object.freeze(SKINS.filter(skin => skin.id !== DEFAULT_SKIN_ID));
 export const getSkin = id => SKIN_BY_ID.get(id) ?? SKIN_BY_ID.get(DEFAULT_SKIN_ID);
-
-// 가진 스킨들이 쓰는 LED 무늬·터치 반응 = 내 키보드에 고를 수 있는 LED 모드(꺼짐·물결·없음은 항상)
-export function unlockedLedModes(ownedIds) {
-  const patterns = new Set(['off', 'wave']);
-  const reactives = new Set(['none']);
-  for (const id of ownedIds) {
-    const skin = SKIN_BY_ID.get(id);
-    if (!skin) continue;
-    patterns.add(skin.led.pattern);
-    reactives.add(skin.led.reactive);
-  }
-  return { patterns, reactives };
-}
-
-// 이 LED 모드를 쓰는 스킨들(잠긴 모드에 '어느 스킨에서 열리는지' 알려 줄 때)
-export const skinsWithLedMode = (kind, mode) => SKINS.filter(skin => skin.led[kind] === mode);

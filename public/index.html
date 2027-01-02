@@ -260,11 +260,18 @@
     <h3 id="shopTitle">상점</h3>
     <p class="shop-wallet">가진 포인트 <b id="shopPoints">0</b></p>
     <p class="shop-note" id="shopNote" role="status"></p>
-    <h4>화면 색 <small>누르면 미리 보인다</small></h4>
-    <div class="shop-list" id="shopThemes"></div>
-    <h4>키 소리</h4>
-    <div class="shop-list" id="shopSounds"></div>
-    <label class="shop-try"><span><b id="shopTryName"></b> 쳐 보기</span><input id="shopTry" type="text" placeholder="여기에 아무거나 친다" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="segmented shop-tabs" id="shopTabs" role="tablist">
+      <button type="button" role="tab" data-shop-tab="theme">화면 색</button>
+      <button type="button" role="tab" data-shop-tab="sound">키 소리</button>
+      <button type="button" role="tab" data-shop-tab="pattern">불빛 무늬</button>
+      <button type="button" role="tab" data-shop-tab="reactive">터치 반응</button>
+    </div>
+    <div class="shop-trial" id="shopTrial" hidden>
+      <div class="shop-board" id="shopBoard"></div>
+      <p id="shopTrialText"></p>
+    </div>
+    <label class="shop-try" id="shopTryRow" hidden><span><b id="shopTryName"></b> 쳐 보기</span><input id="shopTry" type="text" placeholder="여기에 아무거나 친다" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="shop-list" id="shopList"></div>
   </div>
 </div>
 <div class="modal" id="tutorialModal" hidden>
@@ -382,6 +389,7 @@
       <span class="led-settings-title">내 키보드 LED</span>
       <label>무늬 <select id="ledPattern"></select></label>
       <label>터치 반응 <select id="ledReactive"></select></label>
+      <button type="button" id="collectionToShop"><svg class="ico" aria-hidden="true"><use href="#i-shop"/></svg>상점</button>
       <button type="button" id="collectionToGacha"><svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg>뽑기</button>
     </div>
     <div class="collection-filters" id="collectionFilters" role="group" aria-label="등급 필터"></div>

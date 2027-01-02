@@ -54,8 +54,7 @@ function mergeGacha(base, local, remote) {
     firstClears: union(remote.firstClears, local.firstClears),
     shop: {
       goods: union(remote.shop.goods, local.shop.goods),
-      theme: changedHere(base.shop.theme, local.shop.theme, remote.shop.theme),
-      sound: changedHere(base.shop.sound, local.shop.sound, remote.shop.sound)
+      ...Object.fromEntries(['theme', 'sound', 'pattern', 'reactive'].map(type => [type, changedHere(base.shop[type], local.shop[type], remote.shop[type])]))
     }
   });
 }

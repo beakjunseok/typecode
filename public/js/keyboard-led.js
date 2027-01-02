@@ -9,6 +9,15 @@ const FAR_HUE = 75;
 const FAR_HUE_EDGE = 0.3;
 // 누른 키의 빛은 평상시 빛보다 이만큼 밝다(같은 색이어도 눌린 것이 보이게)
 const HIT_BRIGHTER = 16;
+// 무늬와 색이 비슷하면 누른 빛을 더 밝게 한다
+const HIT_OVER_SAME_HUE = 74;
+// 어떤 반응이든 누른 키 자신은 이 시간 동안 켜진다
+const PRESSED_KEY_SECONDS = 0.45;
+// 치는 동안 무늬를 이만큼 어둡게 해서 누른 빛을 돋보이게 한다. 깜박이지 않게 서서히 바뀐다
+const DUCK_AMOUNT = 0.6;
+const DUCK_HOLD_SECONDS = 0.6;
+const DUCK_IN_PER_SECOND = 9;
+const DUCK_OUT_PER_SECOND = 2.2;
 
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const fract = value => value - Math.floor(value);
@@ -259,7 +268,7 @@ const fade = (age, life) => Math.max(0, 1 - age / life);
 const hitColor = (env, hit, shift = 0) => {
   if (hit.ok === false) return { h: 350, s: 95, l: 60 };
   const color = paletteColor(env.reactivePalette ?? env.palette, shift + hit.order * 0.13);
-  return { ...color, l: Math.min(84, color.l + HIT_BRIGHTER) };
+  return { ...color, s: Math.max(90, color.s), l: Math.min(80, color.l + HIT_BRIGHTER) };
 };
 const distanceTo = (key, hit) => Math.hypot(key.x - hit.x, (key.y - hit.y) * 1.6);
 
@@ -349,10 +358,12 @@ export const REACTIVE = Object.freeze({
       return chosen && age > delay ? lit(hitColor(env, hit, hash(key.index, hit.order + 5) * 0.4), fade(age - delay, 0.6)) : null;
     }
   },
-  // 블랙홀: 누른 곳 주변의 불빛이 잠깐 꺼진다(평상시 무늬가 있을 때 잘 보인다)
+  // 블랙홀: 밝은 테두리가 누른 곳으로 빨려 들고 그 안쪽 불빛이 꺼진다
   blackhole: {
     life: 0.9,
-    color: (key, hit, age) => {
+    color: (key, hit, age, env) => {
+      const rim = 1 - Math.abs(distanceTo(key, hit) - Math.max(0, 4.2 - age * 6)) / 1.1;
+      if (rim > 0) return lit(hitColor(env, hit), rim * fade(age, 0.9));
       const near = 1 - distanceTo(key, hit) / 4;
       return near > 0 ? { dim: near * fade(age, 0.9) } : null;
     }
@@ -388,9 +399,11 @@ export function createLedState(keys) {
   let heat = new Float32Array(keys.length);
   let paint = new Int16Array(keys.length).fill(-1);
   let lastTime = null;
+  let duck = 0;
 
   function reset() {
     hits = [];
+    duck = 0;
     heat = new Float32Array(keys.length);
     paint = new Int16Array(keys.length).fill(-1);
     lastTime = null;
@@ -419,6 +432,8 @@ export function createLedState(keys) {
     const reactive = REACTIVE[led.reactive] ?? null;
     const longest = reactive?.life ?? 0;
     hits = hits.filter(entry => time - entry.time <= Math.max(longest, 0.05));
+    const typing = reactive && hits.some(entry => time - entry.time < DUCK_HOLD_SECONDS);
+    duck = clamp01(duck + dt * (typing ? DUCK_IN_PER_SECOND : -DUCK_OUT_PER_SECOND));
     const ambient = AMBIENT[led.pattern] ?? AMBIENT.off;
     // 스킨 원래 무늬는 설계한 색 그대로, 다른 무늬를 덮어썼을 때만 비슷한 색 팔레트를 늘린다
     const scene = { palette: led.overridden ? expandPalette(led.palette) : led.palette, reactivePalette: led.reactivePalette, bands: env.bands, level: env.level };
@@ -428,14 +443,21 @@ export function createLedState(keys) {
     for (const key of keys) {
       const color = ambient(key, time * speed, scene);
       let { h, s, l } = color;
-      let alpha = color.a * strength;
+      let alpha = color.a * strength * (1 - DUCK_AMOUNT * duck);
+      // hit: 누른 반응의 세기(0~1). 화면에서는 키 윗면까지 이 빛으로 물들인다
+      let hitLight = 0;
       if (reactive) {
         for (const entry of hits) {
-          const glow = reactive.color(key, entry, time - entry.time, scene);
+          const age = time - entry.time;
+          let glow = reactive.color(key, entry, age, scene);
+          const own = key.index === entry.index && led.reactive !== 'blackhole' ? fade(age, PRESSED_KEY_SECONDS) : 0;
+          if (own > (glow?.a ?? 0)) glow = lit(hitColor(scene, entry), own);
           if (!glow) continue;
           if (glow.dim !== undefined) {
             alpha *= 1 - clamp01(glow.dim);
           } else if (glow.a > 0.01) {
+            if (entry.ok !== false && hueGap(h, glow.h) < 35 && alpha > 0.1) glow.l = Math.max(glow.l, HIT_OVER_SAME_HUE);
+            hitLight = Math.max(hitLight, glow.a);
             // 누른 빛을 평상시 빛 위에 겹친다. 사라질 때 색이 툭 바뀌지 않고 스르르 돌아온다
             const total = glow.a + alpha * (1 - glow.a);
             ({ h, s, l } = mixLight({ h, s, l }, glow, glow.a / total));
@@ -449,13 +471,16 @@ export function createLedState(keys) {
           s = 95;
           l = 50 + warmth * 12;
           alpha = Math.max(alpha, 0.25 + 0.75 * warmth);
+          hitLight = clamp01(warmth * 1.6);
         }
       } else if (led.reactive === 'paint' && paint[key.index] >= 0) {
         ({ h, s, l } = paletteColor(led.reactivePalette ?? RAINBOW, paint[key.index] / 6));
         l = Math.max(l, 68);
         alpha = Math.max(alpha, 0.9);
+        hitLight = 0.8;
       }
-      const target = out[key.index] ?? (out[key.index] = { h: 0, s: 0, l: 0, a: 0 });
+      const target = out[key.index] ?? (out[key.index] = { h: 0, s: 0, l: 0, a: 0, hit: 0 });
+      target.hit = hitLight;
       target.h = h;
       target.s = s;
       target.l = l;

@@ -364,17 +364,17 @@ tr.me td { color: var(--blue); font-weight: 700; }
 }
 .key::before {
   content: ''; position: absolute; inset: calc(var(--unit) * 0.02) calc(var(--unit) * 0.09) calc(var(--unit) * 0.2); border-radius: calc(var(--unit) * 0.11);
-  background: var(--cap); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--cap), var(--led, var(--cap)) calc(var(--led-hit, 0) * 88%)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .key .glow { position: absolute; z-index: -1; inset: calc(var(--unit) * -0.055); border-radius: calc(var(--unit) * 0.17); background: var(--led, transparent); opacity: var(--led-a, 0); pointer-events: none; }
 .key .legend {
   position: absolute; z-index: 3; left: calc(var(--unit) * 0.19); top: calc(var(--unit) * 0.12); display: flex; flex-direction: column; gap: calc(var(--unit) * 0.04);
-  font: 650 calc(var(--unit) * 0.29)/1 var(--font-ui); color: var(--legend);
+  font: 650 calc(var(--unit) * 0.29)/1 var(--font-ui); color: color-mix(in srgb, var(--legend), #14161a clamp(0%, (var(--led-hit, 0) - 0.6) * 1000%, 100%));
 }
 .key.mod .legend, .key.accent .legend { font-size: calc(var(--unit) * 0.22); top: calc(var(--unit) * 0.26); }
 .key .shifted { font-size: 0.8em; }
 .key:has(.shifted) .legend { font-size: calc(var(--unit) * 0.24); top: calc(var(--unit) * 0.1); }
-.keyboard.shine .key.dark-cap:not(.next, .next-shift, .zone-steady, .pressed-ok, .pressed-bad) .legend { color: color-mix(in srgb, var(--legend), var(--led-text, var(--legend)) calc(var(--led-a, 0) * 75%)); }
+.keyboard.shine .key.dark-cap:not(.next, .next-shift, .zone-steady, .pressed-ok, .pressed-bad) .legend { color: color-mix(in srgb, color-mix(in srgb, var(--legend), var(--led-text, var(--legend)) calc(var(--led-a, 0) * 75%)), #14161a clamp(0%, (var(--led-hit, 0) - 0.6) * 1000%, 100%)); }
 .compact .key .legend { display: none; }
 .key.bump::after { content: ''; position: absolute; left: 50%; bottom: 27%; width: 26%; height: 2px; translate: -50% 0; background: var(--legend); }
 /* 소재: 비치는 키캡은 옆벽이 LED 색으로 물들고, 나무·금속은 케이스에만 결이 있다 */
@@ -388,7 +388,8 @@ tr.me td { color: var(--blue); font-weight: 700; }
 .key.next { z-index: 5; animation: next-key 1.1s infinite; }
 @keyframes next-key { 0%, 55%, 100% { transform: none; } 75% { transform: translateY(calc(var(--unit) * 0.1)); } }
 .key.pressed-ok, .key.pressed-bad { transform: translateY(calc(var(--unit) * 0.12)); animation: none; }
-.key.pressed-ok::before { background: #63c98d; } .key.pressed-bad::before { background: var(--red); }
+/* 터치 반응이 있으면 그 빛이 맞음 표시를 대신한다 */
+.keyboard[data-reactive='none'] .key.pressed-ok::before { background: #63c98d; } .key.pressed-bad::before { background: var(--red); }
 .kb-hint { font-size: 15px; font-weight: 600; color: var(--fog); min-height: 22px; }
 .key .zone { inset: 2% 8% 20%; box-shadow: none; background: var(--zone-color); }
 .key.zone-steady .zone { animation: none; opacity: 0.9; }
@@ -517,3 +518,11 @@ body.typing :is(header, .tabs, .controls, .keyboard-section, .board) { display: 
 .shop-try { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 15px; color: var(--fog); }
 .shop-try span { flex: none; } .shop-try b { color: var(--paper); }
 .shop-try input { flex: 1; min-width: 0; padding: 11px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--desk); color: var(--paper); font: 500 17px/1.3 var(--font-code); }
+
+.shop-card { display: flex; flex-direction: column; max-height: min(820px, calc(100dvh - 24px)); }
+.shop-tabs { display: flex; flex: none; margin: 10px 0 12px; } .shop-tabs button { flex: 1; white-space: nowrap; }
+.shop-card .shop-list { min-height: 92px; grid-auto-rows: 46px; overflow-y: auto; align-content: start; }
+.shop-trial { flex: none; margin-bottom: 12px; } .shop-trial p { margin: 14px 0 0; text-align: center; font-size: 14px; color: var(--fog); }
+.shop-board { container-type: inline-size; display: flex; justify-content: center; } .shop-board .keyboard.compact { --unit: min(36px, calc(98cqi / 15.6)); } .shop-board .key { cursor: pointer; }
+.shop-try { flex: none; margin: 0 0 12px; }
+@media (max-width: 760px) { .shop-tabs button { padding: 9px 4px; font-size: 13px; } }
