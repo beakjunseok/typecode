@@ -22,6 +22,9 @@ const PRESSED_KEY_SECONDS = 0.45;
 // 치는 동안 무늬를 이만큼 어둡게 해서 누른 빛을 돋보이게 한다. 깜박이지 않게 서서히 바뀐다
 const DUCK_AMOUNT = 0.6;
 const DUCK_HOLD_SECONDS = 0.6;
+// 잔광은 사라지는 동안에도 보이게 무늬를 더 오래 어둡게 둔다
+const AFTERGLOW_SECONDS = 1.8;
+const AFTERGLOW_DUCK_SECONDS = 1.3;
 const DUCK_IN_PER_SECOND = 9;
 const DUCK_OUT_PER_SECOND = 2.2;
 
@@ -324,8 +327,16 @@ export const REACTIVE = Object.freeze({
   none: null,
   // 누른 키만 켜졌다 꺼진다
   simple: { life: 0.55, color: (key, hit, age, env) => key.index === hit.index ? lit(hitColor(env, hit), fade(age, 0.55)) : null },
-  // 누른 키가 오래 남는다(잔광)
-  afterglow: { life: 2.4, color: (key, hit, age, env) => key.index === hit.index ? lit(hitColor(env, hit), fade(age, 2.4) ** 1.5) : null },
+  // 잔광: 누른 키가 한 가지 색으로 켜졌다가, 윗면이 먼저 꺼지고 둘레 빛이 남아 부드럽게 사라진다
+  afterglow: {
+    life: AFTERGLOW_SECONDS,
+    color: (key, hit, age, env) => {
+      if (key.index !== hit.index) return null;
+      const bright = hitColor(env, { ...hit, order: 0 });
+      const settled = { ...bright, l: bright.l - HIT_BRIGHTER * Math.min(1, age / 0.5) };
+      return { ...lit(settled, (1 - (age / AFTERGLOW_SECONDS) ** 2) ** 2), hit: fade(age, 0.6) };
+    }
+  },
   // 주변 키까지 번진다
   wide: {
     life: 0.7,
@@ -515,7 +526,8 @@ export function createLedState(keys) {
     const reactive = REACTIVE[led.reactive] ?? null;
     const longest = reactive?.life ?? 0;
     hits = hits.filter(entry => time - entry.time <= Math.max(longest, 0.05));
-    const typing = reactive && hits.some(entry => time - entry.time < DUCK_HOLD_SECONDS);
+    const duckHold = led.reactive === 'afterglow' ? AFTERGLOW_DUCK_SECONDS : DUCK_HOLD_SECONDS;
+    const typing = reactive && hits.some(entry => time - entry.time < duckHold);
     duck = clamp01(duck + dt * (typing ? DUCK_IN_PER_SECOND : -DUCK_OUT_PER_SECOND));
     const ambient = AMBIENT[led.pattern] ?? AMBIENT.off;
     // 소리 무늬는 칠 때 나는 소리로 움직이므로 치는 동안에도 어둡게 하지 않는다
@@ -544,7 +556,7 @@ export function createLedState(keys) {
             alpha *= 1 - clamp01(glow.dim);
           } else if (glow.a > 0.01) {
             if (entry.ok !== false && hueGap(h, glow.h) < 35 && alpha > 0.1) glow.l = Math.max(glow.l, HIT_OVER_SAME_HUE);
-            hitLight = Math.max(hitLight, glow.a);
+            hitLight = Math.max(hitLight, glow.hit ?? glow.a);
             // 누른 빛을 평상시 빛 위에 겹친다. 사라질 때 색이 툭 바뀌지 않고 스르르 돌아온다
             const total = glow.a + alpha * (1 - glow.a);
             ({ h, s, l } = mixLight({ h, s, l }, glow, glow.a / total));
